@@ -55,7 +55,7 @@ export const DEKIRU_BOOKS: BookData[] = [
     badgeColor: "bg-emerald-500",
     islandTheme: "meadow",
     description:
-      "Trọn bộ 15 bài Dekiru Nihongo Sơ cấp đã nạp đầy đủ từ tài liệu của bạn: ~950 từ vựng theo 3 chủ đề nhỏ mỗi bài, hơn 210 chữ Kanji kèm Hán Việt & từ ghép, ngữ pháp trọng tâm, luyện tập và đề PDF tự luận.",
+      "Tương đương JLPT N4 sau khi hoàn thành: giao tiếp tự tin các chủ đề hằng ngày như giới thiệu bản thân, mua sắm, đi lại, sở thích, lịch trình và kể lại trải nghiệm cơ bản.",
     lessons: SO_CAP_ALL_15_LESSONS,
   },
   {
@@ -69,7 +69,7 @@ export const DEKIRU_BOOKS: BookData[] = [
     badgeColor: "bg-pink-500",
     islandTheme: "sakura",
     description:
-      "Trọn bộ 15 bài Dekiru Nihongo Sơ trung cấp (JPD216 Bài 1–7 & JPD226 Bài 8–15): ~710 từ vựng đầy đủ từ PDF, hơn 200 Kanji N4–N3, ngữ pháp trọng tâm, luyện tập, đề PDF và tính năng Nghe hội thoại ánh xạ trực tiếp từ Slide.",
+      "Tương đương JLPT N3 sau khi hoàn thành: xử lý tốt các tình huống thực tế như xin việc làm thêm, dùng kính ngữ cơ bản, chỉ đường, mô tả sự cố, sức khỏe và thuyết trình ngắn.",
     lessons: SO_TRUNG_CAP_ALL_15_LESSONS,
   },
   {
@@ -83,7 +83,7 @@ export const DEKIRU_BOOKS: BookData[] = [
     badgeColor: "bg-sky-500",
     islandTheme: "fuji",
     description:
-      "Chinh phục N2 toàn diện: thảo luận chủ đề xã hội, sắc thái ngữ pháp cao cấp, luyện viết tự luận và đọc hiểu chuẩn JLPT N2.",
+      "Tương đương JLPT N2 sau khi hoàn thành: thảo luận và nêu quan điểm về các chủ đề xã hội, văn hóa, công việc; đọc hiểu văn bản dài và diễn đạt sắc thái tự nhiên.",
     lessons: buildPlaceholderLessons("trung-cap", 15, "Trung cấp"),
   },
 ];

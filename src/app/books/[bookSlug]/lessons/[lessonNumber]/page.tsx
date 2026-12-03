@@ -24,6 +24,8 @@ import { getBookBySlug, getLesson } from "@/data/books";
 import { speakJapanese, stopJapaneseSpeech, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
 import { Flashcard3D } from "@/components/study/Flashcard3D";
+import { KanjiFlashcard3D } from "@/components/study/KanjiFlashcard3D";
+import { KanjiQuiz } from "@/components/study/KanjiQuiz";
 import { WritingCanvas } from "@/components/study/WritingCanvas";
 import { DialoguePlayer } from "@/components/study/DialoguePlayer";
 import { PdfExamStudio } from "@/components/pdf/PdfExamStudio";
@@ -58,6 +60,7 @@ export default function LessonStudioPage() {
   const autoPlayStopRef = useRef(false);
 
   const [selectedKanjiIdx, setSelectedKanjiIdx] = useState(0);
+  const [kanjiView, setKanjiView] = useState<"detail" | "flashcard" | "quiz">("detail");
   const [kanjiWriteModalOpen, setKanjiWriteModalOpen] = useState(false);
 
   // Practice state
@@ -474,25 +477,34 @@ export default function LessonStudioPage() {
           {/* TAB 2: KANJI */}
           {tab === "kanji" && (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Sub-mode switcher: Detail / Flashcard 3D / Quiz */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap gap-2">
-                  {lesson.kanji.map((k, idx) => (
-                    <button
-                      key={k.id}
-                      onClick={() => setSelectedKanjiIdx(idx)}
-                      className={`flex flex-col items-center rounded-2xl border-2 px-4 py-2 transition-all ${
-                        selectedKanjiIdx === idx
-                          ? "border-[#FF5A4E] bg-rose-50 shadow-sm"
-                          : "border-slate-200 bg-white hover:border-sky-300"
-                      }`}
-                    >
-                      <span className="font-jp text-2xl font-black text-slate-800">{k.char}</span>
-                      <span className="text-[11px] font-extrabold text-rose-600">
-                        {k.hanViet}
-                      </span>
-                    </button>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setKanjiView("detail")}
+                    className={kanjiView === "detail" ? "btn-3d-sky text-xs" : "btn-3d-white text-xs"}
+                  >
+                    Chi tiết & Tập viết
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setKanjiView("flashcard")}
+                    className={
+                      kanjiView === "flashcard" ? "btn-3d-lavender text-xs" : "btn-3d-white text-xs"
+                    }
+                  >
+                    Flashcard Kanji 3D ({lesson.kanji.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setKanjiView("quiz")}
+                    className={kanjiView === "quiz" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"}
+                  >
+                    Kiểm tra tất cả Kanji ({lesson.kanji.length})
+                  </button>
                 </div>
+
                 <button
                   onClick={() => {
                     markSectionDone(book.slug, lesson.lessonNumber, "kanji", 25);
@@ -504,7 +516,49 @@ export default function LessonStudioPage() {
                 </button>
               </div>
 
-              {lesson.kanji[selectedKanjiIdx] && (() => {
+              {kanjiView === "flashcard" ? (
+                <KanjiFlashcard3D
+                  items={lesson.kanji}
+                  bookSlug={book.slug}
+                  lessonNumber={lesson.lessonNumber}
+                  onCompleteDeck={() => {
+                    markSectionDone(book.slug, lesson.lessonNumber, "kanji", 30);
+                    playSfx("celebrate");
+                  }}
+                />
+              ) : kanjiView === "quiz" ? (
+                <KanjiQuiz
+                  items={lesson.kanji}
+                  bookSlug={book.slug}
+                  lessonNumber={lesson.lessonNumber}
+                  onCompleteQuiz={(scorePct) => {
+                    if (scorePct >= 70) {
+                      markSectionDone(book.slug, lesson.lessonNumber, "kanji", 35);
+                    }
+                  }}
+                />
+              ) : (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {lesson.kanji.map((k, idx) => (
+                      <button
+                        key={k.id}
+                        onClick={() => setSelectedKanjiIdx(idx)}
+                        className={`flex flex-col items-center rounded-2xl border-2 px-4 py-2 transition-all ${
+                          selectedKanjiIdx === idx
+                            ? "border-[#FF5A4E] bg-rose-50 shadow-sm"
+                            : "border-slate-200 bg-white hover:border-sky-300"
+                        }`}
+                      >
+                        <span className="font-jp text-2xl font-black text-slate-800">{k.char}</span>
+                        <span className="text-[11px] font-extrabold text-rose-600">
+                          {k.hanViet}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {lesson.kanji[selectedKanjiIdx] && (() => {
                 const k = lesson.kanji[selectedKanjiIdx];
                 return (
                   <div className="grid gap-6 lg:grid-cols-12">
@@ -622,6 +676,8 @@ export default function LessonStudioPage() {
                   </div>
                 );
               })()}
+                </>
+              )}
             </div>
           )}
 

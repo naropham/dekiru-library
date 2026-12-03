@@ -2,22 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
-export interface SlideScriptSection {
-  label: string;
-  lines: string[];
-}
-
 export interface ExtractedAudioTrack {
   id: string;
   title: string;
-  slideNum?: number;
-  slideHint?: string;
   sourceFile: string;
   mimeType: string;
   kind: "file" | "pptx-media";
   filePath: string;
   zipEntry?: string;
-  scriptSections: SlideScriptSection[];
 }
 
 const AUDIO_EXT_MIME: Record<string, string> = {
@@ -54,17 +46,6 @@ function cleanDisplayFileName(name: string): string {
     .replace(/i╠ü/g, "í")
     .replace(/╠Ç/g, "")
     .normalize("NFC");
-}
-
-function decodeXmlEntities(str: string): string {
-  return str
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 }
 
 function readZipEntries(buf: Buffer): ZipEntryMeta[] {
@@ -135,95 +116,33 @@ export function extractZipEntryBuffer(pptxPath: string, targetEntry: string): Bu
 }
 
 /**
- * Extract clean paragraphs from a PowerPoint slide or notesSlide XML,
- * preserving line breaks (<a:br/>) and <a:t xml:space="preserve"> runs.
+ * Determine slide order of embedded audio files inside a .pptx archive.
  */
-function extractParagraphsFromXml(xml: string, slideNumToFilter?: number): string[] {
-  const lines: string[] = [];
-  const pRe = /<a:p\b[^>]*>([\s\S]*?)<\/a:p>/g;
-  let pMatch: RegExpExecArray | null;
+function buildMediaSlideOrder(buf: Buffer, entries: ZipEntryMeta[]): Map<string, number> {
+  const orderMap = new Map<string, number>();
+  const relEntries = entries.filter((e) =>
+    /^ppt\/slides\/_rels\/slide(\d+)\.xml\.rels$/i.test(e.fileName)
+  );
 
-  while ((pMatch = pRe.exec(xml)) !== null) {
-    const pBody = pMatch[1];
-    // Split paragraph by explicit soft line breaks <a:br .../>
-    const segments = pBody.split(/<a:br\b[^>]*\/>/i);
-    for (const seg of segments) {
-      const tRe = /<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g;
-      let tMatch: RegExpExecArray | null;
-      let text = "";
-      while ((tMatch = tRe.exec(seg)) !== null) {
-        text += decodeXmlEntities(tMatch[1]);
-      }
-      const cleaned = text.replace(/\s+/g, " ").trim();
-      if (!cleaned) continue;
-      // Skip bare slide page numbers (e.g., "6" or "31")
-      if (slideNumToFilter !== undefined && cleaned === String(slideNumToFilter)) continue;
-      lines.push(cleaned);
-    }
-  }
-
-  return lines;
-}
-
-interface SlideParsedInfo {
-  slideNum: number;
-  title: string;
-  lines: string[];
-  notesLines: string[];
-  mediaPaths: string[];
-}
-
-function parsePptxSlides(buf: Buffer, entries: ZipEntryMeta[]): Map<number, SlideParsedInfo> {
-  const bySlide = new Map<number, SlideParsedInfo>();
-  const entryMap = new Map<string, ZipEntryMeta>();
-  for (const e of entries) {
-    entryMap.set(e.fileName.toLowerCase(), e);
-  }
-
-  const slideEntries = entries.filter((e) => /^ppt\/slides\/slide(\d+)\.xml$/i.test(e.fileName));
-
-  for (const slideEntry of slideEntries) {
-    const m = slideEntry.fileName.match(/slide(\d+)\.xml$/i);
+  for (const relEntry of relEntries) {
+    const m = relEntry.fileName.match(/slide(\d+)\.xml\.rels$/i);
     if (!m) continue;
     const slideNum = Number(m[1]);
+    const relBuf = inflateZipEntry(buf, relEntry);
+    if (!relBuf) continue;
+    const relXml = relBuf.toString("utf8");
 
-    const slideBuf = inflateZipEntry(buf, slideEntry);
-    const lines = slideBuf ? extractParagraphsFromXml(slideBuf.toString("utf8"), slideNum) : [];
-
-    // Inspect slide relationships for audio media AND speaker notes
-    const relEntry = entryMap.get(`ppt/slides/_rels/slide${slideNum}.xml.rels`);
-    const mediaPaths: string[] = [];
-    let notesLines: string[] = [];
-
-    if (relEntry) {
-      const relBuf = inflateZipEntry(buf, relEntry);
-      if (relBuf) {
-        const relXml = relBuf.toString("utf8");
-
-        const mediaRe = /Target="\.\.\/media\/([^"]+)"/gi;
-        let rMatch: RegExpExecArray | null;
-        while ((rMatch = mediaRe.exec(relXml)) !== null) {
-          mediaPaths.push(`ppt/media/${rMatch[1]}`);
-        }
-
-        const notesMatch = relXml.match(/Target="\.\.\/notesSlides\/([^"]+\.xml)"/i);
-        if (notesMatch) {
-          const notesEntry = entryMap.get(`ppt/notesslides/${notesMatch[1].toLowerCase()}`);
-          if (notesEntry) {
-            const notesBuf = inflateZipEntry(buf, notesEntry);
-            if (notesBuf) {
-              notesLines = extractParagraphsFromXml(notesBuf.toString("utf8"), slideNum);
-            }
-          }
-        }
+    const mediaRe = /Target="\.\.\/media\/([^"]+)"/gi;
+    let rMatch: RegExpExecArray | null;
+    while ((rMatch = mediaRe.exec(relXml)) !== null) {
+      const key = `ppt/media/${rMatch[1]}`.toLowerCase();
+      if (!orderMap.has(key)) {
+        orderMap.set(key, slideNum);
       }
     }
-
-    const title = lines.slice(0, 2).join(" — ").slice(0, 75);
-    bySlide.set(slideNum, { slideNum, title, lines, notesLines, mediaPaths });
   }
 
-  return bySlide;
+  return orderMap;
 }
 
 function walkFiles(dir: string): string[] {
@@ -265,7 +184,6 @@ export function discoverSoTrungCapAudio(lessonNumber: number): {
   folder: string;
   slidesFound: string[];
   tracks: ExtractedAudioTrack[];
-  availableFilesSample: string[];
 } {
   const folderName = lessonNumber <= 7 ? "JPD216 1_7" : "JPD226 8_15";
   const baseDir = path.join(process.cwd(), "data_sources", "02-so-trung-cap", folderName);
@@ -283,18 +201,16 @@ export function discoverSoTrungCapAudio(lessonNumber: number): {
 
   for (const fullPath of matchedFiles) {
     const ext = path.extname(fullPath).toLowerCase();
-    const rawBaseName = path.basename(fullPath);
-    const displayName = cleanDisplayFileName(rawBaseName);
+    const displayName = cleanDisplayFileName(path.basename(fullPath));
 
     if (AUDIO_EXT_MIME[ext]) {
       tracks.push({
         id: Buffer.from(`file:${fullPath}`).toString("base64url"),
-        title: displayName.replace(ext, ""),
+        title: `Hội thoại ${tracks.length + 1}`,
         sourceFile: displayName,
         mimeType: AUDIO_EXT_MIME[ext],
         kind: "file",
         filePath: fullPath,
-        scriptSections: [],
       });
     } else if (ext === ".pptx" || ext === ".ppt" || ext === ".pdf") {
       slidesFound.push(displayName);
@@ -303,18 +219,7 @@ export function discoverSoTrungCapAudio(lessonNumber: number): {
         try {
           const buf = fs.readFileSync(fullPath);
           const entries = readZipEntries(buf);
-          const parsedSlides = parsePptxSlides(buf, entries);
-
-          // Map each media file to its owning slide
-          const mediaToSlide = new Map<string, SlideParsedInfo>();
-          for (const slideInfo of Array.from(parsedSlides.values())) {
-            for (const mp of slideInfo.mediaPaths) {
-              const key = mp.toLowerCase();
-              if (!mediaToSlide.has(key)) {
-                mediaToSlide.set(key, slideInfo);
-              }
-            }
-          }
+          const mediaSlideOrder = buildMediaSlideOrder(buf, entries);
 
           const mediaAudios = entries
             .filter((e) => {
@@ -323,61 +228,22 @@ export function discoverSoTrungCapAudio(lessonNumber: number): {
               return Boolean(AUDIO_EXT_MIME[mExt]);
             })
             .sort((a, b) => {
-              const sa = mediaToSlide.get(a.fileName.toLowerCase())?.slideNum ?? 9999;
-              const sb = mediaToSlide.get(b.fileName.toLowerCase())?.slideNum ?? 9999;
+              const sa = mediaSlideOrder.get(a.fileName.toLowerCase()) ?? 9999;
+              const sb = mediaSlideOrder.get(b.fileName.toLowerCase()) ?? 9999;
               if (sa !== sb) return sa - sb;
               return a.fileName.localeCompare(b.fileName, undefined, { numeric: true });
             });
 
-          mediaAudios.forEach((m, idx) => {
+          mediaAudios.forEach((m) => {
             const mExt = path.extname(m.fileName).toLowerCase();
-            const slideInfo = mediaToSlide.get(m.fileName.toLowerCase());
-
-            const scriptSections: SlideScriptSection[] = [];
-            if (slideInfo) {
-              if (slideInfo.lines.length > 0) {
-                scriptSections.push({
-                  label: `Nội dung trên Slide ${slideInfo.slideNum}`,
-                  lines: slideInfo.lines,
-                });
-              }
-              if (slideInfo.notesLines.length > 0) {
-                scriptSections.push({
-                  label: `Ghi chú Script (Speaker Notes — Slide ${slideInfo.slideNum})`,
-                  lines: slideInfo.notesLines,
-                });
-              }
-
-              // Check immediate next slide(s) if they carry continuation script/answers without new audio
-              const nextSlide = parsedSlides.get(slideInfo.slideNum + 1);
-              if (nextSlide && nextSlide.lines.length > 0) {
-                const nextHasAudio = nextSlide.mediaPaths.some((p) =>
-                  Boolean(AUDIO_EXT_MIME[path.extname(p).toLowerCase()])
-                );
-                if (!nextHasAudio) {
-                  scriptSections.push({
-                    label: `Slide kế tiếp (Slide ${nextSlide.slideNum} — Script / Đáp án)`,
-                    lines: nextSlide.lines,
-                  });
-                }
-              }
-            }
-
-            const slideLabel = slideInfo
-              ? `Slide ${slideInfo.slideNum}${slideInfo.title ? ` — ${slideInfo.title}` : ""}`
-              : `Audio ${idx + 1}`;
-
             tracks.push({
               id: Buffer.from(`pptx:${fullPath}::${m.fileName}`).toString("base64url"),
-              title: slideLabel,
-              slideNum: slideInfo?.slideNum,
-              slideHint: slideInfo ? `Slide ${slideInfo.slideNum}` : undefined,
+              title: `Hội thoại ${tracks.length + 1}`,
               sourceFile: displayName,
               mimeType: AUDIO_EXT_MIME[mExt],
               kind: "pptx-media",
               filePath: fullPath,
               zipEntry: m.fileName,
-              scriptSections,
             });
           });
         } catch {
@@ -387,9 +253,5 @@ export function discoverSoTrungCapAudio(lessonNumber: number): {
     }
   }
 
-  const availableFilesSample = allFiles
-    .slice(0, 30)
-    .map((f) => cleanDisplayFileName(path.relative(baseDir, f).replace(/\\/g, "/")));
-
-  return { folder: folderName, slidesFound, tracks, availableFilesSample };
+  return { folder: folderName, slidesFound, tracks };
 }

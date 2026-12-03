@@ -14,8 +14,7 @@ export async function GET(
 
   const { searchParams } = new URL(req.url);
   const trackId = searchParams.get("track");
-  const { folder, slidesFound, tracks, availableFilesSample } =
-    discoverSoTrungCapAudio(lessonNumber);
+  const { folder, slidesFound, tracks } = discoverSoTrungCapAudio(lessonNumber);
 
   // Stream audio bytes when ?track=<id> is requested
   if (trackId) {
@@ -46,20 +45,14 @@ export async function GET(
     });
   }
 
-  // Otherwise return discovered track metadata & slide filenames
   return NextResponse.json({
     lessonNumber,
     folder,
     slidesFound,
-    availableFilesSample,
-    tracks: tracks.map((t) => ({
+    tracks: tracks.map((t, idx) => ({
       id: t.id,
-      title: t.title,
-      slideNum: t.slideNum,
-      slideHint: t.slideHint,
-      sourceFile: t.sourceFile,
+      title: `Hội thoại ${idx + 1}`,
       mimeType: t.mimeType,
-      scriptSections: t.scriptSections,
       streamUrl: `/api/dialogues/so-trung-cap/${lessonNumber}?track=${encodeURIComponent(t.id)}`,
     })),
   });

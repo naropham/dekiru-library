@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+.env
+.env.local
+.env*.local
+*.log
+.DS_Store
+Thumbs.db
+
+# Ignore heavy study source files (keep .gitkeep & folder structure)
+data_sources/**/*
+!data_sources/**/.gitkeep
+!data_sources/01-so-cap/
+!data_sources/02-so-trung-cap/
+!data_sources/03-trung-cap/

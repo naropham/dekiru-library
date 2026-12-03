@@ -1,0 +1,244 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  html,
+  body {
+    font-family: var(--font-bevietnam), var(--font-notojp), system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    @apply bg-[#E8F4FD] text-zinc-900 antialiased selection:bg-zinc-900 selection:text-white;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .font-jp {
+    font-family: var(--font-notojp), var(--font-bevietnam), sans-serif;
+  }
+
+  .font-handwriting {
+    font-family: var(--font-klee), var(--font-notojp), serif;
+  }
+
+  .font-script {
+    font-family: var(--font-script), cursive, serif;
+  }
+}
+
+@layer components {
+  /* Sera UI Inspired Clean Lightweight Card Surface */
+  .card-3d {
+    @apply relative rounded-2xl border border-zinc-200/80 bg-white/80 backdrop-blur-md transition-all duration-200;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+  }
+
+  .card-3d-solid {
+    @apply rounded-2xl border border-zinc-200 bg-white transition-all duration-200;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Authentic Sera UI Liquid Glass Mode (auto-active on all subpages: /alphabet, /books, /lessons, /pdf-exam, /conjugation, /dashboard, /login) */
+  html[data-liquid-glass="true"] .card-3d,
+  html[data-liquid-glass="true"] .sera-glass-card {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.62) 0%,
+      rgba(255, 255, 255, 0.38) 50%,
+      rgba(255, 255, 255, 0.56) 100%
+    ) !important;
+    border: 1px solid rgba(255, 255, 255, 0.78) !important;
+    backdrop-filter: blur(18px) saturate(190%) brightness(1.05);
+    -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.05);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+      inset 0 -1px 2px rgba(255, 255, 255, 0.45),
+      inset 1.5px 0 2px rgba(255, 255, 255, 0.5),
+      0 14px 36px -12px rgba(15, 23, 42, 0.16) !important;
+  }
+
+  html[data-liquid-glass="true"] .card-3d::before,
+  html[data-liquid-glass="true"] .sera-glass-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: linear-gradient(
+      120deg,
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0.08) 38%,
+      rgba(255, 255, 255, 0) 60%,
+      rgba(255, 255, 255, 0.25) 100%
+    );
+    z-index: 0;
+  }
+
+  html[data-liquid-glass="true"] .card-3d > *,
+  html[data-liquid-glass="true"] .sera-glass-card > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  html[data-liquid-glass="true"] .sera-navbar {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.65) 0%,
+      rgba(255, 255, 255, 0.42) 100%
+    ) !important;
+    border: 1px solid rgba(255, 255, 255, 0.82) !important;
+    backdrop-filter: blur(20px) saturate(200%) brightness(1.05);
+    -webkit-backdrop-filter: blur(20px) saturate(200%) brightness(1.05);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.4),
+      0 10px 28px -10px rgba(15, 23, 42, 0.14) !important;
+  }
+
+  html[data-liquid-glass="true"] .sera-tabs {
+    background: rgba(255, 255, 255, 0.48) !important;
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+    backdrop-filter: blur(16px) saturate(185%);
+    -webkit-backdrop-filter: blur(16px) saturate(185%);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.9),
+      0 8px 20px -10px rgba(15, 23, 42, 0.14);
+  }
+
+  /* Warm Liquid Glass tuning over textured beige paper on subpages */
+  html[data-liquid-glass="true"] .card-3d,
+  html[data-liquid-glass="true"] .sera-glass-card {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 254, 250, 0.72) 0%,
+      rgba(255, 252, 245, 0.52) 50%,
+      rgba(255, 253, 248, 0.68) 100%
+    ) !important;
+  }
+
+  /* Sera UI Glow-on-Hover Lightweight Buttons (applies across all pages) */
+  .btn-3d {
+    @apply relative inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium tracking-tight transition-all duration-200 active:scale-[0.98] select-none cursor-pointer;
+  }
+
+  .btn-3d-meadow {
+    @apply btn-3d border border-emerald-600 bg-emerald-600 text-white shadow-sm hover:bg-emerald-500;
+  }
+  .btn-3d-meadow:hover {
+    box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.45), 0 0 18px 1px rgba(16, 185, 129, 0.42);
+  }
+
+  .btn-3d-torii {
+    @apply btn-3d border border-zinc-900 bg-zinc-900 text-white shadow-sm hover:bg-zinc-950;
+  }
+  .btn-3d-torii:hover {
+    box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.45), 0 0 20px 1px rgba(168, 85, 247, 0.38), 0 0 14px 0 rgba(14, 165, 233, 0.32);
+  }
+
+  .btn-3d-sky {
+    @apply btn-3d border border-sky-600 bg-sky-600 text-white shadow-sm hover:bg-sky-500;
+  }
+  .btn-3d-sky:hover {
+    box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.45), 0 0 18px 1px rgba(14, 165, 233, 0.45);
+  }
+
+  .btn-3d-sun {
+    @apply btn-3d border border-amber-300 bg-amber-100 text-amber-950 hover:bg-amber-200/90;
+  }
+  .btn-3d-sun:hover {
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45), 0 0 16px 1px rgba(245, 158, 11, 0.38);
+  }
+
+  .btn-3d-lavender {
+    @apply btn-3d border border-violet-600 bg-violet-600 text-white shadow-sm hover:bg-violet-500;
+  }
+  .btn-3d-lavender:hover {
+    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.5), 0 0 18px 1px rgba(139, 92, 246, 0.45);
+  }
+
+  .btn-3d-white {
+    @apply btn-3d border border-zinc-200/90 bg-white/90 text-zinc-700 shadow-sm hover:border-sky-300/80 hover:bg-white hover:text-zinc-950;
+  }
+  .btn-3d-white:hover {
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 0 16px 0 rgba(56, 189, 248, 0.28);
+  }
+}
+
+@keyframes sera-aurora-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.sera-aurora-layer {
+  background-image:
+    repeating-linear-gradient(
+      105deg,
+      rgba(96, 165, 250, 0.45) 0%,
+      rgba(192, 132, 252, 0.42) 16%,
+      rgba(244, 114, 182, 0.42) 32%,
+      rgba(34, 211, 238, 0.4) 48%,
+      rgba(251, 146, 60, 0.34) 64%,
+      rgba(96, 165, 250, 0.45) 80%
+    );
+  background-size: 260% 200%;
+  animation: sera-aurora-flow 16s ease-in-out infinite;
+  filter: blur(12px);
+}
+
+.sera-aurora-text {
+  background-image: linear-gradient(
+    90deg,
+    #e11d48,
+    #9333ea,
+    #0284c7,
+    #ec4899,
+    #e11d48
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sera-aurora-flow 10s ease-in-out infinite;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+ruby rt {
+  font-size: 0.56em;
+  color: #71717a;
+  font-weight: 500;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+}

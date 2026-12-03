@@ -13,17 +13,25 @@ import {
   FolderOpen,
   CheckCircle2,
   Sparkles,
+  FileText,
 } from "lucide-react";
 import { DialogueTrack } from "@/types/dekiru";
 import { speakJapanese, stopJapaneseSpeech, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
 
+interface SlideScriptSection {
+  label: string;
+  lines: string[];
+}
+
 interface SlideAudioMeta {
   id: string;
   title: string;
+  slideNum?: number;
   slideHint?: string;
   sourceFile: string;
   mimeType: string;
+  scriptSections?: SlideScriptSection[];
   streamUrl: string;
 }
 
@@ -42,6 +50,17 @@ interface DialoguePlayerProps {
   onCompleteListening?: () => void;
 }
 
+/**
+ * Split a Japanese dialogue line into optional speaker + content if formatted like "山本：..."
+ */
+function parseSpeakerLine(line: string): { speaker: string | null; text: string } {
+  const m = line.match(/^([^：:]{1,14})[：:]\s*(.+)$/);
+  if (m) {
+    return { speaker: m[1].trim(), text: m[2].trim() };
+  }
+  return { speaker: null, text: line };
+}
+
 export function DialoguePlayer({
   lessonNumber,
   lessonTitle,
@@ -50,15 +69,16 @@ export function DialoguePlayer({
 }: DialoguePlayerProps) {
   const { showFurigana, speechRate } = useApp();
 
-  // Slide audio fetched from data_sources/02-so-trung-cap/JPD216_1_7 or JPD226_8_15
+  // Slide audio fetched from data_sources/02-so-trung-cap/JPD216 1_7 or JPD226 8_15
   const [slideData, setSlideData] = useState<SlideApiResponse | null>(null);
   const [loadingSlides, setLoadingSlides] = useState(true);
   const [activeTrackIdx, setActiveTrackIdx] = useState(0);
   const [audioRate, setAudioRate] = useState<number>(1);
   const [loopTrack, setLoopTrack] = useState(false);
+  const [showSlideScript, setShowSlideScript] = useState(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Script / TTS shadowing state
+  // Built-in bilingual shadowing script state
   const [selectedScriptIdx, setSelectedScriptIdx] = useState(0);
   const [showTranslation, setShowTranslation] = useState(true);
   const [showJapanese, setShowJapanese] = useState(true);
@@ -134,7 +154,7 @@ export function DialoguePlayer({
 
   return (
     <div className="space-y-6">
-      {/* SECTION 1: REAL SLIDE AUDIO PLAYER (mapped from JPD216 1_7 / JPD226 8_15) */}
+      {/* SECTION 1: REAL SLIDE AUDIO PLAYER + EXTRACTED SLIDE SCRIPT */}
       <div className="card-3d space-y-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -151,7 +171,7 @@ export function DialoguePlayer({
                 </span>
               </div>
               <p className="text-xs text-zinc-500">
-                Tự động quét & trích xuất audio nhúng trực tiếp từ các slide bài {lessonNumber} ({lessonTitle}).
+                Tự động trích xuất audio và script nội dung trực tiếp từ slide bài {lessonNumber} ({lessonTitle}).
               </p>
             </div>
           </div>
@@ -172,14 +192,14 @@ export function DialoguePlayer({
 
         {loadingSlides ? (
           <div className="rounded-2xl border border-zinc-200/70 bg-white/70 p-5 text-center text-xs font-medium text-zinc-500">
-            Đang quét slide và trích xuất âm thanh từ thư mục{" "}
+            Đang quét slide và trích xuất âm thanh + script từ thư mục{" "}
             <code>{lessonNumber <= 7 ? "JPD216 1_7" : "JPD226 8_15"}</code>...
           </div>
         ) : slideData && slideData.tracks.length > 0 ? (
           <div className="space-y-4">
-            {/* Active Audio Deck */}
+            {/* Active Audio Deck + Live Slide Script Panel */}
             {currentTrack && (
-              <div className="rounded-2xl border border-pink-200/80 bg-gradient-to-br from-pink-50/90 via-white/95 to-amber-50/70 p-4 sm:p-5">
+              <div className="space-y-3 rounded-2xl border border-pink-200/80 bg-gradient-to-br from-pink-50/90 via-white/95 to-amber-50/70 p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5 text-[11px] font-semibold text-pink-700">
@@ -192,7 +212,7 @@ export function DialoguePlayer({
                     </h3>
                   </div>
 
-                  {/* Speed & Loop Controls */}
+                  {/* Speed, Loop & Script Visibility Controls */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {[0.75, 1, 1.25].map((spd) => (
                       <button
@@ -220,6 +240,25 @@ export function DialoguePlayer({
                     >
                       <Repeat className="h-3.5 w-3.5" /> Lặp
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSlideScript((v) => !v)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        showSlideScript
+                          ? "bg-sky-600 text-white"
+                          : "bg-white/90 text-zinc-700 hover:bg-white"
+                      }`}
+                    >
+                      {showSlideScript ? (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" /> Ẩn script
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="h-3.5 w-3.5" /> Hiện script
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
 
@@ -232,19 +271,90 @@ export function DialoguePlayer({
                   onLoadedMetadata={(e) => {
                     e.currentTarget.playbackRate = audioRate;
                   }}
-                  className="mt-3 w-full"
+                  className="w-full"
                 />
+
+                {/* Slide Script Content (Directly Extracted from PPTX Slide & Notes) */}
+                <div className="rounded-xl border border-zinc-200/80 bg-white/90 p-3.5 sm:p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-800">
+                      <FileText className="h-3.5 w-3.5 text-pink-600" />
+                      Script nội dung trích từ Slide ({currentTrack.sourceFile}
+                      {currentTrack.slideHint ? ` — ${currentTrack.slideHint}` : ""})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowSlideScript((v) => !v)}
+                      className="text-xs font-semibold text-sky-600 hover:underline"
+                    >
+                      {showSlideScript ? "Thu gọn / Ẩn script" : "Mở xem script"}
+                    </button>
+                  </div>
+
+                  {!showSlideScript ? (
+                    <p className="mt-2 text-xs italic text-zinc-400">
+                      Đang ẩn script để bạn luyện nghe chay — nhấn &ldquo;Hiện script&rdquo; bất cứ lúc nào để đối chiếu nội dung trong slide.
+                    </p>
+                  ) : currentTrack.scriptSections && currentTrack.scriptSections.length > 0 ? (
+                    <div className="mt-3 space-y-3">
+                      {currentTrack.scriptSections.map((sec, sIdx) => (
+                        <div
+                          key={sIdx}
+                          className="space-y-1.5 rounded-xl bg-zinc-50/90 p-3"
+                        >
+                          <p className="text-[11px] font-bold uppercase tracking-wide text-pink-700">
+                            {sec.label}
+                          </p>
+                          <div className="space-y-1.5">
+                            {sec.lines.map((rawLine, lIdx) => {
+                              const { speaker, text } = parseSpeakerLine(rawLine);
+                              return (
+                                <div
+                                  key={lIdx}
+                                  className="flex items-start justify-between gap-2 rounded-lg bg-white/90 px-3 py-2 text-sm text-zinc-800 shadow-sm"
+                                >
+                                  <div className="min-w-0 flex-1 font-jp leading-relaxed">
+                                    {speaker && (
+                                      <span className="mr-2 inline-block rounded-md bg-zinc-900 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                                        {speaker}
+                                      </span>
+                                    )}
+                                    <span className="font-medium">{text}</span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => speakJapanese(text, { rate: speechRate })}
+                                    title="Đọc câu này"
+                                    className="shrink-0 rounded-lg bg-sky-50 p-1.5 text-sky-600 hover:bg-sky-100"
+                                  >
+                                    <Volume2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs text-zinc-500">
+                      Slide này chủ yếu chứa hình ảnh/âm thanh và không có văn bản chữ nhúng trong PowerPoint. Bạn có thể tham khảo kịch bản hội thoại tham khảo ngay bên dưới.
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 
             {/* Track list */}
             <div>
               <p className="mb-2 text-xs font-semibold text-zinc-500">
-                Danh sách âm thanh trích xuất từ slide ({slideData.tracks.length} track):
+                Danh sách âm thanh trích xuất từ slide ({slideData.tracks.length} track — bấm chọn để nghe và xem script tương ứng):
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {slideData.tracks.map((track, idx) => {
                   const isActive = idx === activeTrackIdx;
+                  const scriptCount =
+                    track.scriptSections?.reduce((acc, s) => acc + s.lines.length, 0) ?? 0;
                   return (
                     <button
                       key={track.id}
@@ -260,7 +370,10 @@ export function DialoguePlayer({
                         <p className="truncate text-xs font-bold">
                           {idx + 1}. {track.title}
                         </p>
-                        <p className="truncate text-[11px] text-zinc-500">{track.sourceFile}</p>
+                        <p className="truncate text-[11px] text-zinc-500">
+                          {track.sourceFile}
+                          {scriptCount > 0 ? ` • ${scriptCount} dòng script` : ""}
+                        </p>
                       </div>
                       <span
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
@@ -286,7 +399,7 @@ export function DialoguePlayer({
                     : `Chưa tìm thấy file slide/audio mang số Bài ${lessonNumber} trong thư mục data_sources/02-so-trung-cap/${lessonNumber <= 7 ? "JPD216 1_7" : "JPD226 8_15"}.`}
                 </p>
                 <p className="text-amber-800/90">
-                  Mẹo: Nếu slide của bạn ở định dạng <code>.pptx</code> có chèn âm thanh hoặc file <code>.mp3/.wav</code> rời đặt tên chứa số bài (VD: <code>Bai{lessonNumber}.pptx</code>, <code>L{lessonNumber}_1.mp3</code>), hệ thống sẽ tự động nhận diện ngay khi tải lại trang. Trong lúc đó bạn vẫn có thể nghe hội thoại chuẩn bên dưới bằng giọng đọc Nhật tự động!
+                  Mẹo: Nếu slide của bạn ở định dạng <code>.pptx</code> có chèn âm thanh hoặc file <code>.mp3/.wav</code> rời đặt tên chứa số bài, hệ thống sẽ tự động nhận diện ngay khi tải lại trang.
                 </p>
                 {slideData?.availableFilesSample && slideData.availableFilesSample.length > 0 && (
                   <details className="pt-1">
@@ -306,7 +419,7 @@ export function DialoguePlayer({
         )}
       </div>
 
-      {/* SECTION 2: INTERACTIVE DIALOGUE SCRIPT & SHADOWING PRACTICE */}
+      {/* SECTION 2: INTERACTIVE BILINGUAL DIALOGUE SHADOWING */}
       {dialogues.length > 0 && currentScript && (
         <div className="card-3d space-y-4 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -314,11 +427,11 @@ export function DialoguePlayer({
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-sky-600" />
                 <h2 className="text-base font-bold text-zinc-900">
-                  Kịch bản Hội thoại & Luyện nghe Shadowing — Bài {lessonNumber}
+                  Hội thoại Song ngữ Mẫu & Luyện Shadowing — Bài {lessonNumber}
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-zinc-500">
-                Ẩn chữ Nhật hoặc nghĩa tiếng Việt để tự kiểm tra khả năng nghe hiểu, bấm loa từng câu hoặc nghe cả đoạn.
+                Có sẵn Furigana + dịch tiếng Việt để luyện nghe hiểu và nói đuổi theo chủ đề bài học.
               </p>
             </div>
 

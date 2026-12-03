@@ -55,9 +55,11 @@ export async function GET(
     tracks: tracks.map((t) => ({
       id: t.id,
       title: t.title,
+      slideNum: t.slideNum,
       slideHint: t.slideHint,
       sourceFile: t.sourceFile,
       mimeType: t.mimeType,
+      scriptSections: t.scriptSections,
       streamUrl: `/api/dialogues/so-trung-cap/${lessonNumber}?track=${encodeURIComponent(t.id)}`,
     })),
   });

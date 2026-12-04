@@ -8,9 +8,9 @@
 
 | Quyển | Trình độ | Trạng thái | Mục tiêu đạt được sau khi hoàn thành |
 | :--- | :---: | :---: | :--- |
-| **Quyển 1: Dekiru Nihongo Sơ cấp** (`so-cap`) | `N5 → N4` | ✅ **15 / 15 bài** | Tương đương **JLPT N4**: giao tiếp tự tin các chủ đề hằng ngày (giới thiệu bản thân, mua sắm, đi lại, sở thích, lịch trình, kể trải nghiệm cơ bản). |
-| **Quyển 2: Dekiru Nihongo Sơ trung cấp** (`so-trung-cap`) | `N4 → N3` | ✅ **15 / 15 bài** | Tương đương **JLPT N3**: xử lý tốt tình huống thực tế (xin việc làm thêm, kính ngữ cơ bản, chỉ đường, mô tả sự cố, sức khỏe, thuyết trình ngắn). Đầy đủ ~710 từ vựng, **180 chữ Kanji chuẩn 15 bài**, ngữ pháp & ma trận nghe hội thoại. |
-| **Quyển 3: Dekiru Nihongo Trung cấp** (`trung-cap`) | `N3 → N2` | 🔜 **15 bài (sẵn sàng nạp)** | Tương đương **JLPT N2**: thảo luận các chủ đề xã hội, văn hóa, công việc; đọc hiểu văn bản dài và diễn đạt sắc thái tự nhiên. |
+| **Quyển 1: Dekiru Nihongo Sơ cấp** (`so-cap`) | `N5 → N4` | ✅ **15 / 15 bài** : giao tiếp tự tin các chủ đề hằng ngày (giới thiệu bản thân, mua sắm, đi lại, sở thích, lịch trình, kể trải nghiệm cơ bản). |
+| **Quyển 2: Dekiru Nihongo Sơ trung cấp** (`so-trung-cap`) | `N4 → N3` | ✅ **15 / 15 bài** : xử lý tốt tình huống thực tế (xin việc làm thêm, kính ngữ cơ bản, chỉ đường, mô tả sự cố, sức khỏe, thuyết trình ngắn). Đầy đủ ~710 từ vựng, **180 chữ Kanji chuẩn 15 bài**, ngữ pháp & ma trận nghe hội thoại. |
+| **Quyển 3: Dekiru Nihongo Trung cấp** (`trung-cap`) | `N3 → N2` | 🔜 **15 bài (sẵn sàng nạp)** : thảo luận các chủ đề xã hội, văn hóa, công việc; đọc hiểu văn bản dài và diễn đạt sắc thái tự nhiên. |
 
 ---
 
@@ -56,34 +56,6 @@
 
 ---
 
-## Cấu trúc thư mục chính
-
-```text
-├── src/
-│   ├── app/
-│   │   ├── alphabet/                # Bảng chữ cái Hiragana & Katakana
-│   │   ├── books/                   # 3 Quyển Dekiru, lộ trình 15 bài & trang học chi tiết
-│   │   ├── conjugation/             # Phòng tập chia thể động từ
-│   │   ├── dashboard/               # Bảng tiến độ & Sổ tay lỗi sai
-│   │   ├── pdf-exam/                # Trình tạo & xuất đề kiểm tra PDF tự luận A4
-│   │   ├── tools/export-kanji-images/ # Công cụ xuất cố định ảnh Kanji Look and Learn (local dev)
-│   │   └── api/                     # API phát audio slide, KanjiVG stroke data, PDF KLL, Auth & Progress
-│   ├── components/
-│   │   ├── layout/                  # Navbar Aurora, BackgroundManager, StudyPaperBackground
-│   │   ├── study/                   # Flashcard3D, KanjiStrokeGuide, KanjiWritingExam, GrammarCheckStudio, DialoguePlayer, ListeningQuizPanel...
-│   │   ├── three/                   # Hiệu ứng nền tương tác Sakura–Hồ nước–Phú Sĩ & cảnh 3D
-│   │   └── ui/                      # SeraDocTabs, SeraTabs, SeraCard, SeraModal, SeraButton
-│   ├── data/
-│   │   ├── so-cap/                  # 15 bài Dekiru Sơ cấp
-│   │   ├── so-trung-cap/            # 15 bài Dekiru Sơ trung cấp + ma trận câu hỏi nghe
-│   │   └── kanjiLookAndLearnMap.ts  # Bản đồ 512 chữ Kanji Look and Learn
-│   └── lib/                         # kanjiGrader (chấm nét viết), kanaToRomaji, slideAudio, speech, srs
-├── public/                          # Hình nền, cache ảnh tĩnh Kanji KLL & SVG nét viết KanjiVG
-├── data_sources/                    # Thư mục tài liệu nguồn cục bộ (được .gitignore để repo nhẹ)
-└── prisma/                          # Schema cơ sở dữ liệu PostgreSQL
-```
-
----
 
 ## Hướng dẫn cài đặt & chạy cục bộ (Windows / macOS / Linux)
 
@@ -106,16 +78,3 @@
    npm run start
    ```
 
-### Tài liệu nguồn cục bộ (Tùy chọn)
-Thư mục `data_sources/` được giữ nhẹ trên Git (bỏ qua file PDF/PPTX nặng qua `.gitignore`). Nếu bạn muốn dùng đầy đủ tính năng trích xuất âm thanh slide & xuất ảnh tĩnh *Kanji Look and Learn* trên máy:
-- Đặt thư mục slide âm thanh Sơ trung cấp vào `data_sources/02-so-trung-cap/JPD216 1_7/` (Bài 1–7) và `data_sources/02-so-trung-cap/JPD226 8_15/` (Bài 8–15).
-- Đặt file PDF *Kanji Look and Learn* vào `data_sources/kanji_look_and_learn/`, sau đó truy cập `http://localhost:3000/tools/export-kanji-images` để xuất cố định toàn bộ ảnh thẻ Kanji vào `public/kanji-kll/`.
-
-### Bật Đăng nhập Cloud & Deploy Online (Tùy chọn)
-1. Sao chép `.env.example` thành `.env`, điền `DATABASE_URL` (PostgreSQL từ Supabase hoặc Neon) và `AUTH_SECRET`.
-2. Đồng bộ schema database:
-   ```bash
-   npm run db:generate
-   npm run db:push
-   ```
-3. Import repository lên [Vercel](https://vercel.com/) và khai báo các biến môi trường tương ứng để deploy.

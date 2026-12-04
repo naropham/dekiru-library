@@ -11,14 +11,9 @@ export default function BooksPage() {
   return (
     <div className="space-y-4">
       <div className="card-3d flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-sm font-black text-zinc-900 sm:text-base">
-            3 Quyển Sách Dekiru Nihongo
-          </h1>
-        </div>
-        <span className="text-xs font-semibold text-zinc-500">
-          Từ vựng • Kanji • Ngữ pháp • Nghe hội thoại • Đề PDF
-        </span>
+        <h1 className="text-sm font-black text-zinc-900 sm:text-base">
+          3 Quyển Sách Dekiru Nihongo
+        </h1>
       </div>
 
       <div className="space-y-6">

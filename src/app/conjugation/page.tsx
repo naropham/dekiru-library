@@ -340,41 +340,32 @@ export default function ConjugationPage() {
       <div className="sticky top-[58px] z-30 space-y-2 pb-0.5">
         {/* Slim Single-Row Header Bar */}
         <div className="card-3d flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5 shadow-sm xl:flex-nowrap">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">
-            <h1 className="whitespace-nowrap text-sm font-black text-zinc-900">
-              Phòng Tập Chia 11 Thể Động Từ
-            </h1>
-            <span className="whitespace-nowrap rounded-full bg-zinc-900 px-2 py-0.5 text-[10.5px] font-bold text-white">
-              Kho {groupCounts.all} động từ • 13 dạng
-            </span>
-
-            {/* Mode Switcher: 10-Verb Typing Drill vs 15-30 Sentence MCQ */}
-            <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-200/90 bg-white/90 p-0.5">
-              <button
-                type="button"
-                onClick={() => setPracticeMode("drill")}
-                className={`inline-flex whitespace-nowrap items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
-                  practiceMode === "drill"
-                    ? "bg-zinc-900 text-white shadow-sm"
-                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
-                }`}
-              >
-                <PenLine className="h-3 w-3" />
-                Chia động từ (10 từ)
-              </button>
-              <button
-                type="button"
-                onClick={() => setPracticeMode("sentence-quiz")}
-                className={`inline-flex whitespace-nowrap items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
-                  practiceMode === "sentence-quiz"
-                    ? "bg-sky-600 text-white shadow-sm"
-                    : "text-zinc-600 hover:bg-sky-50 hover:text-sky-800"
-                }`}
-              >
-                <ListChecks className="h-3 w-3" />
-                Mẫu câu trắc nghiệm (15–30)
-              </button>
-            </div>
+          {/* Mode Switcher: 10-Verb Typing Drill vs 15-30 Sentence MCQ */}
+          <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-200/90 bg-white/90 p-0.5">
+            <button
+              type="button"
+              onClick={() => setPracticeMode("drill")}
+              className={`inline-flex whitespace-nowrap items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                practiceMode === "drill"
+                  ? "bg-zinc-900 text-white shadow-sm"
+                  : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
+              }`}
+            >
+              <PenLine className="h-3 w-3" />
+              Chia động từ (10 từ)
+            </button>
+            <button
+              type="button"
+              onClick={() => setPracticeMode("sentence-quiz")}
+              className={`inline-flex whitespace-nowrap items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                practiceMode === "sentence-quiz"
+                  ? "bg-sky-600 text-white shadow-sm"
+                  : "text-zinc-600 hover:bg-sky-50 hover:text-sky-800"
+              }`}
+            >
+              <ListChecks className="h-3 w-3" />
+              Mẫu câu trắc nghiệm (15–30)
+            </button>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">

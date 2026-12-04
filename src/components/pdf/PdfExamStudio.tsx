@@ -6,7 +6,6 @@ import {
   Printer,
   Shuffle,
   CheckCircle2,
-  Sparkles,
   BookOpen,
 } from "lucide-react";
 import { DEKIRU_BOOKS } from "@/data/books";
@@ -111,17 +110,7 @@ export function PdfExamStudio({
     <div className="space-y-6">
       {/* Config Panel */}
       <div className="card-3d p-6 print:hidden">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-xl font-black text-slate-800">
-              <Sparkles className="h-5 w-5 text-[#FFC800]" />
-              Cấu hình Đề Kiểm Tra PDF Full Tự Luận
-            </h2>
-            <p className="text-sm font-semibold text-slate-500">
-              Tự động sinh đề thi khổ A4 kèm khung ô ly Genkouyoushi viết chữ Nhật & đáp án riêng.
-            </p>
-          </div>
-
+        <div className="mb-4 flex justify-end">
           <button
             type="button"
             onClick={() => setShuffleSeed((s) => s + 37)}
@@ -171,9 +160,6 @@ export function PdfExamStudio({
               <label className="mb-2 flex flex-wrap items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
                 <span className="sera-aurora-text font-mono">02</span>
                 <span className="sera-aurora-text">Chọn phạm vi bài học</span>
-                <span className="font-medium normal-case tracking-normal text-slate-500">
-                  — chọn 1 hoặc nhiều bài để gộp đề
-                </span>
               </label>
               <div className="flex flex-wrap gap-2">
                 {book.lessons.map((l) => {

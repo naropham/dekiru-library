@@ -162,11 +162,8 @@ export default function AlphabetPage() {
       {/* Mode 1: Clean Compact Chart */}
       {mode === "chart" && (
         <SeraCard className="p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <p className="text-xs font-medium text-zinc-500">
-              Hiển thị {list.length} ký tự • Nhấn để nghe & tập viết
-            </p>
-            {script === "hiragana" && (
+          {script === "hiragana" && (
+            <div className="mb-4 flex justify-end">
               <SeraButton
                 variant="outline"
                 size="sm"
@@ -174,8 +171,8 @@ export default function AlphabetPage() {
               >
                 {showDakuon ? "Ẩn âm đục (Dakuon)" : "+ Hiện thêm Âm đục (が・ぱ)"}
               </SeraButton>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-5 gap-2 sm:grid-cols-8 md:grid-cols-10">
             {list.map((c) => (

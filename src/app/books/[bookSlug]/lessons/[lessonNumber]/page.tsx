@@ -76,6 +76,10 @@ const PdfExamStudio = dynamic(
   () => import("@/components/pdf/PdfExamStudio").then((m) => m.PdfExamStudio),
   { ssr: false, loading: TabLoader }
 );
+const VocabQuizStudio = dynamic(
+  () => import("@/components/study/VocabQuizStudio").then((m) => m.VocabQuizStudio),
+  { ssr: false, loading: TabLoader }
+);
 
 type LessonTab = "vocab" | "kanji" | "grammar" | "dialogue" | "practice" | "test";
 
@@ -97,7 +101,7 @@ export default function LessonStudioPage() {
   } = useApp();
 
   const [tab, setTab] = useState<LessonTab>("vocab");
-  const [vocabView, setVocabView] = useState<"list" | "flashcard">("list");
+  const [vocabView, setVocabView] = useState<"list" | "flashcard" | "quiz">("list");
   const [vocabSearch, setVocabSearch] = useState("");
   const [vocabTopic, setVocabTopic] = useState<string>("all");
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
@@ -346,7 +350,7 @@ export default function LessonStudioPage() {
           {tab === "vocab" && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() => setVocabView("list")}
                     className={vocabView === "list" ? "btn-3d-sky text-xs" : "btn-3d-white text-xs"}
@@ -360,6 +364,14 @@ export default function LessonStudioPage() {
                     }
                   >
                     Flashcard 3D + SRS
+                  </button>
+                  <button
+                    onClick={() => setVocabView("quiz")}
+                    className={
+                      vocabView === "quiz" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"
+                    }
+                  >
+                    <ClipboardCheck className="h-3.5 w-3.5" /> Trắc nghiệm (50 câu)
                   </button>
                 </div>
 
@@ -492,7 +504,7 @@ export default function LessonStudioPage() {
                       ))}
                   </div>
                 </div>
-              ) : (
+              ) : vocabView === "flashcard" ? (
                 <Flashcard3D
                   items={lesson.vocab}
                   bookSlug={book.slug}
@@ -500,6 +512,16 @@ export default function LessonStudioPage() {
                   onCompleteDeck={() => {
                     markSectionDone(book.slug, lesson.lessonNumber, "vocab", 30);
                     playSfx("celebrate");
+                  }}
+                />
+              ) : (
+                <VocabQuizStudio
+                  lesson={lesson}
+                  bookSlug={book.slug}
+                  onCompleteQuiz={(scorePct) => {
+                    if (scorePct >= 70) {
+                      markSectionDone(book.slug, lesson.lessonNumber, "vocab", 35);
+                    }
                   }}
                 />
               )}

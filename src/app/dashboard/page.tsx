@@ -6,7 +6,7 @@ import { useApp } from "@/context/AppContext";
 import { DEKIRU_BOOKS } from "@/data/books";
 
 export default function DashboardPage() {
-  const { xp, streak, progress, srs, mistakes, resolveMistake, userName } = useApp();
+  const { xp, streak, progress, srs, mistakes, resolveMistake } = useApp();
 
   const srsCount = Object.keys(srs).length;
   const totalStars = Object.values(progress).reduce((sum, p) => sum + (p.stars ?? 0), 0);
@@ -14,21 +14,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      <div className="card-3d flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-sm font-black text-zinc-900 sm:text-base">
-            Xin chào, {userName || "Bạn học Dekiru"}! 👋
-          </h1>
-          <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-700">
-            Tiến độ & Sổ tay lỗi sai
-          </span>
-        </div>
-
-        <Link href="/books/so-cap" className="btn-3d-meadow px-3 py-1.5 text-xs">
-          Tiếp tục học →
-        </Link>
-      </div>
-
       {/* Stat Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="card-3d flex items-center gap-4 border-orange-200 p-5">

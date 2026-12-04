@@ -268,7 +268,7 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
                 Luyện mẫu câu trắc nghiệm
               </span>
               <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">
-                Ngân hàng {SENTENCE_QUIZ_BANK.length} mẫu câu chuẩn JLPT
+                Ngân hàng {SENTENCE_QUIZ_BANK.length} câu hỏi • 130 mẫu ngữ pháp JLPT
               </span>
             </div>
             <p className="text-xs font-medium text-zinc-500 sm:text-[13px]">
@@ -357,7 +357,7 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
                       checked ? "text-zinc-300" : "text-zinc-400"
                     }`}
                   >
-                    {bankCount} mẫu câu
+                    {bankCount} câu • {info.patterns.length} mẫu
                   </p>
                 </button>
               );

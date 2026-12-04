@@ -1,4 +1,5 @@
 import { FORM_GUIDES, VerbFormKey } from "./conjugation";
+import { SENTENCE_QUIZ_BANK_EXTRA } from "./conjugationSentenceQuizExtra";
 
 export interface SentenceQuizOption {
   jp: string;
@@ -150,7 +151,7 @@ export function kanaToRomaji(input: string): string {
   return out.replace(/\s+/g, " ").trim();
 }
 
-export const SENTENCE_QUIZ_BANK: RawSentenceQuizItem[] = [
+const SENTENCE_QUIZ_BANK_BASE: RawSentenceQuizItem[] = [
   // =========================================================
   // 1. THỂ TỪ ĐIỂN (dict — 辞書形) — 18 câu
   // =========================================================
@@ -5292,6 +5293,11 @@ export const SENTENCE_QUIZ_BANK: RawSentenceQuizItem[] = [
   },
 ];
 
+export const SENTENCE_QUIZ_BANK: RawSentenceQuizItem[] = [
+  ...SENTENCE_QUIZ_BANK_BASE,
+  ...SENTENCE_QUIZ_BANK_EXTRA,
+];
+
 function shuffleArray<T>(arr: T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -5299,6 +5305,34 @@ function shuffleArray<T>(arr: T[]): T[] {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
+}
+
+/**
+ * Interleaves questions across distinct grammar patterns inside a form
+ * so every newly learned pattern appears before any pattern repeats.
+ */
+function diversifyByPattern(items: RawSentenceQuizItem[]): RawSentenceQuizItem[] {
+  const byPattern = new Map<string, RawSentenceQuizItem[]>();
+  for (const item of shuffleArray(items)) {
+    const key = item.pattern;
+    const list = byPattern.get(key) ?? [];
+    list.push(item);
+    byPattern.set(key, list);
+  }
+  const patternKeys = shuffleArray(Array.from(byPattern.keys()));
+  const result: RawSentenceQuizItem[] = [];
+  let added = true;
+  while (added) {
+    added = false;
+    for (const pk of patternKeys) {
+      const bucket = byPattern.get(pk);
+      if (bucket && bucket.length > 0) {
+        result.push(bucket.shift()!);
+        added = true;
+      }
+    }
+  }
+  return result;
 }
 
 export function getSentenceCountByForm(): Record<VerbFormKey, number> {
@@ -5385,7 +5419,7 @@ export function generateSentenceQuiz(
         items = filtered;
       }
     }
-    buckets.set(fk, shuffleArray(items));
+    buckets.set(fk, diversifyByPattern(items));
   }
 
   // Round-robin stratified pick so every chosen form gets balanced coverage

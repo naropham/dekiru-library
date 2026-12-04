@@ -316,16 +316,6 @@ export default function ConjugationPage() {
     }
   };
 
-  const handleSkipOrNext = () => {
-    if (currentIdx + 1 < sessionVerbs.length) {
-      jumpToQuestion(currentIdx + 1);
-    } else if (allAnswered) {
-      openSummary(results);
-    } else {
-      jumpToQuestion(0);
-    }
-  };
-
   const toggleSection = (id: GuideSectionId) => {
     setOpenSectionIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -1052,14 +1042,6 @@ export default function ConjugationPage() {
                     ) : (
                       "Kiểm tra (+15 XP)"
                     )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSkipOrNext}
-                    className="btn-3d-white px-4 py-2.5 text-xs sm:text-sm"
-                  >
-                    <ArrowRight className="h-4 w-4" /> Câu tiếp theo
                   </button>
 
                   <button

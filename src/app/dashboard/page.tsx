@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Flame, Zap, BookOpen, AlertTriangle, CheckCircle2, Star, Brain } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { DEKIRU_BOOKS } from "@/data/books";
+import { DEKIRU_BOOKS_META } from "@/data/booksMeta";
 
 export default function DashboardPage() {
   const { xp, streak, progress, srs, mistakes, resolveMistake } = useApp();
@@ -67,10 +67,11 @@ export default function DashboardPage() {
         </h2>
 
         <div className="space-y-4">
-          {DEKIRU_BOOKS.map((book) => {
-            const done = book.lessons.filter(
-              (l) => progress[`${book.slug}-${l.lessonNumber}`]?.stars > 0
-            ).length;
+          {DEKIRU_BOOKS_META.map((book) => {
+            let done = 0;
+            for (let n = 1; n <= book.totalLessons; n += 1) {
+              if ((progress[`${book.slug}-${n}`]?.stars ?? 0) > 0) done += 1;
+            }
             const pct = Math.round((done / book.totalLessons) * 100);
             return (
               <div key={book.slug} className="space-y-1.5">

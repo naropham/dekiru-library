@@ -27,9 +27,24 @@ import {
 } from "@/data/conjugation";
 import { speakJapanese, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
-import { SeraDocTabs } from "@/components/ui/SeraDocTabs";
 
 type GroupFilter = "ALL" | "I" | "II" | "III";
+
+const SHORT_FORM_LABELS: Record<VerbFormKey, string> = {
+  dict: "Từ điển",
+  masu: "ます",
+  nai: "ない",
+  ta: "た",
+  te: "て",
+  potential: "Khả năng",
+  volitional: "Ý chí",
+  imperative: "Mệnh lệnh",
+  prohibitive: "Cấm chỉ",
+  conditional: "Điều kiện",
+  passive: "Bị động",
+  causative: "Sai khiến",
+  causativePassive: "SK–Bị động",
+};
 
 const SESSION_SIZE = 10;
 
@@ -359,17 +374,47 @@ export default function ConjugationPage() {
         </div>
       </div>
 
-      {/* Sera UI DocTabs for All 13 Verb Forms */}
-      <SeraDocTabs<VerbFormKey>
-        layoutId="conjugation-13-forms"
-        value={targetForm}
-        onChange={(fk) => setTargetForm(fk)}
-        className="flex-wrap"
-        items={FORM_KEYS.map((fk) => ({
-          id: fk,
-          label: `${FORM_GUIDES[fk].order}. ${FORM_GUIDES[fk].label}`,
-        }))}
-      />
+      {/* Sleek Single-Row 13-Form Navigation Dock */}
+      <nav
+        aria-label="Chọn thể động từ"
+        className="flex w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-zinc-200/80 bg-white/85 p-1 shadow-sm backdrop-blur-md"
+      >
+        {FORM_KEYS.map((fk) => {
+          const active = targetForm === fk;
+          const info = FORM_GUIDES[fk];
+          return (
+            <button
+              key={fk}
+              type="button"
+              title={`${info.order}. ${info.label} — ${info.jpName}`}
+              onClick={() => setTargetForm(fk)}
+              className={`relative flex min-w-max flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11.5px] font-semibold transition-colors ${
+                active
+                  ? "text-white"
+                  : "text-zinc-600 hover:bg-zinc-100/90 hover:text-zinc-950"
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="conjugation-form-pill"
+                  transition={{ type: "spring", stiffness: 480, damping: 36 }}
+                  className="absolute inset-0 rounded-lg bg-zinc-900 shadow-sm"
+                />
+              )}
+              <span
+                className={`relative z-10 font-mono text-[10px] font-bold ${
+                  active ? "text-zinc-300" : "text-zinc-400"
+                }`}
+              >
+                {info.order}
+              </span>
+              <span className="font-jp relative z-10 whitespace-nowrap">
+                {SHORT_FORM_LABELS[fk]}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Sera UI Accordion-Last Style Minimal Guide */}
       <AnimatePresence initial={false}>

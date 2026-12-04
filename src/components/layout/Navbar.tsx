@@ -67,14 +67,9 @@ export function Navbar() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 font-jp text-sm font-bold text-white shadow-sm transition-transform group-hover:scale-105">
               鳥
             </div>
-            <div className="leading-none">
-              <span className="text-sm font-bold tracking-tight text-zinc-900">
-                Dekiru<span className="sera-aurora-text font-extrabold">3D</span>
-              </span>
-              <span className="mt-0.5 block text-[10px] font-medium text-zinc-500">
-                N5 → N2
-              </span>
-            </div>
+            <span className="text-sm font-bold leading-none tracking-tight text-zinc-900">
+              Dekiru<span className="sera-aurora-text font-extrabold">3D</span>
+            </span>
           </Link>
 
           {/* Center Nav */}

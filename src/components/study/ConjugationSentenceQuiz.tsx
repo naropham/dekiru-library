@@ -21,7 +21,6 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { FORM_GUIDES, FORM_KEYS, JlptLevel, VerbFormKey } from "@/data/conjugation";
-import { TOTAL_GRAMMAR_PATTERNS } from "@/data/conjugationPatterns";
 import {
   GeneratedSentenceQuestion,
   SENTENCE_QUIZ_BANK,
@@ -284,23 +283,11 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
     return (
       <div className="card-3d space-y-5 rounded-2xl p-5 sm:p-6">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-200/80 pb-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
-                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                Luyện mẫu câu trắc nghiệm
-              </span>
-              <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">
-                Ngân hàng {SENTENCE_QUIZ_BANK.length} câu hỏi • {TOTAL_GRAMMAR_PATTERNS} mẫu ngữ pháp N5–N2
-              </span>
-            </div>
-            <p className="text-xs font-medium text-zinc-500 sm:text-[13px]">
-              Chọn 1 hoặc nhiều thể động từ muốn ôn, lọc theo cấp độ <strong>N5 → N2</strong> và
-              chọn số câu từ <strong>15 đến 30 câu</strong>. Mỗi câu đều có giải thích chi tiết,
-              nghĩa tiếng Việt, cách đọc và Hiragana (có thể ẩn/hiện tùy ý).
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 pb-3.5">
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
+            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            Luyện mẫu câu trắc nghiệm
+          </span>
 
           {/* JLPT Level Filter Bar (Tất cả / N5 / N4 / N3 / N2) */}
           <div className="flex flex-wrap items-center gap-1.5">

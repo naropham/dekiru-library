@@ -26,11 +26,11 @@ const TIME_LABELS: Record<TimeOfDay, { icon: string; label: string }> = {
 };
 
 const NAV_LINKS = [
-  { href: "/alphabet", label: "Bảng chữ cái", icon: Languages },
-  { href: "/books", label: "3 Quyển Dekiru", icon: BookOpen },
-  { href: "/conjugation", label: "Chia thể", icon: Dumbbell },
-  { href: "/pdf-exam", label: "Đề PDF", icon: FileDown },
-  { href: "/dashboard", label: "Tiến độ", icon: LayoutDashboard },
+  { href: "/alphabet", label: "Bảng chữ cái", icon: Languages, iconColor: "text-rose-500" },
+  { href: "/books", label: "3 Quyển Dekiru", icon: BookOpen, iconColor: "text-violet-600" },
+  { href: "/conjugation", label: "Chia thể", icon: Dumbbell, iconColor: "text-sky-600" },
+  { href: "/pdf-exam", label: "Đề PDF", icon: FileDown, iconColor: "text-pink-600" },
+  { href: "/dashboard", label: "Tiến độ", icon: LayoutDashboard, iconColor: "text-indigo-600" },
 ];
 
 export function Navbar() {
@@ -73,7 +73,7 @@ export function Navbar() {
           </Link>
 
           {/* Center Nav */}
-          <nav className="relative z-10 hidden items-center gap-0.5 lg:flex">
+          <nav className="relative z-10 hidden items-center gap-1 lg:flex">
             {NAV_LINKS.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               const Icon = item.icon;
@@ -81,14 +81,16 @@ export function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all duration-200 ${
+                  className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] transition-all duration-200 ${
                     active
-                      ? "bg-zinc-900 text-white shadow-[0_0_14px_rgba(147,51,234,0.32)]"
-                      : "text-zinc-700 hover:bg-white/75 hover:text-zinc-950"
+                      ? "bg-zinc-900 font-semibold text-white shadow-[0_0_14px_rgba(147,51,234,0.32)]"
+                      : "font-bold hover:bg-white/80 hover:shadow-sm"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
+                  <Icon className={`h-3.5 w-3.5 ${active ? "text-white" : item.iconColor}`} />
+                  <span className={active ? "text-white" : "sera-aurora-text font-extrabold"}>
+                    {item.label}
+                  </span>
                 </Link>
               );
             })}
@@ -150,12 +152,14 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium ${
-                  active ? "bg-zinc-900 text-white" : "text-zinc-600"
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs ${
+                  active ? "bg-zinc-900 font-semibold text-white" : "font-bold"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                {item.label}
+                <Icon className={`h-3.5 w-3.5 ${active ? "text-white" : item.iconColor}`} />
+                <span className={active ? "text-white" : "sera-aurora-text font-extrabold"}>
+                  {item.label}
+                </span>
               </Link>
             );
           })}

@@ -4,10 +4,10 @@ import React from "react";
 import { Document, Page, Text, View, StyleSheet, Font } from "@react-pdf/renderer";
 import { GeneratedEssayExam } from "@/lib/pdfExamBuilder";
 
-// Register Noto Sans JP + Vietnamese-compatible fallback from jsDelivr
+// Register Noto Sans JP + Vietnamese-compatible fallback pinned to immutable release tag
 Font.register({
   family: "NotoSansJP",
-  src: "https://cdn.jsdelivr.net/gh/googlefonts/noto-cjk@main/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf",
+  src: "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@Sans2.004/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf",
 });
 
 const styles = StyleSheet.create({

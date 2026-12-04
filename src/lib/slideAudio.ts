@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -22,11 +23,34 @@ const AUDIO_EXT_MIME: Record<string, string> = {
   ".webm": "audio/webm",
 };
 
+const MAX_XML_INFLATE_BYTES = 2 * 1024 * 1024; // 2 MB cap for slide rels XML
+const MAX_MEDIA_INFLATE_BYTES = 25 * 1024 * 1024; // 25 MB cap for audio zip-bomb protection
+const DISCOVERY_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+interface CachedLessonAudio {
+  expiresAt: number;
+  data: {
+    folder: string;
+    slidesFound: string[];
+    tracks: ExtractedAudioTrack[];
+  };
+}
+
+const lessonDiscoveryCache = new Map<number, CachedLessonAudio>();
+
 interface ZipEntryMeta {
   fileName: string;
   compressionMethod: number;
   compressedSize: number;
   localHeaderOffset: number;
+}
+
+/**
+ * Generates an opaque, deterministic track ID without leaking server filesystem paths.
+ */
+function buildOpaqueTrackId(descriptor: string): string {
+  const hash = crypto.createHash("sha256").update(descriptor, "utf8").digest("hex");
+  return `trk_${hash.slice(0, 16)}`;
 }
 
 function cleanDisplayFileName(name: string): string {
@@ -72,6 +96,7 @@ function readZipEntries(buf: Buffer): ZipEntryMeta[] {
     const extraLen = buf.readUInt16LE(ptr + 30);
     const commentLen = buf.readUInt16LE(ptr + 32);
     const localHeaderOffset = buf.readUInt32LE(ptr + 42);
+    if (ptr + 46 + fileNameLen > end) break;
     const fileName = buf.subarray(ptr + 46, ptr + 46 + fileNameLen).toString("utf8");
 
     entries.push({
@@ -86,17 +111,29 @@ function readZipEntries(buf: Buffer): ZipEntryMeta[] {
   return entries;
 }
 
-function inflateZipEntry(buf: Buffer, entry: ZipEntryMeta): Buffer | null {
+function inflateZipEntry(
+  buf: Buffer,
+  entry: ZipEntryMeta,
+  maxOutputLength: number
+): Buffer | null {
   try {
     const lh = entry.localHeaderOffset;
+    if (lh < 0 || lh + 30 > buf.length) return null;
     if (buf.readUInt32LE(lh) !== 0x04034b50) return null;
     const nameLen = buf.readUInt16LE(lh + 26);
     const extraLen = buf.readUInt16LE(lh + 28);
     const dataStart = lh + 30 + nameLen + extraLen;
+    if (dataStart + entry.compressedSize > buf.length) return null;
+
     const compressed = buf.subarray(dataStart, dataStart + entry.compressedSize);
 
-    if (entry.compressionMethod === 0) return Buffer.from(compressed);
-    if (entry.compressionMethod === 8) return zlib.inflateRawSync(compressed);
+    if (entry.compressionMethod === 0) {
+      if (compressed.length > maxOutputLength) return null;
+      return Buffer.from(compressed);
+    }
+    if (entry.compressionMethod === 8) {
+      return zlib.inflateRawSync(compressed, { maxOutputLength });
+    }
     return null;
   } catch {
     return null;
@@ -109,7 +146,7 @@ export function extractZipEntryBuffer(pptxPath: string, targetEntry: string): Bu
     const entries = readZipEntries(buf);
     const entry = entries.find((e) => e.fileName === targetEntry);
     if (!entry) return null;
-    return inflateZipEntry(buf, entry);
+    return inflateZipEntry(buf, entry, MAX_MEDIA_INFLATE_BYTES);
   } catch {
     return null;
   }
@@ -128,7 +165,7 @@ function buildMediaSlideOrder(buf: Buffer, entries: ZipEntryMeta[]): Map<string,
     const m = relEntry.fileName.match(/slide(\d+)\.xml\.rels$/i);
     if (!m) continue;
     const slideNum = Number(m[1]);
-    const relBuf = inflateZipEntry(buf, relEntry);
+    const relBuf = inflateZipEntry(buf, relEntry, MAX_XML_INFLATE_BYTES);
     if (!relBuf) continue;
     const relXml = relBuf.toString("utf8");
 
@@ -185,6 +222,12 @@ export function discoverSoTrungCapAudio(lessonNumber: number): {
   slidesFound: string[];
   tracks: ExtractedAudioTrack[];
 } {
+  const now = Date.now();
+  const cached = lessonDiscoveryCache.get(lessonNumber);
+  if (cached && cached.expiresAt > now) {
+    return cached.data;
+  }
+
   const folderName = lessonNumber <= 7 ? "JPD216 1_7" : "JPD226 8_15";
   const baseDir = path.join(process.cwd(), "data_sources", "02-so-trung-cap", folderName);
   const allFiles = walkFiles(baseDir);
@@ -202,10 +245,11 @@ export function discoverSoTrungCapAudio(lessonNumber: number): {
   for (const fullPath of matchedFiles) {
     const ext = path.extname(fullPath).toLowerCase();
     const displayName = cleanDisplayFileName(path.basename(fullPath));
+    const relativePath = path.relative(baseDir, fullPath);
 
     if (AUDIO_EXT_MIME[ext]) {
       tracks.push({
-        id: Buffer.from(`file:${fullPath}`).toString("base64url"),
+        id: buildOpaqueTrackId(`file:${lessonNumber}:${relativePath}`),
         title: `Hội thoại ${tracks.length + 1}`,
         sourceFile: displayName,
         mimeType: AUDIO_EXT_MIME[ext],
@@ -237,7 +281,7 @@ export function discoverSoTrungCapAudio(lessonNumber: number): {
           mediaAudios.forEach((m) => {
             const mExt = path.extname(m.fileName).toLowerCase();
             tracks.push({
-              id: Buffer.from(`pptx:${fullPath}::${m.fileName}`).toString("base64url"),
+              id: buildOpaqueTrackId(`pptx:${lessonNumber}:${relativePath}::${m.fileName}`),
               title: `Hội thoại ${tracks.length + 1}`,
               sourceFile: displayName,
               mimeType: AUDIO_EXT_MIME[mExt],
@@ -253,5 +297,10 @@ export function discoverSoTrungCapAudio(lessonNumber: number): {
     }
   }
 
-  return { folder: folderName, slidesFound, tracks };
+  const data = { folder: folderName, slidesFound, tracks };
+  lessonDiscoveryCache.set(lessonNumber, {
+    expiresAt: now + DISCOVERY_CACHE_TTL_MS,
+    data,
+  });
+  return data;
 }

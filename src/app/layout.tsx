@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
+import { AuthSessionProvider } from "@/components/providers/AuthSessionProvider";
 import { Navbar } from "@/components/layout/Navbar";
 import { BackgroundManager } from "@/components/layout/BackgroundManager";
 import { NavigationProgress } from "@/components/layout/NavigationProgress";
@@ -28,14 +29,16 @@ export default function RootLayout({
         <link rel="stylesheet" href={GOOGLE_FONTS_URL} />
       </head>
       <body>
-        <AppProvider>
-          <NavigationProgress />
-          <BackgroundManager />
-          <Navbar />
-          <main className="relative z-10 mx-auto w-full max-w-[1600px] px-3 pb-10 pt-2.5 sm:px-5 lg:px-14 xl:px-16">
-            {children}
-          </main>
-        </AppProvider>
+        <AuthSessionProvider>
+          <AppProvider>
+            <NavigationProgress />
+            <BackgroundManager />
+            <Navbar />
+            <main className="relative z-10 mx-auto w-full max-w-[1600px] px-3 pb-10 pt-2.5 sm:px-5 lg:px-14 xl:px-16">
+              {children}
+            </main>
+          </AppProvider>
+        </AuthSessionProvider>
       </body>
     </html>
   );

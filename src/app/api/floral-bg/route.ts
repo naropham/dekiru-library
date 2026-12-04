@@ -1,28 +1,43 @@
 import { NextResponse } from "next/server";
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import path from "node:path";
 
-const GENERATED_LOCAL_PATH =
-  "C:\\Users\\Admin\\.gemini\\antigravity\\brain\\550ce475-55e3-44d2-aa30-f3df70b15531\\sakura_fuji_wallpaper_1796304443665.jpg";
+let cachedBg: { buffer: Buffer; contentType: string } | null = null;
 
 export async function GET() {
+  if (cachedBg) {
+    return new NextResponse(new Uint8Array(cachedBg.buffer), {
+      status: 200,
+      headers: {
+        "Content-Type": cachedBg.contentType,
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
   const candidates = [
     path.join(process.cwd(), "public", "images", "sakura-fuji-bg.jpg"),
     path.join(process.cwd(), "public", "images", "floral-bg.jpg"),
-    GENERATED_LOCAL_PATH,
   ];
 
   for (const filePath of candidates) {
-    if (fs.existsSync(filePath)) {
-      const buffer = fs.readFileSync(filePath);
-      const isPng = filePath.toLowerCase().endsWith(".png");
-      return new NextResponse(buffer, {
+    try {
+      const buffer = await fs.readFile(filePath);
+      const contentType = filePath.toLowerCase().endsWith(".png")
+        ? "image/png"
+        : "image/jpeg";
+      cachedBg = { buffer, contentType };
+      return new NextResponse(new Uint8Array(buffer), {
         status: 200,
         headers: {
-          "Content-Type": isPng ? "image/png" : "image/jpeg",
-          "Cache-Control": "public, max-age=3600",
+          "Content-Type": contentType,
+          "Cache-Control": "public, max-age=86400",
+          "X-Content-Type-Options": "nosniff",
         },
       });
+    } catch {
+      // try next candidate
     }
   }
 

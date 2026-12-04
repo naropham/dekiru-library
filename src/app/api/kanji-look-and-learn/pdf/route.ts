@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { auth } from "@/lib/auth";
+import { jsonError } from "@/lib/apiSecurity";
+
+const MAX_RANGE_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB cap per Range request
 
 function resolveKanjiLookAndLearnPdf(): string | null {
   const dir = path.join(process.cwd(), "data_sources", "kanji_look_and_learn");
@@ -16,7 +21,6 @@ function resolveKanjiLookAndLearnPdf(): string | null {
     })
     .sort((a, b) => b.size - a.size);
 
-  // Pick the main Kanji Look and Learn textbook (largest PDF, excluding Mục lục)
   const mainBook =
     pdfs.find(
       (p) =>
@@ -29,6 +33,11 @@ function resolveKanjiLookAndLearnPdf(): string | null {
 }
 
 export async function HEAD() {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return new NextResponse(null, { status: 401 });
+  }
+
   const pdfPath = resolveKanjiLookAndLearnPdf();
   if (!pdfPath) {
     return new NextResponse(null, { status: 404 });
@@ -40,69 +49,98 @@ export async function HEAD() {
       "Content-Type": "application/pdf",
       "Content-Length": String(size),
       "Accept-Ranges": "bytes",
-      "Cache-Control": "public, max-age=86400",
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }
 
 export async function GET(req: Request) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return jsonError("Bạn cần đăng nhập để truy cập tài liệu này.", 401);
+  }
+
   const pdfPath = resolveKanjiLookAndLearnPdf();
   if (!pdfPath) {
-    return NextResponse.json(
-      { error: "Kanji Look and Learn PDF not found in data_sources/kanji_look_and_learn/" },
-      { status: 404 }
-    );
+    return jsonError("Không tìm thấy tài liệu PDF nguồn.", 404);
   }
 
   const { size } = fs.statSync(pdfPath);
   const rangeHeader = req.headers.get("range");
 
-  // Full HTTP Range support so PDF.js fetches ONLY the exact bytes of the requested page (~250KB)
   if (rangeHeader) {
-    const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
-    if (!match) {
-      return new NextResponse("Invalid Range", { status: 416 });
-    }
-    const start = match[1] ? parseInt(match[1], 10) : 0;
-    const end = match[2] ? Math.min(parseInt(match[2], 10), size - 1) : size - 1;
-
-    if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= size) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+    if (!match || (!match[1] && !match[2])) {
       return new NextResponse(null, {
         status: 416,
         headers: { "Content-Range": `bytes */${size}` },
       });
     }
 
-    const chunkLength = end - start + 1;
-    const buffer = Buffer.alloc(chunkLength);
-    const fd = fs.openSync(pdfPath, "r");
-    try {
-      fs.readSync(fd, buffer, 0, chunkLength, start);
-    } finally {
-      fs.closeSync(fd);
+    let start: number;
+    let end: number;
+
+    if (!match[1] && match[2]) {
+      // Suffix byte range: bytes=-500
+      const suffixLength = parseInt(match[2], 10);
+      if (!Number.isFinite(suffixLength) || suffixLength <= 0) {
+        return new NextResponse(null, {
+          status: 416,
+          headers: { "Content-Range": `bytes */${size}` },
+        });
+      }
+      start = Math.max(0, size - suffixLength);
+      end = size - 1;
+    } else {
+      start = parseInt(match[1], 10);
+      end = match[2] ? Math.min(parseInt(match[2], 10), size - 1) : size - 1;
     }
 
-    return new NextResponse(new Uint8Array(buffer), {
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      start > end ||
+      start >= size
+    ) {
+      return new NextResponse(null, {
+        status: 416,
+        headers: { "Content-Range": `bytes */${size}` },
+      });
+    }
+
+    // Bound per-request chunk length to prevent RAM exhaustion DoS
+    end = Math.min(end, start + MAX_RANGE_CHUNK_BYTES - 1, size - 1);
+    const chunkLength = end - start + 1;
+
+    const nodeStream = fs.createReadStream(pdfPath, { start, end });
+    const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream<Uint8Array>;
+
+    return new NextResponse(webStream, {
       status: 206,
       headers: {
         "Content-Type": "application/pdf",
         "Content-Range": `bytes ${start}-${end}/${size}`,
         "Content-Length": String(chunkLength),
         "Accept-Ranges": "bytes",
-        "Cache-Control": "public, max-age=86400",
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   }
 
-  // Fallback full stream if client didn't send Range header
-  const fileBuffer = fs.readFileSync(pdfPath);
-  return new NextResponse(new Uint8Array(fileBuffer), {
+  // Stream full PDF without loading the entire file into memory
+  const fullStream = fs.createReadStream(pdfPath);
+  const webFullStream = Readable.toWeb(fullStream) as unknown as ReadableStream<Uint8Array>;
+  return new NextResponse(webFullStream, {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
       "Content-Length": String(size),
       "Accept-Ranges": "bytes",
-      "Cache-Control": "public, max-age=86400",
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

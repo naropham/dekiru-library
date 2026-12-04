@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { useSession } from "next-auth/react";
 import {
   BookSlug,
   LessonProgressRecord,
@@ -38,7 +39,10 @@ function getYesterdayKey(): string {
   return `${y}-${m}-${day}`;
 }
 
-function computeNextStreak(prevStreak: number, lastStudyDate: string | null): { streak: number; lastStudyDate: string } {
+function computeNextStreak(
+  prevStreak: number,
+  lastStudyDate: string | null
+): { streak: number; lastStudyDate: string } {
   const today = getTodayKey();
   if (lastStudyDate === today) {
     return { streak: Math.max(prevStreak, 1), lastStudyDate: today };
@@ -49,19 +53,25 @@ function computeNextStreak(prevStreak: number, lastStudyDate: string | null): { 
   return { streak: 1, lastStudyDate: today };
 }
 
-interface AppState {
-  xp: number;
-  streak: number;
-  lastStudyDate: string | null;
+interface UiPreferences {
   showFurigana: boolean;
   enable3D: boolean;
   bgMode: "floral" | "3d";
   timeMode: TimeMode;
   speechRate: number;
-  userName: string | null;
+}
+
+interface UserStudyData {
+  xp: number;
+  streak: number;
+  lastStudyDate: string | null;
   progress: Record<string, LessonProgressRecord>;
   srs: Record<string, SrsRecord>;
   mistakes: MistakeRecord[];
+}
+
+interface AppState extends UiPreferences, UserStudyData {
+  userName: string | null;
 }
 
 interface AppContextValue extends AppState {
@@ -71,8 +81,16 @@ interface AppContextValue extends AppState {
   setBgMode: (mode: "floral" | "3d") => void;
   setTimeMode: (mode: TimeMode) => void;
   setSpeechRate: (rate: number) => void;
-  addXp: (amount: number, meta?: { bookSlug?: BookSlug; lessonNumber?: number; section?: string; testScore?: number }) => void;
-  markSectionDone: (bookSlug: BookSlug, lessonNumber: number, section: "vocab" | "kanji" | "grammar" | "practice", xpReward?: number) => void;
+  addXp: (
+    amount: number,
+    meta?: { bookSlug?: BookSlug; lessonNumber?: number; section?: string; testScore?: number }
+  ) => void;
+  markSectionDone: (
+    bookSlug: BookSlug,
+    lessonNumber: number,
+    section: "vocab" | "kanji" | "grammar" | "practice",
+    xpReward?: number
+  ) => void;
   recordTestScore: (bookSlug: BookSlug, lessonNumber: number, score: number) => void;
   rateSrsCard: (itemKey: string, rating: SrsRating) => void;
   addMistake: (mistake: Omit<MistakeRecord, "id" | "createdAt">) => void;
@@ -80,7 +98,12 @@ interface AppContextValue extends AppState {
   getLessonProgress: (bookSlug: BookSlug, lessonNumber: number) => LessonProgressRecord;
 }
 
-const STORAGE_KEY = "dekiru-3d-state-v2";
+const PREFS_STORAGE_KEY = "dekiru-3d-prefs-v1";
+const LEGACY_STORAGE_KEY = "dekiru-3d-state-v2";
+
+function getStudyStorageKey(userScope: string): string {
+  return `dekiru-3d-study-v3:${userScope}`;
+}
 
 const DEFAULT_PROGRESS: LessonProgressRecord = {
   vocabDone: false,
@@ -90,27 +113,91 @@ const DEFAULT_PROGRESS: LessonProgressRecord = {
   stars: 0,
 };
 
-const INITIAL_STATE: AppState = {
-  xp: 0,
-  streak: 0,
-  lastStudyDate: null,
+const DEFAULT_PREFS: UiPreferences = {
   showFurigana: true,
   enable3D: true,
   bgMode: "floral",
   timeMode: "auto",
   speechRate: 0.95,
-  userName: null,
+};
+
+const EMPTY_STUDY_DATA: UserStudyData = {
+  xp: 0,
+  streak: 0,
+  lastStudyDate: null,
   progress: {},
   srs: {},
   mistakes: [],
 };
 
+const INITIAL_STATE: AppState = {
+  ...DEFAULT_PREFS,
+  ...EMPTY_STUDY_DATA,
+  userName: null,
+};
+
+function readPrefsFromStorage(): UiPreferences {
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<UiPreferences>;
+      return {
+        showFurigana: typeof parsed.showFurigana === "boolean" ? parsed.showFurigana : DEFAULT_PREFS.showFurigana,
+        enable3D: typeof parsed.enable3D === "boolean" ? parsed.enable3D : DEFAULT_PREFS.enable3D,
+        bgMode: parsed.bgMode === "3d" ? "3d" : "floral",
+        timeMode:
+          parsed.timeMode === "morning" ||
+          parsed.timeMode === "noon" ||
+          parsed.timeMode === "sunset" ||
+          parsed.timeMode === "night" ||
+          parsed.timeMode === "auto"
+            ? parsed.timeMode
+            : "auto",
+        speechRate:
+          typeof parsed.speechRate === "number" && parsed.speechRate >= 0.5 && parsed.speechRate <= 1.5
+            ? parsed.speechRate
+            : DEFAULT_PREFS.speechRate,
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_PREFS;
+}
+
+function readStudyDataFromStorage(userScope: string): UserStudyData {
+  try {
+    const raw = localStorage.getItem(getStudyStorageKey(userScope));
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<UserStudyData>;
+      const today = getTodayKey();
+      const yesterday = getYesterdayKey();
+      const isStreakAlive =
+        parsed.lastStudyDate === today || parsed.lastStudyDate === yesterday;
+      return {
+        xp: typeof parsed.xp === "number" && Number.isFinite(parsed.xp) ? parsed.xp : 0,
+        streak: isStreakAlive && typeof parsed.streak === "number" ? parsed.streak : 0,
+        lastStudyDate: typeof parsed.lastStudyDate === "string" ? parsed.lastStudyDate : null,
+        progress:
+          parsed.progress && typeof parsed.progress === "object" ? parsed.progress : {},
+        srs: parsed.srs && typeof parsed.srs === "object" ? parsed.srs : {},
+        mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : [],
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { ...EMPTY_STUDY_DATA };
+}
+
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const { data: session, status } = useSession();
   const [state, setState] = useState<AppState>(INITIAL_STATE);
-  const [hydrated, setHydrated] = useState(false);
+  const [activeScope, setActiveScope] = useState<string | null>(null);
   const [systemTime, setSystemTime] = useState<TimeOfDay>("morning");
+  const prevScopeRef = useRef<string | null>(null);
 
   useEffect(() => {
     setSystemTime(getSystemTimeOfDay());
@@ -120,30 +207,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, []);
 
+  // Clean up legacy unscoped storage key once to avoid cross-user PII/progress leakage
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<AppState>;
-        const today = getTodayKey();
-        const yesterday = getYesterdayKey();
-        const isStreakAlive =
-          parsed.lastStudyDate === today || parsed.lastStudyDate === yesterday;
-        setState((prev) => ({
-          ...prev,
-          ...parsed,
-          streak: isStreakAlive ? parsed.streak ?? 0 : 0,
-        }));
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
       }
     } catch {
-      // ignore storage errors
+      // ignore
     }
-    setHydrated(true);
+  }, []);
 
-    // Sync with Cloud DB if signed in
+  // Load UI preferences + strictly user-scoped study progress whenever auth identity changes
+  useEffect(() => {
+    if (status === "loading") return;
+
+    const nextScope =
+      status === "authenticated" && session?.user?.id
+        ? `user:${session.user.id}`
+        : "guest";
+
+    const prefs = readPrefsFromStorage();
+    const scopedStudy = readStudyDataFromStorage(nextScope);
+    const displayName =
+      status === "authenticated" && session?.user
+        ? session.user.name || session.user.username || null
+        : null;
+
+    prevScopeRef.current = nextScope;
+    setActiveScope(nextScope);
+    setState({
+      ...prefs,
+      ...scopedStudy,
+      userName: displayName,
+    });
+
+    if (status !== "authenticated" || !session?.user?.id) return;
+
+    let cancelled = false;
     fetch("/api/progress")
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
+        if (cancelled) return;
         if (data?.synced && data.user) {
           setState((prev) => {
             const mergedProgress = { ...prev.progress };
@@ -162,33 +268,61 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ...prev,
               xp: Math.max(prev.xp, data.user.xp ?? 0),
               streak: Math.max(prev.streak, data.user.streak ?? 1),
-              userName: data.user.name || data.user.email || null,
+              userName: displayName || data.user.name || null,
               progress: mergedProgress,
             };
           });
         }
       })
       .catch(() => {});
-  }, []);
 
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id, session?.user?.name, session?.user?.username, status]);
+
+  // Persist non-sensitive UI preferences separately and study data strictly under active user scope (never storing email/userName)
   useEffect(() => {
-    if (!hydrated) return;
+    if (!activeScope || prevScopeRef.current !== activeScope) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const prefs: UiPreferences = {
+        showFurigana: state.showFurigana,
+        enable3D: state.enable3D,
+        bgMode: state.bgMode,
+        timeMode: state.timeMode,
+        speechRate: state.speechRate,
+      };
+      const studyData: UserStudyData = {
+        xp: state.xp,
+        streak: state.streak,
+        lastStudyDate: state.lastStudyDate,
+        progress: state.progress,
+        srs: state.srs,
+        mistakes: state.mistakes,
+      };
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+      localStorage.setItem(getStudyStorageKey(activeScope), JSON.stringify(studyData));
     } catch {
       // ignore storage quota errors
     }
-  }, [state, hydrated]);
+  }, [state, activeScope]);
 
   const syncToCloud = useCallback(
-    (payload: { bookSlug?: BookSlug; lessonNumber?: number; xpDelta?: number; section?: string; testScore?: number }) => {
+    (payload: {
+      bookSlug?: BookSlug;
+      lessonNumber?: number;
+      xpDelta?: number;
+      section?: string;
+      testScore?: number;
+    }) => {
+      if (status !== "authenticated") return;
       fetch("/api/progress", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       }).catch(() => {});
     },
-    []
+    [status]
   );
 
   const toggleFurigana = useCallback(() => {
@@ -220,7 +354,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addXp = useCallback(
-    (amount: number, meta?: { bookSlug?: BookSlug; lessonNumber?: number; section?: string; testScore?: number }) => {
+    (
+      amount: number,
+      meta?: { bookSlug?: BookSlug; lessonNumber?: number; section?: string; testScore?: number }
+    ) => {
       setState((prev) => {
         const s = computeNextStreak(prev.streak, prev.lastStudyDate);
         return {
@@ -236,7 +373,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const markSectionDone = useCallback(
-    (bookSlug: BookSlug, lessonNumber: number, section: "vocab" | "kanji" | "grammar" | "practice", xpReward = 25) => {
+    (
+      bookSlug: BookSlug,
+      lessonNumber: number,
+      section: "vocab" | "kanji" | "grammar" | "practice",
+      xpReward = 25
+    ) => {
       const key = `${bookSlug}-${lessonNumber}`;
       setState((prev) => {
         const cur = prev.progress[key] ?? { ...DEFAULT_PROGRESS };

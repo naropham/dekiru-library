@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession, signOut } from "next-auth/react";
 import {
   BookOpen,
   Flame,
@@ -13,6 +14,10 @@ import {
   LayoutDashboard,
   User,
   SlidersHorizontal,
+  Lock,
+  LogOut,
+  ShieldCheck,
+  ChevronDown,
 } from "lucide-react";
 import { useApp, TimeMode, TimeOfDay } from "@/context/AppContext";
 import { SeraModal } from "@/components/ui/SeraModal";
@@ -26,15 +31,21 @@ const TIME_LABELS: Record<TimeOfDay, { icon: string; label: string }> = {
 };
 
 const NAV_LINKS = [
-  { href: "/alphabet", label: "Bảng chữ cái", icon: Languages, iconColor: "text-rose-500" },
-  { href: "/books", label: "3 Quyển Dekiru", icon: BookOpen, iconColor: "text-violet-600" },
-  { href: "/conjugation", label: "Chia thể", icon: Dumbbell, iconColor: "text-sky-600" },
-  { href: "/pdf-exam", label: "Đề PDF", icon: FileDown, iconColor: "text-pink-600" },
-  { href: "/dashboard", label: "Tiến độ", icon: LayoutDashboard, iconColor: "text-indigo-600" },
+  { href: "/alphabet", label: "Bảng chữ cái", icon: Languages, iconColor: "text-rose-500", requiresAuth: false },
+  { href: "/books", label: "3 Quyển Dekiru", icon: BookOpen, iconColor: "text-violet-600", requiresAuth: true },
+  { href: "/conjugation", label: "Chia thể", icon: Dumbbell, iconColor: "text-sky-600", requiresAuth: true },
+  { href: "/pdf-exam", label: "Đề PDF", icon: FileDown, iconColor: "text-pink-600", requiresAuth: true },
+  { href: "/dashboard", label: "Tiến độ", icon: LayoutDashboard, iconColor: "text-indigo-600", requiresAuth: true },
 ];
 
 export function Navbar() {
   const pathname = usePathname();
+  const { data: session, status } = useSession();
+  const isAuthenticated = status === "authenticated" && Boolean(session?.user);
+  const isAdmin = session?.user?.role === "admin";
+  const displayName =
+    session?.user?.name || session?.user?.username || session?.user?.email || null;
+
   const {
     xp,
     streak,
@@ -47,10 +58,22 @@ export function Navbar() {
     resolvedTimeOfDay,
     speechRate,
     setSpeechRate,
-    userName,
   } = useApp();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const currentTimeMeta = TIME_LABELS[resolvedTimeOfDay];
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    return () => window.removeEventListener("mousedown", onPointerDown);
+  }, [accountMenuOpen]);
 
   return (
     <>
@@ -76,11 +99,13 @@ export function Navbar() {
           <nav className="relative z-10 hidden items-center gap-1 lg:flex">
             {NAV_LINKS.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const locked = item.requiresAuth && !isAuthenticated;
               const Icon = item.icon;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  title={locked ? "Đăng nhập để mở khóa tính năng này" : item.label}
                   className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] transition-all duration-200 ${
                     active
                       ? "bg-zinc-900 font-semibold text-white shadow-[0_0_14px_rgba(147,51,234,0.32)]"
@@ -91,6 +116,7 @@ export function Navbar() {
                   <span className={active ? "text-white" : "sera-aurora-text font-extrabold"}>
                     {item.label}
                   </span>
+                  {locked && <Lock className="h-3 w-3 text-zinc-400" />}
                 </Link>
               );
             })}
@@ -133,20 +159,110 @@ export function Navbar() {
               <SlidersHorizontal className="h-4 w-4" />
             </button>
 
-            <Link
-              href="/login"
-              className="flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition-all duration-200 hover:bg-zinc-950 hover:shadow-[0_0_16px_rgba(244,63,94,0.42),0_0_12px_rgba(14,165,233,0.32)]"
-            >
-              <User className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{userName || "Đăng nhập"}</span>
-            </Link>
+            {isAuthenticated ? (
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((o) => !o)}
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white transition-all duration-200 ${
+                  isAdmin
+                    ? "bg-gradient-to-r from-zinc-900 via-violet-900 to-zinc-900 shadow-[0_0_14px_rgba(139,92,246,0.35)]"
+                    : "bg-zinc-900 hover:bg-zinc-950"
+                }`}
+              >
+                {isAdmin ? (
+                  <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
+                ) : (
+                  <User className="h-3.5 w-3.5 text-sky-300" />
+                )}
+                <span className="hidden max-w-[115px] truncate sm:inline">
+                  {displayName || "Tài khoản"}
+                </span>
+                <ChevronDown className="h-3 w-3 opacity-80" />
+              </button>
+            ) : (
+              <Link
+                href="/login"
+                className="flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition-all duration-200 hover:bg-zinc-950 hover:shadow-[0_0_16px_rgba(244,63,94,0.42),0_0_12px_rgba(14,165,233,0.32)]"
+              >
+                <User className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Đăng nhập</span>
+              </Link>
+            )}
           </div>
         </div>
+
+        {/* Account Popover Menu (outside overflow-hidden navbar so never clipped) */}
+        {isAuthenticated && accountMenuOpen && (
+          <div className="relative mx-auto w-full max-w-[1600px]">
+            <div
+              ref={accountMenuRef}
+              className="absolute right-0 top-2 z-50 w-64 rounded-2xl border border-zinc-200/90 bg-white/95 p-3 shadow-xl backdrop-blur-xl"
+            >
+              <div className="flex items-start gap-2.5 border-b border-zinc-100 pb-2.5">
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white ${
+                    isAdmin
+                      ? "bg-gradient-to-br from-amber-500 to-rose-500"
+                      : "bg-gradient-to-br from-sky-500 to-violet-600"
+                  }`}
+                >
+                  {isAdmin ? (
+                    <ShieldCheck className="h-5 w-5" />
+                  ) : (
+                    <User className="h-4 w-4" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-black text-zinc-900">
+                    {displayName}
+                  </p>
+                  <p className="truncate text-[11px] font-medium text-zinc-500">
+                    {session?.user?.username
+                      ? `@${session.user.username}`
+                      : session?.user?.email}
+                  </p>
+                  <span
+                    className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                      isAdmin
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-emerald-100 text-emerald-800"
+                    }`}
+                  >
+                    {isAdmin ? "Quản trị viên • Toàn quyền" : "Thành viên • Đã mở khóa"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-2 space-y-1">
+                <Link
+                  href="/dashboard"
+                  onClick={() => setAccountMenuOpen(false)}
+                  className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950"
+                >
+                  <LayoutDashboard className="h-3.5 w-3.5 text-indigo-500" />
+                  Tiến độ & Sổ tay lỗi sai
+                </Link>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setAccountMenuOpen(false);
+                    await signOut({ callbackUrl: "/alphabet" });
+                  }}
+                  className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Đăng xuất an toàn
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Mobile Nav */}
         <div className="mx-auto mt-2 flex max-w-6xl items-center gap-1 overflow-x-auto rounded-xl border border-zinc-200/80 bg-white/80 p-1 backdrop-blur-md lg:hidden">
           {NAV_LINKS.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const locked = item.requiresAuth && !isAuthenticated;
             const Icon = item.icon;
             return (
               <Link
@@ -160,6 +276,7 @@ export function Navbar() {
                 <span className={active ? "text-white" : "sera-aurora-text font-extrabold"}>
                   {item.label}
                 </span>
+                {locked && <Lock className="h-3 w-3 text-zinc-400" />}
               </Link>
             );
           })}

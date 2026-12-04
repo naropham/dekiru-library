@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import confetti from "canvas-confetti";
 import {
   CheckCircle2,
   XCircle,
@@ -9,13 +10,13 @@ import {
   ListChecks,
   Keyboard,
   HelpCircle,
-  Sparkles,
-  Loader2,
-  Wand2,
+  Shuffle,
+  Trophy,
 } from "lucide-react";
 import {
+  ListeningClozeItem,
+  ListeningMcqItem,
   SO_TRUNG_CAP_LISTENING_QUIZZES,
-  TrackListeningExercise,
 } from "@/data/so-trung-cap/listeningQuizzes";
 import { playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
@@ -26,11 +27,24 @@ interface ListeningQuizPanelProps {
   trackTitle: string;
 }
 
+type UnifiedListeningQuestion =
+  | { kind: "mcq"; data: ListeningMcqItem }
+  | { kind: "cloze"; data: ListeningClozeItem };
+
 function normalizeAnswer(str: string): string {
   return str
     .toLowerCase()
     .replace(/[\s　。、.,!！?？「」『』（）()・〜～\-]/g, "")
     .trim();
+}
+
+function shuffleArr<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
 }
 
 export function ListeningQuizPanel({
@@ -39,87 +53,92 @@ export function ListeningQuizPanel({
   trackTitle,
 }: ListeningQuizPanelProps) {
   const { addXp, addMistake } = useApp();
-  const exercise: TrackListeningExercise | undefined =
-    SO_TRUNG_CAP_LISTENING_QUIZZES[lessonNumber]?.[trackIndex];
+
+  // Pull exact pre-built track matrix (or lesson's primary matrix if trackIndex > available)
+  const exercise = useMemo(() => {
+    const lessonBucket = SO_TRUNG_CAP_LISTENING_QUIZZES[lessonNumber];
+    if (!lessonBucket) return null;
+    return lessonBucket[trackIndex] ?? lessonBucket[0] ?? null;
+  }, [lessonNumber, trackIndex]);
+
+  const fullMatrix = useMemo<UnifiedListeningQuestion[]>(() => {
+    if (!exercise) return [];
+    return [
+      ...exercise.mcqs.map((data): UnifiedListeningQuestion => ({ kind: "mcq", data })),
+      ...exercise.clozes.map((data): UnifiedListeningQuestion => ({ kind: "cloze", data })),
+    ];
+  }, [exercise]);
+
+  // Question count selector (default 6 random questions from matrix — user can pick 5, 8, 10, or All)
+  const [questionLimit, setQuestionLimit] = useState<number>(6);
+  const [shuffleSeed, setShuffleSeed] = useState<number>(0);
+  const [retryIds, setRetryIds] = useState<string[] | null>(null);
+
+  const activeQuestions = useMemo<UnifiedListeningQuestion[]>(() => {
+    void shuffleSeed;
+    if (!exercise) return [];
+
+    if (retryIds && retryIds.length > 0) {
+      const idSet = new Set(retryIds);
+      return fullMatrix.filter((q) => idSet.has(q.data.id));
+    }
+
+    const total = fullMatrix.length;
+    const target = Math.min(questionLimit, total);
+
+    // Draw a balanced random mix of MCQ + Fill-in-the-blank from the matrix
+    const shuffledMcqs = shuffleArr(exercise.mcqs).map(
+      (data): UnifiedListeningQuestion => ({ kind: "mcq", data })
+    );
+    const shuffledClozes = shuffleArr(exercise.clozes).map(
+      (data): UnifiedListeningQuestion => ({ kind: "cloze", data })
+    );
+
+    const mcqQuota = Math.min(shuffledMcqs.length, Math.ceil(target / 2));
+    const clozeQuota = Math.min(shuffledClozes.length, target - mcqQuota);
+    const picked: UnifiedListeningQuestion[] = [
+      ...shuffledMcqs.slice(0, mcqQuota),
+      ...shuffledClozes.slice(0, clozeQuota),
+    ];
+
+    // Top up if one bucket had fewer items than its quota
+    if (picked.length < target) {
+      const pickedIds = new Set(picked.map((p) => p.data.id));
+      const extras = shuffleArr(fullMatrix.filter((q) => !pickedIds.has(q.data.id)));
+      picked.push(...extras.slice(0, target - picked.length));
+    }
+
+    return picked;
+  }, [exercise, fullMatrix, questionLimit, shuffleSeed, retryIds]);
 
   const [mcqSelected, setMcqSelected] = useState<Record<string, number>>({});
   const [clozeInputs, setClozeInputs] = useState<Record<string, string>>({});
   const [hintsOpen, setHintsOpen] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
 
-  // Dev helper to trigger 1-click slide context extraction
-  const [extracting, setExtracting] = useState(false);
-  const [extractDoneMsg, setExtractDoneMsg] = useState<string | null>(null);
-
+  // Reset answers when switching track, lesson, count, or shuffling
   useEffect(() => {
     setMcqSelected({});
     setClozeInputs({});
     setHintsOpen({});
     setSubmitted(false);
+  }, [lessonNumber, trackIndex, questionLimit, shuffleSeed, retryIds]);
+
+  // Also clear retry mode when changing track/lesson
+  useEffect(() => {
+    setRetryIds(null);
   }, [lessonNumber, trackIndex]);
 
-  const handleRunSlideExtract = async () => {
-    setExtracting(true);
-    setExtractDoneMsg(null);
-    try {
-      const res = await fetch("/api/dialogues/so-trung-cap/extract-slides");
-      const data = await res.json();
-      if (data?.ok) {
-        setExtractDoneMsg(
-          `Đã trích xuất xong ${data.totalTracks} bài nghe của ${data.totalLessons} bài! Hãy nhắn "xong" để AI nạp câu hỏi nghe khớp 100% với từng hội thoại.`
-        );
-      } else {
-        setExtractDoneMsg("Không trích xuất được (chỉ chạy ở môi trường dev local).");
-      }
-    } catch {
-      setExtractDoneMsg("Lỗi kết nối server local.");
-    } finally {
-      setExtracting(false);
-    }
-  };
-
-  if (!exercise) {
-    return (
-      <div className="rounded-2xl border border-dashed border-pink-200 bg-white/75 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="flex items-center gap-1.5 text-xs font-extrabold text-zinc-800">
-              <Sparkles className="h-4 w-4 text-pink-500" />
-              Bài tập Trắc nghiệm & Điền từ còn thiếu cho {trackTitle}
-            </p>
-            <p className="mt-0.5 text-xs font-medium text-zinc-500">
-              Để câu hỏi khớp 100% từng câu chữ với file âm thanh {trackTitle} trong slide của bạn, bấm nút bên cạnh để trích xuất nội dung slide bài nghe 1 lần duy nhất.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            disabled={extracting}
-            onClick={handleRunSlideExtract}
-            className="btn-3d-sky shrink-0 text-xs"
-          >
-            {extracting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Đang trích xuất slide...
-              </>
-            ) : (
-              <>
-                <Wand2 className="h-3.5 w-3.5" /> Trích xuất dữ liệu slide bài nghe (15 bài)
-              </>
-            )}
-          </button>
-        </div>
-
-        {extractDoneMsg && (
-          <p className="mt-2.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
-            ✅ {extractDoneMsg}
-          </p>
-        )}
-      </div>
-    );
+  if (!exercise || fullMatrix.length === 0) {
+    return null;
   }
 
-  const totalQuestions = exercise.mcqs.length + exercise.clozes.length;
+  const mcqsInSet = activeQuestions.filter(
+    (q): q is { kind: "mcq"; data: ListeningMcqItem } => q.kind === "mcq"
+  );
+  const clozesInSet = activeQuestions.filter(
+    (q): q is { kind: "cloze"; data: ListeningClozeItem } => q.kind === "cloze"
+  );
 
   const isClozeCorrect = (id: string, accepted: string[]) => {
     const normUser = normalizeAnswer(clozeInputs[id] ?? "");
@@ -127,16 +146,31 @@ export function ListeningQuizPanel({
     return accepted.some((a) => normalizeAnswer(a) === normUser);
   };
 
-  const correctCount = submitted
-    ? exercise.mcqs.filter((q) => mcqSelected[q.id] === q.correctIndex).length +
-      exercise.clozes.filter((c) => isClozeCorrect(c.id, c.acceptedAnswers)).length
-    : 0;
+  const totalQuestions = activeQuestions.length;
+  const failedIds = submitted
+    ? activeQuestions
+        .filter((q) =>
+          q.kind === "mcq"
+            ? mcqSelected[q.data.id] !== q.data.correctIndex
+            : !isClozeCorrect(q.data.id, q.data.acceptedAnswers)
+        )
+        .map((q) => q.data.id)
+    : [];
+  const correctCount = submitted ? totalQuestions - failedIds.length : 0;
+  const scorePct =
+    submitted && totalQuestions > 0
+      ? Math.round((correctCount / totalQuestions) * 100)
+      : 0;
+
+  const answeredCount =
+    mcqsInSet.filter((q) => mcqSelected[q.data.id] !== undefined).length +
+    clozesInSet.filter((c) => (clozeInputs[c.data.id] ?? "").trim().length > 0).length;
 
   const handleSubmit = () => {
     setSubmitted(true);
     let score = 0;
 
-    exercise.mcqs.forEach((q) => {
+    mcqsInSet.forEach(({ data: q }) => {
       if (mcqSelected[q.id] === q.correctIndex) {
         score++;
       } else {
@@ -152,7 +186,7 @@ export function ListeningQuizPanel({
       }
     });
 
-    exercise.clozes.forEach((c) => {
+    clozesInSet.forEach(({ data: c }) => {
       if (isClozeCorrect(c.id, c.acceptedAnswers)) {
         score++;
       } else {
@@ -167,61 +201,159 @@ export function ListeningQuizPanel({
       }
     });
 
-    addXp(Math.max(5, score * 4), {
+    const pct = Math.round((score / Math.max(totalQuestions, 1)) * 100);
+    addXp(Math.max(8, score * 3), {
       bookSlug: "so-trung-cap",
       lessonNumber,
       section: "dialogue",
+      testScore: pct,
     });
-    playSfx(score === totalQuestions ? "celebrate" : "correct");
+
+    if (pct >= 80) {
+      playSfx("celebrate");
+      confetti({ particleCount: 70, spread: 60, origin: { y: 0.65 } });
+    } else {
+      playSfx("correct");
+    }
   };
 
   return (
     <div className="space-y-4 rounded-2xl border border-pink-200/80 bg-white/85 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/70 pb-3">
+      {/* Header + Matrix Count Selector + Shuffle */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/70 pb-3.5">
         <div>
-          <h4 className="flex items-center gap-1.5 text-sm font-black text-zinc-900">
+          <h4 className="flex flex-wrap items-center gap-1.5 text-sm font-black text-zinc-900">
             <ListChecks className="h-4 w-4 text-pink-600" />
-            Kiểm tra nghe hiểu — {trackTitle}
-            {exercise.topicHint ? ` (${exercise.topicHint})` : ""}
+            Ôn tập nghe hiểu — {trackTitle}
+            {retryIds && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800">
+                Đang làm lại câu sai
+              </span>
+            )}
           </h4>
-          <p className="text-xs font-medium text-zinc-500">
-            Nghe kỹ đoạn âm thanh ở trên rồi chọn đáp án trắc nghiệm & điền từ còn thiếu bên dưới.
+          <p className="mt-0.5 text-xs font-medium text-zinc-500">
+            {exercise.topicHint} • Ma trận{" "}
+            <strong className="text-zinc-800">{fullMatrix.length} câu</strong> (chọn ngẫu nhiên{" "}
+            <strong className="text-pink-700">{totalQuestions} câu</strong> mỗi lượt)
           </p>
         </div>
 
-        {submitted && (
-          <div className="flex items-center gap-2">
-            <span className="rounded-xl bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800">
-              Điểm: {correctCount} / {totalQuestions}
-            </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[5, 6, 8, 10].map((num) => {
+            if (num > fullMatrix.length && num !== 5) return null;
+            const active = !retryIds && questionLimit === num;
+            return (
+              <button
+                key={num}
+                type="button"
+                onClick={() => {
+                  setRetryIds(null);
+                  setQuestionLimit(num);
+                }}
+                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                  active
+                    ? "bg-zinc-900 text-white"
+                    : "border border-zinc-200 bg-white text-zinc-600 hover:border-pink-300"
+                }`}
+              >
+                {num} câu
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              setRetryIds(null);
+              setQuestionLimit(fullMatrix.length);
+            }}
+            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+              !retryIds && questionLimit >= fullMatrix.length
+                ? "bg-zinc-900 text-white"
+                : "border border-zinc-200 bg-white text-zinc-600 hover:border-pink-300"
+            }`}
+          >
+            Tất cả ({fullMatrix.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setRetryIds(null);
+              setShuffleSeed((s) => s + 1);
+            }}
+            className="btn-3d-sky px-3 py-1 text-xs"
+          >
+            <Shuffle className="h-3.5 w-3.5" /> Đổi bộ câu ngẫu nhiên
+          </button>
+        </div>
+      </div>
+
+      {/* Score Banner After Submit */}
+      {submitted && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-pink-200 bg-gradient-to-r from-pink-50 via-white to-amber-50/70 p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-14 w-14 flex-col items-center justify-center rounded-2xl bg-pink-600 font-black text-white shadow-sm">
+              <span className="text-lg leading-none">
+                {correctCount}/{totalQuestions}
+              </span>
+              <span className="mt-0.5 text-[10px]">{scorePct}%</span>
+            </div>
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-black text-zinc-900">
+                <Trophy className="h-4 w-4 text-amber-500" />
+                {scorePct >= 80
+                  ? "Nghe rất tốt! Bạn nắm chắc nội dung hội thoại."
+                  : "Hãy nghe lại đoạn âm thanh và đối chiếu các câu chưa đúng nhé!"}
+              </p>
+              <p className="text-xs font-medium text-zinc-600">
+                Đúng {correctCount}/{totalQuestions} câu (Trắc nghiệm & Điền từ còn thiếu).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {failedIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setRetryIds(failedIds)}
+                className="btn-3d-torii text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Làm lại {failedIds.length} câu sai
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
-                setMcqSelected({});
-                setClozeInputs({});
-                setSubmitted(false);
+                setRetryIds(null);
+                setShuffleSeed((s) => s + 1);
               }}
-              className="btn-3d-white px-2.5 py-1 text-xs"
+              className="btn-3d-sky text-xs"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> Làm lại
+              <Shuffle className="h-3.5 w-3.5" /> Xáo trộn bộ mới
             </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Part 1: Listening MCQs */}
-      {exercise.mcqs.length > 0 && (
+      {/* Part A: Listening MCQs */}
+      {mcqsInSet.length > 0 && (
         <div className="space-y-3">
           <p className="text-[11px] font-black uppercase tracking-wide text-pink-700">
-            Phần A • Trắc nghiệm nghe hiểu ({exercise.mcqs.length} câu)
+            Phần A • Trắc nghiệm nghe hiểu ({mcqsInSet.length} câu)
           </p>
-          {exercise.mcqs.map((q, idx) => {
+          {mcqsInSet.map(({ data: q }, idx) => {
             const chosen = mcqSelected[q.id];
             const ok = submitted && chosen === q.correctIndex;
             return (
               <div
                 key={q.id}
-                className="space-y-2 rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-3.5"
+                className={`space-y-2.5 rounded-xl border-2 p-3.5 ${
+                  submitted
+                    ? ok
+                      ? "border-emerald-200 bg-emerald-50/30"
+                      : "border-rose-200 bg-rose-50/30"
+                    : "border-zinc-200/80 bg-zinc-50/60"
+                }`}
               >
                 <p className="text-xs font-extrabold text-zinc-900">
                   {idx + 1}. {q.question}
@@ -241,7 +373,7 @@ export function ListeningQuizPanel({
                         cls = "border-rose-400 bg-rose-50 text-rose-900";
                       else cls = "border-zinc-100 bg-zinc-50 text-zinc-400";
                     } else if (sel) {
-                      cls = "border-pink-500 bg-pink-50 text-pink-900";
+                      cls = "border-pink-500 bg-pink-50 text-pink-900 shadow-sm";
                     }
                     return (
                       <button
@@ -281,20 +413,26 @@ export function ListeningQuizPanel({
         </div>
       )}
 
-      {/* Part 2: Listening Fill-in-the-blank (Cloze) */}
-      {exercise.clozes.length > 0 && (
+      {/* Part B: Listening Fill-in-the-blank (Cloze) */}
+      {clozesInSet.length > 0 && (
         <div className="space-y-3">
           <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-sky-700">
             <Keyboard className="h-3.5 w-3.5" />
-            Phần B • Nghe và điền từ còn thiếu trong câu ({exercise.clozes.length} câu)
+            Phần B • Nghe và điền từ còn thiếu trong câu ({clozesInSet.length} câu)
           </p>
-          {exercise.clozes.map((c, idx) => {
+          {clozesInSet.map(({ data: c }, idx) => {
             const ok = submitted && isClozeCorrect(c.id, c.acceptedAnswers);
             const showHint = Boolean(hintsOpen[c.id]);
             return (
               <div
                 key={c.id}
-                className="space-y-2 rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-3.5"
+                className={`space-y-2 rounded-xl border-2 p-3.5 ${
+                  submitted
+                    ? ok
+                      ? "border-emerald-200 bg-emerald-50/30"
+                      : "border-rose-200 bg-rose-50/30"
+                    : "border-zinc-200/80 bg-zinc-50/60"
+                }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-bold text-emerald-700">
@@ -314,7 +452,7 @@ export function ListeningQuizPanel({
                 </div>
 
                 <div className="font-jp flex flex-wrap items-center gap-1.5 text-sm font-black text-zinc-900">
-                  <span>{c.sentenceBefore}</span>
+                  {c.sentenceBefore && <span>{c.sentenceBefore}</span>}
                   <input
                     type="text"
                     disabled={submitted}
@@ -322,8 +460,8 @@ export function ListeningQuizPanel({
                     onChange={(e) =>
                       setClozeInputs((prev) => ({ ...prev, [c.id]: e.target.value }))
                     }
-                    placeholder="Điền từ nghe được..."
-                    className={`font-jp w-40 rounded-lg border-2 px-2.5 py-1 text-sm font-bold outline-none ${
+                    placeholder="Gõ từ nghe được..."
+                    className={`font-jp w-44 rounded-lg border-2 px-2.5 py-1 text-sm font-bold outline-none ${
                       submitted
                         ? ok
                           ? "border-emerald-400 bg-emerald-50 text-emerald-900"
@@ -331,7 +469,7 @@ export function ListeningQuizPanel({
                         : "border-sky-300 bg-white focus:border-pink-500"
                     }`}
                   />
-                  <span>{c.sentenceAfter}</span>
+                  {c.sentenceAfter && <span>{c.sentenceAfter}</span>}
                 </div>
 
                 {showHint && c.hint && (
@@ -350,7 +488,8 @@ export function ListeningQuizPanel({
                       <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     )}
                     <span>
-                      Đáp án: <strong className="font-jp">{c.acceptedAnswers.join(" / ")}</strong> —{" "}
+                      Đáp án:{" "}
+                      <strong className="font-jp">{c.acceptedAnswers.join(" / ")}</strong> —{" "}
                       {c.explanation}
                     </span>
                   </p>
@@ -362,7 +501,10 @@ export function ListeningQuizPanel({
       )}
 
       {!submitted && (
-        <div className="flex justify-end pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-3">
+          <span className="text-xs font-bold text-zinc-500">
+            Đã trả lời: <strong className="text-pink-700">{answeredCount}/{totalQuestions}</strong> câu
+          </span>
           <button
             type="button"
             onClick={handleSubmit}

@@ -9,7 +9,7 @@ export default function PdfExamPage() {
             Xuất Đề Kiểm Tra PDF Tự Luận
           </h1>
           <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-black text-rose-700">
-            N5 → N2 • Khổ A4
+            Khổ A4
           </span>
         </div>
         <span className="text-xs font-semibold text-zinc-500">

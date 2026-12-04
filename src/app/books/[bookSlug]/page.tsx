@@ -47,7 +47,7 @@ export default function BookRoadmapPage() {
             className="rounded-full px-2.5 py-0.5 text-[11px] font-black text-white"
             style={{ backgroundColor: book.accentColor }}
           >
-            {book.jlptRange} • {book.totalLessons} bài
+            {book.totalLessons} bài học
           </span>
         </div>
 

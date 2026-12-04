@@ -248,7 +248,7 @@ export function DekiruOrbitCarousel({ books, progress }: DekiruOrbitCarouselProp
               <span
                 className={`inline-flex items-center rounded-full border px-3 py-0.5 text-[11px] font-bold ${activeTheme.badge}`}
               >
-                {activeBook.jlptRange} • {activeBook.totalLessons} bài
+                Quyển {activeBook.order} • {activeBook.totalLessons} bài
               </span>
 
               {/* Title & Japanese Subtitle */}
@@ -368,7 +368,7 @@ export function DekiruOrbitCarousel({ books, progress }: DekiruOrbitCarouselProp
           <span
             className={`inline-flex items-center rounded-full border px-3 py-0.5 text-[11px] font-bold ${activeTheme.badge}`}
           >
-            {activeBook.jlptRange} • {activeBook.totalLessons} bài
+            Quyển {activeBook.order} • {activeBook.totalLessons} bài
           </span>
           <h2 className="mt-2 text-xl font-black text-zinc-950">{activeTheme.shortTitle}</h2>
           <p className="font-jp text-xs text-zinc-400">{activeBook.subtitle}</p>

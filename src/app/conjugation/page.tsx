@@ -176,7 +176,7 @@ export default function ConjugationPage() {
         id: "patterns",
         num: "02",
         title: `Tổng hợp mẫu câu & giải thích ngữ pháp (${guide.patterns.length})`,
-        subtitle: "Đầy đủ cấu trúc JLPT N5–N2 kèm giải thích, Hiragana & phát âm",
+        subtitle: "Đầy đủ cấu trúc JLPT kèm giải thích, Hiragana & phát âm",
       },
       {
         id: "history",
@@ -801,7 +801,7 @@ export default function ConjugationPage() {
                 : `Bộ ngẫu nhiên ${sessionVerbs.length} động từ`}
             </span>
             <span className="text-xs font-semibold text-zinc-500">
-              Chọn ngẫu nhiên từ {filteredVerbs.length} động từ trong kho N5–N4
+              Chọn ngẫu nhiên từ {filteredVerbs.length} động từ trong kho
             </span>
           </div>
 

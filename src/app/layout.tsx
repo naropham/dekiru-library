@@ -6,7 +6,7 @@ import { BackgroundManager } from "@/components/layout/BackgroundManager";
 import { NavigationProgress } from "@/components/layout/NavigationProgress";
 
 export const metadata: Metadata = {
-  title: "Dekiru 3D — Nền Tảng Luyện Tập Tiếng Nhật N5 → N2",
+  title: "Dekiru 3D — Nền Tảng Luyện Tập Tiếng Nhật",
   description:
     "Học tiếng Nhật hiện đại theo bộ sách Dekiru Nihongo (Sơ cấp, Sơ trung cấp, Trung cấp) trên không gian 3D toàn màn hình: Bảng chữ cái, Từ vựng phát âm, Kanji, Ngữ pháp, Luyện tập & Đề PDF tự luận.",
 };

@@ -76,7 +76,7 @@ export default function DashboardPage() {
               <div key={book.slug} className="space-y-1.5">
                 <div className="flex items-center justify-between text-sm font-black text-slate-700">
                   <Link href={`/books/${book.slug}`} className="hover:text-[#FF5A4E]">
-                    Quyển {book.order}: {book.title} ({book.jlptRange})
+                    Quyển {book.order}: {book.title}
                   </Link>
                   <span>
                     {done} / {book.totalLessons} bài ({pct}%)

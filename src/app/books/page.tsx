@@ -15,9 +15,6 @@ export default function BooksPage() {
           <h1 className="text-sm font-black text-zinc-900 sm:text-base">
             3 Quyển Sách Dekiru Nihongo
           </h1>
-          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-black text-emerald-700">
-            Lộ trình N5 → N2
-          </span>
         </div>
         <span className="text-xs font-semibold text-zinc-500">
           Từ vựng • Kanji • Ngữ pháp • Nghe hội thoại • Đề PDF
@@ -43,7 +40,7 @@ export default function BooksPage() {
                   style={{ backgroundColor: book.accentColor }}
                 >
                   <BookOpen className="h-7 w-7" />
-                  <span className="mt-0.5 text-xs font-black">{book.jlptRange}</span>
+                  <span className="mt-0.5 text-xs font-black">Quyển {book.order}</span>
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">

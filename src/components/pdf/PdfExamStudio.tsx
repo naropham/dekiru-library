@@ -46,7 +46,7 @@ export function PdfExamStudio({
   const exam = useMemo(
     () =>
       buildEssayExam({
-        bookTitle: `${book.title} (${book.jlptRange})`,
+        bookTitle: book.title,
         lessons: chosenLessonData,
         difficulty,
         includeVocab,
@@ -159,7 +159,7 @@ export function PdfExamStudio({
                     <div>
                       <p className="text-sm font-black">{b.title}</p>
                       <p className="text-xs font-semibold text-slate-500">
-                        {b.jlptRange} • {b.totalLessons} bài
+                        Quyển {b.order} • {b.totalLessons} bài
                       </p>
                     </div>
                   </button>

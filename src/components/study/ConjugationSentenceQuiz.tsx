@@ -328,11 +328,9 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
         {/* Step 1: Multi-select Verb Forms */}
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-zinc-900 text-xs font-black text-white">
-                1
-              </span>
-              <h2 className="text-sm font-black text-zinc-900">
+            <div className="flex items-center gap-2.5">
+              <span className="sera-aurora-text font-mono text-xs font-extrabold">01</span>
+              <h2 className="sera-aurora-text text-sm font-black">
                 Chọn các thể động từ muốn luyện tập ({selectedForms.length} thể đã chọn)
               </h2>
             </div>
@@ -416,11 +414,11 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
           {/* Question Count */}
           <div className="space-y-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-zinc-900 text-xs font-black text-white">
-                  2
-                </span>
-                <h2 className="text-sm font-black text-zinc-900">Số câu ôn tập (15 – 30 câu)</h2>
+              <div className="flex items-center gap-2.5">
+                <span className="sera-aurora-text font-mono text-xs font-extrabold">02</span>
+                <h2 className="sera-aurora-text text-sm font-black">
+                  Số câu ôn tập (15 – 30 câu)
+                </h2>
               </div>
               <span className="rounded-lg bg-zinc-900 px-2.5 py-0.5 font-mono text-xs font-black text-white">
                 {effectiveCount} câu
@@ -481,11 +479,9 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
           {/* Display Toggles */}
           <div className="flex flex-col justify-between space-y-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 lg:col-span-5">
             <div className="space-y-2.5">
-              <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-zinc-900 text-xs font-black text-white">
-                  3
-                </span>
-                <h2 className="text-sm font-black text-zinc-900">Hiển thị Hiragana & Gợi ý</h2>
+              <div className="flex items-center gap-2.5">
+                <span className="sera-aurora-text font-mono text-xs font-extrabold">03</span>
+                <h2 className="sera-aurora-text text-sm font-black">Hiển thị Hiragana & Gợi ý</h2>
               </div>
 
               <div className="space-y-2">

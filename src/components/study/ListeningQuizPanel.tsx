@@ -338,8 +338,11 @@ export function ListeningQuizPanel({
       {/* Part A: Listening MCQs */}
       {mcqsInSet.length > 0 && (
         <div className="space-y-3">
-          <p className="text-[11px] font-black uppercase tracking-wide text-pink-700">
-            Phần A • Trắc nghiệm nghe hiểu ({mcqsInSet.length} câu)
+          <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wide">
+            <span className="sera-aurora-text font-mono">01</span>
+            <span className="sera-aurora-text">
+              Phần A • Trắc nghiệm nghe hiểu ({mcqsInSet.length} câu)
+            </span>
           </p>
           {mcqsInSet.map(({ data: q }, idx) => {
             const chosen = mcqSelected[q.id];
@@ -416,9 +419,12 @@ export function ListeningQuizPanel({
       {/* Part B: Listening Fill-in-the-blank (Cloze) */}
       {clozesInSet.length > 0 && (
         <div className="space-y-3">
-          <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-sky-700">
-            <Keyboard className="h-3.5 w-3.5" />
-            Phần B • Nghe và điền từ còn thiếu trong câu ({clozesInSet.length} câu)
+          <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wide">
+            <span className="sera-aurora-text font-mono">02</span>
+            <Keyboard className="h-3.5 w-3.5 text-sky-600" />
+            <span className="sera-aurora-text">
+              Phần B • Nghe và điền từ còn thiếu trong câu ({clozesInSet.length} câu)
+            </span>
           </p>
           {clozesInSet.map(({ data: c }, idx) => {
             const ok = submitted && isClozeCorrect(c.id, c.acceptedAnswers);

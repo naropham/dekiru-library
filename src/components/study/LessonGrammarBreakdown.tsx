@@ -124,10 +124,10 @@ export function LessonGrammarBreakdown({
                       className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left sm:px-5"
                     >
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <span className="font-mono text-[11px] font-semibold text-zinc-400">
+                        <span className="sera-aurora-text font-mono text-[11px] font-extrabold">
                           {String(idx + 1).padStart(2, "0")}
                         </span>
-                        <span className="font-jp text-xs font-bold text-zinc-950 sm:text-sm">
+                        <span className="sera-aurora-text font-jp text-xs font-extrabold sm:text-sm">
                           {g.pattern}
                         </span>
                         <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">

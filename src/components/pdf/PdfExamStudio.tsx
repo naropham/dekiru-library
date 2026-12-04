@@ -136,8 +136,9 @@ export function PdfExamStudio({
         {!compact && (
           <div className="mb-5 space-y-4">
             <div>
-              <label className="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                1. Chọn quyển sách Dekiru
+              <label className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
+                <span className="sera-aurora-text font-mono">01</span>
+                <span className="sera-aurora-text">Chọn quyển sách Dekiru</span>
               </label>
               <div className="grid gap-2 sm:grid-cols-3">
                 {DEKIRU_BOOKS.map((b) => (
@@ -167,8 +168,12 @@ export function PdfExamStudio({
             </div>
 
             <div>
-              <label className="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                2. Chọn phạm vi bài học (chọn 1 hoặc nhiều bài để gộp đề)
+              <label className="mb-2 flex flex-wrap items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
+                <span className="sera-aurora-text font-mono">02</span>
+                <span className="sera-aurora-text">Chọn phạm vi bài học</span>
+                <span className="font-medium normal-case tracking-normal text-slate-500">
+                  — chọn 1 hoặc nhiều bài để gộp đề
+                </span>
               </label>
               <div className="flex flex-wrap gap-2">
                 {book.lessons.map((l) => {
@@ -197,8 +202,9 @@ export function PdfExamStudio({
 
         {/* Difficulty Selector */}
         <div className="mb-5">
-          <label className="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-500">
-            Chọn độ khó đề tự luận
+          <label className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
+            <span className="sera-aurora-text font-mono">{compact ? "01" : "03"}</span>
+            <span className="sera-aurora-text">Chọn độ khó đề tự luận</span>
           </label>
           <div className="grid gap-3 sm:grid-cols-3">
             {(
@@ -331,7 +337,9 @@ export function PdfExamStudio({
           {exam.sections.map((section, sIdx) => (
             <div key={sIdx} className="space-y-4">
               <div className="rounded-xl border-l-4 border-[#FF5A4E] bg-slate-50 px-4 py-2">
-                <h4 className="font-jp text-base font-black text-slate-900">{section.title}</h4>
+                <h4 className="sera-aurora-text font-jp text-base font-black print:bg-none print:text-slate-900">
+                  {section.title}
+                </h4>
                 <p className="text-xs font-semibold text-slate-500">{section.subtitle}</p>
               </div>
 

@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FileDown,
+  FileText,
   Sparkles,
   XCircle,
   Trophy,
@@ -80,8 +81,12 @@ const VocabQuizStudio = dynamic(
   () => import("@/components/study/VocabQuizStudio").then((m) => m.VocabQuizStudio),
   { ssr: false, loading: TabLoader }
 );
+const DokkaiStudio = dynamic(
+  () => import("@/components/study/DokkaiStudio").then((m) => m.DokkaiStudio),
+  { ssr: false, loading: TabLoader }
+);
 
-type LessonTab = "vocab" | "kanji" | "grammar" | "dialogue" | "practice" | "test";
+type LessonTab = "vocab" | "kanji" | "grammar" | "dialogue" | "dokkai" | "practice" | "test";
 
 export default function LessonStudioPage() {
   const params = useParams<{ bookSlug: string; lessonNumber: string }>();
@@ -330,15 +335,20 @@ export default function LessonStudioPage() {
                     ]
                   : []),
                 {
+                  id: "dokkai",
+                  label: book.slug === "so-trung-cap" ? "5. Đọc hiểu JLPT" : "4. Đọc hiểu JLPT",
+                  icon: <FileText className="h-3.5 w-3.5" />,
+                },
+                {
                   id: "practice",
-                  label: book.slug === "so-trung-cap" ? "5. Luyện tập" : "4. Luyện tập",
+                  label: book.slug === "so-trung-cap" ? "6. Luyện tập" : "5. Luyện tập",
                   icon: <BookOpen className="h-3.5 w-3.5" />,
                   done: prog.practiceDone,
                 },
                 {
                   id: "test",
                   label:
-                    book.slug === "so-trung-cap" ? "6. Kiểm tra & PDF" : "5. Kiểm tra & PDF",
+                    book.slug === "so-trung-cap" ? "7. Kiểm tra & PDF" : "6. Kiểm tra & PDF",
                   icon: <ClipboardCheck className="h-3.5 w-3.5" />,
                   done: prog.testScore !== undefined,
                 },
@@ -894,7 +904,24 @@ export default function LessonStudioPage() {
             />
           )}
 
-          {/* TAB 4: INTERACTIVE PRACTICE */}
+          {/* TAB DOKKAI: JLPT READING COMPREHENSION + CLICK-TO-LOOKUP */}
+          {tab === "dokkai" && (
+            <DokkaiStudio
+              lesson={lesson}
+              bookSlug={book.slug}
+              onCompleteDokkai={(scorePct) => {
+                if (scorePct >= 70) {
+                  addXp(25, {
+                    bookSlug: book.slug,
+                    lessonNumber: lesson.lessonNumber,
+                    section: "dokkai",
+                  });
+                }
+              }}
+            />
+          )}
+
+          {/* TAB INTERACTIVE PRACTICE */}
           {tab === "practice" && (
             <div className="card-3d mx-auto max-w-2xl p-6 sm:p-8">
               {practiceFinished ? (

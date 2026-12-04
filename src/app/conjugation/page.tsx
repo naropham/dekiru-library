@@ -1,16 +1,22 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import confetti from "canvas-confetti";
 import {
   Volume2,
   CheckCircle2,
   XCircle,
-  RefreshCw,
   BookOpen,
   Eye,
   EyeOff,
   Shuffle,
-  Lightbulb,
+  Plus,
+  Minus,
+  RotateCcw,
+  ArrowRight,
+  Trophy,
+  ClipboardCheck,
 } from "lucide-react";
 import {
   CONJUGATION_VERBS,
@@ -25,26 +31,133 @@ import { SeraDocTabs } from "@/components/ui/SeraDocTabs";
 
 type GroupFilter = "ALL" | "I" | "II" | "III";
 
+const SESSION_SIZE = 10;
+
+interface AccordionSection {
+  id: string;
+  num: string;
+  title: string;
+  subtitle: string;
+  lines: string[];
+}
+
+interface QuestionResult {
+  status: "correct" | "wrong";
+  userAnswer: string;
+  awardedXp: boolean;
+}
+
+function drawRandomVerbs(pool: VerbEntry[], count: number): VerbEntry[] {
+  const copy = [...pool];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, Math.min(count, copy.length));
+}
+
 export default function ConjugationPage() {
   const { addXp, speechRate } = useApp();
   const [targetForm, setTargetForm] = useState<VerbFormKey>("te");
   const [groupFilter, setGroupFilter] = useState<GroupFilter>("ALL");
   const [showGuide, setShowGuide] = useState(true);
+  const [openAccordionId, setOpenAccordionId] = useState<string | null>("all");
 
-  const [verbIdx, setVerbIdx] = useState(0);
+  // 10-verb random session state (initialized deterministically for SSR, shuffled on client mount)
+  const [sessionVerbs, setSessionVerbs] = useState<VerbEntry[]>(() =>
+    CONJUGATION_VERBS.slice(0, SESSION_SIZE)
+  );
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [results, setResults] = useState<Record<number, QuestionResult>>({});
+  const [showSummary, setShowSummary] = useState(false);
+  const [isRetryWrongMode, setIsRetryWrongMode] = useState(false);
+
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<"idle" | "correct" | "wrong">("idle");
   const [streakCount, setStreakCount] = useState(0);
-  const [totalCorrect, setTotalCorrect] = useState(0);
+
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const filteredVerbs = useMemo<VerbEntry[]>(() => {
     if (groupFilter === "ALL") return CONJUGATION_VERBS;
     return CONJUGATION_VERBS.filter((v) => v.group === groupFilter);
   }, [groupFilter]);
 
-  const verb = filteredVerbs[verbIdx % filteredVerbs.length] ?? CONJUGATION_VERBS[0];
+  const groupCounts = useMemo(() => {
+    let g1 = 0;
+    let g2 = 0;
+    let g3 = 0;
+    for (const v of CONJUGATION_VERBS) {
+      if (v.group === "I") g1 += 1;
+      else if (v.group === "II") g2 += 1;
+      else g3 += 1;
+    }
+    return { all: CONJUGATION_VERBS.length, g1, g2, g3 };
+  }, []);
+
+  const startFreshSession = useCallback(
+    (pool: VerbEntry[], retryMode = false) => {
+      const drawn = retryMode ? pool : drawRandomVerbs(pool, SESSION_SIZE);
+      setSessionVerbs(drawn);
+      setCurrentIdx(0);
+      setResults({});
+      setShowSummary(false);
+      setIsRetryWrongMode(retryMode);
+      setInput("");
+      setStatus("idle");
+    },
+    []
+  );
+
+  // Shuffle 10 random verbs on client mount & whenever groupFilter or targetForm changes
+  useEffect(() => {
+    startFreshSession(filteredVerbs, false);
+  }, [filteredVerbs, targetForm, startFreshSession]);
+
+  const verb = sessionVerbs[currentIdx] ?? filteredVerbs[0] ?? CONJUGATION_VERBS[0];
   const guide = FORM_GUIDES[targetForm];
   const answerObj = verb.forms[targetForm];
+
+  // Build sleek Sera UI Accordion-Last sections for the selected verb form
+  const accordionSections = useMemo<AccordionSection[]>(() => {
+    const list: AccordionSection[] = [
+      {
+        id: "g1",
+        num: "01",
+        title: "Nhóm 1 (Động từ nhóm I)",
+        subtitle: "Quy tắc biến đổi âm hàng う",
+        lines: guide.rules.group1,
+      },
+      {
+        id: "g2",
+        num: "02",
+        title: "Nhóm 2 (Động từ nhóm II)",
+        subtitle: "Động từ đuôi ～る",
+        lines: [guide.rules.group2],
+      },
+      {
+        id: "g3",
+        num: "03",
+        title: "Nhóm 3 (Bất quy tắc)",
+        subtitle: "する & 来る (くる)",
+        lines: [guide.rules.group3],
+      },
+    ];
+    if (guide.note) {
+      list.push({
+        id: "note",
+        num: "04",
+        title: "Lưu ý quan trọng",
+        subtitle: "Ngoại lệ & cách dùng thực tế",
+        lines: [guide.note],
+      });
+    }
+    return list;
+  }, [guide]);
+
+  useEffect(() => {
+    setOpenAccordionId("all");
+  }, [targetForm]);
 
   // For practicing Dictionary Form (辞書形), prompt shows the ます form so learner converts back!
   const isDictPractice = targetForm === "dict";
@@ -56,63 +169,148 @@ export default function ConjugationPage() {
     return Array.from(new Set(base.map((s) => s.trim())));
   }, [answerObj]);
 
-  const handleSelectForm = (fk: VerbFormKey) => {
-    setTargetForm(fk);
-    setInput("");
-    setStatus("idle");
+  const answeredCount = Object.keys(results).length;
+  const correctCount = useMemo(
+    () => Object.values(results).filter((r) => r.status === "correct").length,
+    [results]
+  );
+  const wrongVerbs = useMemo(
+    () => sessionVerbs.filter((_, idx) => results[idx]?.status === "wrong"),
+    [sessionVerbs, results]
+  );
+  const allAnswered = sessionVerbs.length > 0 && answeredCount >= sessionVerbs.length;
+
+  const openSummary = useCallback(
+    (finalResults: Record<number, QuestionResult>) => {
+      setShowSummary(true);
+      const totalRight = Object.values(finalResults).filter((r) => r.status === "correct").length;
+      if (sessionVerbs.length > 0 && totalRight / sessionVerbs.length >= 0.8) {
+        confetti({
+          particleCount: 70,
+          spread: 65,
+          origin: { y: 0.65 },
+        });
+      }
+    },
+    [sessionVerbs.length]
+  );
+
+  const jumpToQuestion = (idx: number) => {
+    setCurrentIdx(idx);
+    const existing = results[idx];
+    setInput(existing?.userAnswer ?? "");
+    setStatus(existing?.status ?? "idle");
+    setShowSummary(false);
+    setTimeout(() => inputRef.current?.focus(), 30);
   };
+
+  const goNextQuestion = useCallback(
+    (latestResults?: Record<number, QuestionResult>) => {
+      const map = latestResults ?? results;
+      // Find next unanswered question, or advance sequentially, or show summary when done
+      const nextUnanswered = sessionVerbs.findIndex((_, i) => i > currentIdx && !map[i]);
+      if (nextUnanswered !== -1) {
+        setCurrentIdx(nextUnanswered);
+        setInput("");
+        setStatus("idle");
+        setTimeout(() => inputRef.current?.focus(), 30);
+        return;
+      }
+
+      const firstUnanswered = sessionVerbs.findIndex((_, i) => !map[i]);
+      if (firstUnanswered !== -1) {
+        setCurrentIdx(firstUnanswered);
+        setInput("");
+        setStatus("idle");
+        setTimeout(() => inputRef.current?.focus(), 30);
+        return;
+      }
+
+      // All 10 verbs answered -> open summary
+      openSummary(map);
+    },
+    [currentIdx, openSummary, results, sessionVerbs]
+  );
 
   const handleCheck = (e: React.FormEvent) => {
     e.preventDefault();
-    if (status === "correct") {
-      handleNext();
+
+    // If user already checked this question, pressing Enter moves directly to the next verb / summary
+    if (status === "correct" || status === "wrong") {
+      goNextQuestion();
       return;
     }
 
     const cleaned = input.replace(/\s+/g, "").trim();
     if (!cleaned) return;
 
+    const prev = results[currentIdx];
+
     if (acceptedList.includes(cleaned)) {
       playSfx("correct");
       setStatus("correct");
       setStreakCount((s) => s + 1);
-      setTotalCorrect((c) => c + 1);
-      addXp(15);
+      const shouldAwardXp = !prev?.awardedXp;
+      if (shouldAwardXp) {
+        addXp(15);
+      }
+      setResults((r) => ({
+        ...r,
+        [currentIdx]: {
+          status: "correct",
+          userAnswer: cleaned,
+          awardedXp: true,
+        },
+      }));
       speakJapanese(answerObj.kana, { rate: speechRate });
     } else {
       playSfx("wrong");
       setStatus("wrong");
       setStreakCount(0);
+      setResults((r) => ({
+        ...r,
+        [currentIdx]: {
+          status: "wrong",
+          userAnswer: cleaned,
+          awardedXp: prev?.awardedXp ?? false,
+        },
+      }));
     }
   };
 
-  const handleNext = () => {
-    setVerbIdx((i) => (i + 1) % filteredVerbs.length);
-    setInput("");
-    setStatus("idle");
+  const handleSkipOrNext = () => {
+    if (currentIdx + 1 < sessionVerbs.length) {
+      jumpToQuestion(currentIdx + 1);
+    } else if (allAnswered) {
+      openSummary(results);
+    } else {
+      jumpToQuestion(0);
+    }
   };
 
-  const handleRandomVerb = () => {
-    if (filteredVerbs.length <= 1) return;
-    let next = Math.floor(Math.random() * filteredVerbs.length);
-    if (next === verbIdx % filteredVerbs.length) {
-      next = (next + 1) % filteredVerbs.length;
+  const toggleSection = (id: string) => {
+    if (openAccordionId === "all") {
+      setOpenAccordionId(id);
+    } else if (openAccordionId === id) {
+      setOpenAccordionId(null);
+    } else {
+      setOpenAccordionId(id);
     }
-    setVerbIdx(next);
-    setInput("");
-    setStatus("idle");
   };
+
+  const sessionScorePct =
+    sessionVerbs.length > 0 ? Math.round((correctCount / sessionVerbs.length) * 100) : 0;
 
   return (
-    <div className="space-y-3.5">
+    <div className="w-full space-y-3.5">
       {/* Slim Compact Header Bar */}
       <div className="card-3d flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-sm font-black text-zinc-900 sm:text-base">
             Phòng Tập Chia 11 Thể Động Từ
           </h1>
-          <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-black text-purple-700">
-            13 dạng • N5 → N2
+          <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-bold text-white">
+            Kho {groupCounts.all} động từ • 13 dạng
           </span>
         </div>
 
@@ -121,21 +319,16 @@ export default function ConjugationPage() {
           <div className="flex items-center gap-1 rounded-lg border border-zinc-200/80 bg-white/80 p-0.5">
             {(
               [
-                { id: "ALL", label: "Tất cả" },
-                { id: "I", label: "Nhóm 1" },
-                { id: "II", label: "Nhóm 2" },
-                { id: "III", label: "Nhóm 3" },
+                { id: "ALL", label: `Tất cả (${groupCounts.all})` },
+                { id: "I", label: `Nhóm 1 (${groupCounts.g1})` },
+                { id: "II", label: `Nhóm 2 (${groupCounts.g2})` },
+                { id: "III", label: `Nhóm 3 (${groupCounts.g3})` },
               ] as const
             ).map((g) => (
               <button
                 key={g.id}
                 type="button"
-                onClick={() => {
-                  setGroupFilter(g.id);
-                  setVerbIdx(0);
-                  setInput("");
-                  setStatus("idle");
-                }}
+                onClick={() => setGroupFilter(g.id)}
                 className={`rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
                   groupFilter === g.id
                     ? "bg-zinc-900 text-white"
@@ -147,15 +340,11 @@ export default function ConjugationPage() {
             ))}
           </div>
 
-          {/* Toggle Guide Button */}
+          {/* Master Show/Hide Guide Button */}
           <button
             type="button"
             onClick={() => setShowGuide((v) => !v)}
-            className={
-              showGuide
-                ? "btn-3d-lavender px-2.5 py-1 text-[11px]"
-                : "btn-3d-white px-2.5 py-1 text-[11px]"
-            }
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-[11px] font-bold text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-950"
           >
             {showGuide ? (
               <>
@@ -174,7 +363,7 @@ export default function ConjugationPage() {
       <SeraDocTabs<VerbFormKey>
         layoutId="conjugation-13-forms"
         value={targetForm}
-        onChange={handleSelectForm}
+        onChange={(fk) => setTargetForm(fk)}
         className="flex-wrap"
         items={FORM_KEYS.map((fk) => ({
           id: fk,
@@ -182,194 +371,463 @@ export default function ConjugationPage() {
         }))}
       />
 
-      {/* Collapsible Rule Guide Panel for Selected Form */}
-      {showGuide && (
-        <div className="card-3d space-y-3 border border-purple-200/80 p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-0.5 text-[11px] font-black text-white">
-                  <BookOpen className="h-3 w-3" /> Cách chia {guide.label}
-                </span>
-                <span className="font-jp text-sm font-black text-zinc-900">{guide.jpName}</span>
-              </div>
-              <p className="mt-1.5 text-xs font-semibold leading-relaxed text-zinc-600">
-                {guide.usage}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowGuide(false)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-500 hover:border-purple-300 hover:text-purple-700"
-            >
-              <EyeOff className="h-3 w-3" /> Ẩn để tự thử sức
-            </button>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-3">
-            {/* Group 1 */}
-            <div className="rounded-xl border border-sky-200/80 bg-sky-50/70 p-3">
-              <p className="text-[11px] font-black uppercase text-sky-800">Nhóm 1 (Động từ nhóm I)</p>
-              <ul className="mt-1.5 space-y-1 text-xs font-semibold text-zinc-800">
-                {guide.rules.group1.map((line, i) => (
-                  <li key={i} className="font-jp flex items-start gap-1.5 leading-snug">
-                    <span className="text-sky-600">•</span>
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Group 2 */}
-            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3">
-              <p className="text-[11px] font-black uppercase text-emerald-800">
-                Nhóm 2 (Động từ nhóm II)
-              </p>
-              <p className="font-jp mt-1.5 text-xs font-semibold leading-snug text-zinc-800">
-                {guide.rules.group2}
-              </p>
-            </div>
-
-            {/* Group 3 */}
-            <div className="rounded-xl border border-rose-200/80 bg-rose-50/70 p-3">
-              <p className="text-[11px] font-black uppercase text-rose-800">
-                Nhóm 3 (Bất quy tắc)
-              </p>
-              <p className="font-jp mt-1.5 text-xs font-semibold leading-snug text-zinc-800">
-                {guide.rules.group3}
-              </p>
-            </div>
-          </div>
-
-          {guide.note && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-xs font-semibold text-amber-900">
-              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <span>{guide.note}</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Interactive Practice Area */}
-      <div className="card-3d mx-auto max-w-3xl space-y-5 p-6 text-center sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-zinc-500">
-          <div className="flex items-center gap-2">
-            <span className="rounded-lg bg-zinc-100 px-2.5 py-1 text-zinc-700">
-              Động từ Nhóm {verb.group}
-            </span>
-            {verb.endingHint && (
-              <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-sky-700">
-                {verb.endingHint}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-purple-50 px-3 py-1 text-purple-700">
-              Đã đúng: {totalCorrect}
-            </span>
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-700">
-              Chuỗi đúng: {streakCount} 🔥
-            </span>
-          </div>
-        </div>
-
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">
-            {isDictPractice ? "Thể ます (chuyển về Thể Từ điển)" : "Thể Từ điển (辞書形)"}
-          </p>
-          <p className="font-jp mt-1 text-5xl font-black text-zinc-900">{promptKanji}</p>
-          <p className="font-jp mt-1.5 text-lg font-bold text-sky-600">
-            {promptKana} — <span className="font-sans text-zinc-600">{verb.meaning}</span>
-          </p>
-          <button
-            type="button"
-            onClick={() => speakJapanese(promptKana, { rate: speechRate })}
-            className="btn-3d-sky mt-2.5 px-3.5 py-1.5 text-xs"
+      {/* Sera UI Accordion-Last Style Minimal Guide */}
+      <AnimatePresence initial={false}>
+        {showGuide && (
+          <motion.section
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="w-full overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/90 shadow-sm backdrop-blur-md"
           >
-            <Volume2 className="h-3.5 w-3.5" /> Nghe phát âm đề bài
-          </button>
-        </div>
-
-        <div className="rounded-2xl bg-purple-50/90 px-4 py-3">
-          <p className="text-xs font-black uppercase text-purple-700">
-            Hãy chuyển sang: {guide.label} — {guide.jpName}
-          </p>
-          <p className="mt-0.5 text-xs font-semibold text-zinc-500">{guide.desc}</p>
-        </div>
-
-        <form onSubmit={handleCheck} className="space-y-3">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              if (status !== "idle") setStatus("idle");
-            }}
-            placeholder="Nhập đáp án bằng Hiragana hoặc Kanji..."
-            className="font-jp w-full rounded-2xl border-2 border-zinc-200 bg-white px-4 py-3 text-center text-xl font-black text-zinc-900 outline-none focus:border-purple-500"
-          />
-
-          <div className="flex flex-wrap justify-center gap-2.5">
-            <button type="submit" className="btn-3d-meadow text-xs sm:text-sm">
-              {status === "correct" ? "Câu tiếp theo →" : "Kiểm tra (+15 XP)"}
-            </button>
-            <button type="button" onClick={handleNext} className="btn-3d-white text-xs sm:text-sm">
-              <RefreshCw className="h-4 w-4" /> Động từ tiếp theo
-            </button>
-            <button
-              type="button"
-              onClick={handleRandomVerb}
-              className="btn-3d-sky text-xs sm:text-sm"
-            >
-              <Shuffle className="h-4 w-4" /> Chọn ngẫu nhiên
-            </button>
-          </div>
-        </form>
-
-        {status !== "idle" && (
-          <div
-            className={`rounded-2xl p-4 font-bold ${
-              status === "correct"
-                ? "border border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border border-rose-200 bg-rose-50 text-rose-800"
-            }`}
-          >
-            {status === "correct" ? (
-              <p className="flex flex-wrap items-center justify-center gap-2 font-black">
-                <CheckCircle2 className="h-5 w-5" />
-                Chính xác! <span className="font-jp text-lg">{answerObj.kanji}</span>
-                {answerObj.kanji !== answerObj.kana && (
-                  <span className="font-jp text-sm font-bold text-emerald-700">
-                    ({answerObj.kana})
+            {/* Accordion Top Summary Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 bg-zinc-50/70 px-5 py-3.5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-zinc-700" />
+                  <h2 className="text-sm font-bold tracking-tight text-zinc-950">
+                    Hướng dẫn chia {guide.label}
+                  </h2>
+                  <span className="font-jp rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-xs font-semibold text-zinc-700">
+                    {guide.jpName}
                   </span>
-                )}{" "}
-                (+15 XP)
-              </p>
-            ) : (
-              <div className="space-y-1.5">
-                <p className="flex flex-wrap items-center justify-center gap-2 font-black">
-                  <XCircle className="h-5 w-5" /> Đáp án đúng:
-                  <span className="font-jp text-lg">{answerObj.kanji}</span>
-                  {answerObj.kanji !== answerObj.kana && (
-                    <span className="font-jp text-sm">({answerObj.kana})</span>
-                  )}
-                </p>
-                {targetForm === "causativePassive" && verb.group === "I" && !verb.kana.endsWith("す") && (
-                  <p className="text-[11px] font-semibold text-rose-700">
-                    (Cũng chấp nhận dạng đầy đủ: {verb.forms.causative.kana.slice(0, -1)}られる)
+                </div>
+                <p className="mt-1 text-xs font-medium text-zinc-500">{guide.usage}</p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenAccordionId((cur) => (cur === "all" ? null : "all"))
+                  }
+                  className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:border-zinc-400 hover:text-zinc-900"
+                >
+                  {openAccordionId === "all" ? "Thu gọn mục" : "Mở tất cả"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowGuide(false)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:border-zinc-900 hover:text-zinc-950"
+                >
+                  <EyeOff className="h-3 w-3" /> Ẩn bảng
+                </button>
+              </div>
+            </div>
+
+            {/* Minimalist Sera Accordion-Last Rows */}
+            <div className="divide-y divide-zinc-200/80">
+              {accordionSections.map((sec, idx) => {
+                const isOpen = openAccordionId === "all" || openAccordionId === sec.id;
+                const isLast = idx === accordionSections.length - 1;
+                return (
+                  <div
+                    key={sec.id}
+                    className={`transition-colors ${
+                      isLast ? "rounded-b-2xl" : ""
+                    } ${isOpen ? "bg-white" : "hover:bg-zinc-50/70"}`}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleSection(sec.id)}
+                      className="flex w-full items-center justify-between gap-4 px-5 py-3 text-left"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="font-mono text-[11px] font-semibold text-zinc-400">
+                          {sec.num}
+                        </span>
+                        <span className="text-xs font-bold text-zinc-900 sm:text-[13px]">
+                          {sec.title}
+                        </span>
+                        <span className="hidden text-xs font-medium text-zinc-400 sm:inline">
+                          — {sec.subtitle}
+                        </span>
+                      </div>
+
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                          isOpen
+                            ? "border-zinc-900 bg-zinc-900 text-white"
+                            : "border-zinc-200 bg-zinc-50 text-zinc-500"
+                        }`}
+                      >
+                        {isOpen ? (
+                          <Minus className="h-3.5 w-3.5" />
+                        ) : (
+                          <Plus className="h-3.5 w-3.5" />
+                        )}
+                      </span>
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.18, ease: "easeOut" }}
+                          className="overflow-hidden"
+                        >
+                          <div className="border-t border-zinc-100 bg-zinc-50/40 px-5 pb-3.5 pl-12 pt-2.5">
+                            <ul className="space-y-1.5 text-xs font-medium leading-relaxed text-zinc-700 sm:text-[13px]">
+                              {sec.lines.map((line, lIdx) => (
+                                <li key={lIdx} className="font-jp flex items-start gap-2">
+                                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-400" />
+                                  <span>{line}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* Full-Width Balanced Symmetrical 10-Verb Practice Studio */}
+      <div className="card-3d w-full rounded-2xl p-5 sm:p-6">
+        {/* Session Progress & 10-Question Strip */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 pb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
+              {isRetryWrongMode
+                ? `Ôn lại câu sai (${sessionVerbs.length})`
+                : `Bộ ngẫu nhiên ${sessionVerbs.length} động từ`}
+            </span>
+            <span className="text-xs font-semibold text-zinc-500">
+              Chọn ngẫu nhiên từ {filteredVerbs.length} động từ trong kho N5–N4
+            </span>
+          </div>
+
+          {/* 10 Question Number Pills */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {sessionVerbs.map((sv, idx) => {
+              const res = results[idx];
+              const isActive = !showSummary && idx === currentIdx;
+              let pillClass =
+                "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 hover:text-zinc-900";
+              if (res?.status === "correct") {
+                pillClass = "border-emerald-600 bg-emerald-600 text-white";
+              } else if (res?.status === "wrong") {
+                pillClass = "border-rose-500 bg-rose-500 text-white";
+              }
+              if (isActive) {
+                pillClass += " ring-2 ring-zinc-900 ring-offset-1";
+              }
+              return (
+                <button
+                  key={`${sv.id}-${idx}`}
+                  type="button"
+                  onClick={() => jumpToQuestion(idx)}
+                  title={`Câu ${idx + 1}: ${sv.dict} (${sv.meaning})`}
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg border text-xs font-bold transition-all ${pillClass}`}
+                >
+                  {idx + 1}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Session Actions */}
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+            <span className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700">
+              Đúng: {correctCount}/{sessionVerbs.length}
+            </span>
+            <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-emerald-800">
+              Chuỗi: {streakCount} 🔥
+            </span>
+            {answeredCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowSummary((s) => !s)}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-950"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                {showSummary ? "Quay lại làm bài" : "Tổng kết"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => startFreshSession(filteredVerbs, false)}
+              className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1 text-white transition-colors hover:bg-sky-700"
+            >
+              <Shuffle className="h-3.5 w-3.5" /> Rút 10 từ mới
+            </button>
+          </div>
+        </div>
+
+        {showSummary ? (
+          /* 10-Verb Session Completion Summary */
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-5">
+              <div className="flex items-center gap-4">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900 text-amber-400">
+                  <Trophy className="h-7 w-7" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                    Hoàn thành lượt chia {guide.label}
                   </p>
+                  <p className="mt-0.5 text-2xl font-black text-zinc-950">
+                    {correctCount} / {sessionVerbs.length} câu đúng ({sessionScorePct}%)
+                  </p>
+                  <p className="mt-0.5 text-xs font-medium text-zinc-500">
+                    {sessionScorePct >= 80
+                      ? "Xuất sắc! Bạn đã nắm rất chắc quy tắc chia thể này."
+                      : "Cố lên! Bạn có thể bấm ôn lại các câu sai hoặc rút 10 động từ ngẫu nhiên mới."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {wrongVerbs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => startFreshSession(wrongVerbs, true)}
+                    className="btn-3d-white px-4 py-2.5 text-xs sm:text-sm"
+                  >
+                    <RotateCcw className="h-4 w-4" /> Làm lại {wrongVerbs.length} câu sai
+                  </button>
                 )}
                 <button
                   type="button"
-                  onClick={() => speakJapanese(answerObj.kana, { rate: speechRate })}
-                  className="inline-flex items-center gap-1 text-xs font-extrabold text-sky-700 underline"
+                  onClick={() => startFreshSession(filteredVerbs, false)}
+                  className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
                 >
-                  <Volume2 className="h-3.5 w-3.5" /> Nghe cách đọc đáp án
+                  <Shuffle className="h-4 w-4" /> Rút 10 động từ ngẫu nhiên mới
                 </button>
               </div>
-            )}
+            </div>
+
+            {/* 10-Verb Review Grid */}
+            <div className="grid gap-3 md:grid-cols-2">
+              {sessionVerbs.map((sv, idx) => {
+                const res = results[idx];
+                const svAns = sv.forms[targetForm];
+                const svPrompt = isDictPractice ? sv.forms.masu.kanji : sv.dict;
+                const isRight = res?.status === "correct";
+                const isWrong = res?.status === "wrong";
+                return (
+                  <div
+                    key={`${sv.id}-summary-${idx}`}
+                    className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 ${
+                      isRight
+                        ? "border-emerald-200 bg-emerald-50/50"
+                        : isWrong
+                          ? "border-rose-200 bg-rose-50/50"
+                          : "border-zinc-200 bg-white"
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[11px] font-bold text-zinc-400">
+                          #{idx + 1}
+                        </span>
+                        {isRight ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                        ) : isWrong ? (
+                          <XCircle className="h-4 w-4 shrink-0 text-rose-500" />
+                        ) : (
+                          <span className="h-2.5 w-2.5 rounded-full bg-zinc-300" />
+                        )}
+                        <span className="font-jp text-sm font-black text-zinc-900">
+                          {svPrompt}
+                        </span>
+                        <span className="text-xs font-medium text-zinc-500">— {sv.meaning}</span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pl-6 text-xs">
+                        {isWrong && res?.userAnswer && (
+                          <span className="font-jp rounded bg-rose-100 px-1.5 py-0.5 font-bold text-rose-700 line-through">
+                            {res.userAnswer}
+                          </span>
+                        )}
+                        <span className="font-jp font-bold text-emerald-800">
+                          → {svAns.kanji}
+                          {svAns.kanji !== svAns.kana ? ` (${svAns.kana})` : ""}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => speakJapanese(svAns.kana, { rate: speechRate })}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition-colors hover:border-zinc-900 hover:text-zinc-950"
+                      title="Nghe đáp án"
+                    >
+                      <Volume2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          /* Active 2-Column Symmetrical Practice View */
+          <div className="grid items-center gap-6 lg:grid-cols-12">
+            {/* Left Panel: Verb Display & Audio */}
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-zinc-200/80 bg-zinc-50/70 px-6 py-7 text-center lg:col-span-5">
+              <div className="mb-3 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold">
+                <span className="rounded-md bg-zinc-900 px-2.5 py-0.5 text-white">
+                  Câu {currentIdx + 1} / {sessionVerbs.length}
+                </span>
+                <span className="rounded-md border border-zinc-200 bg-white px-2.5 py-0.5 text-zinc-700">
+                  Nhóm {verb.group}
+                </span>
+                {verb.endingHint && (
+                  <span className="rounded-md bg-sky-100/80 px-2.5 py-0.5 text-sky-800">
+                    {verb.endingHint}
+                  </span>
+                )}
+              </div>
+
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                {isDictPractice ? "Từ Thể ます → Thể Từ điển" : "Thể Từ điển (辞書形)"}
+              </p>
+
+              <p className="font-jp mt-2 text-4xl font-black tracking-tight text-zinc-900 sm:text-5xl">
+                {promptKanji}
+              </p>
+
+              <p className="font-jp mt-2 text-base font-bold text-sky-700 sm:text-lg">
+                {promptKana}{" "}
+                <span className="font-sans font-semibold text-zinc-500">— {verb.meaning}</span>
+              </p>
+
+              <button
+                type="button"
+                onClick={() => speakJapanese(promptKana, { rate: speechRate })}
+                className="btn-3d-sky mt-4 px-4 py-1.5 text-xs"
+              >
+                <Volume2 className="h-3.5 w-3.5" /> Nghe phát âm
+              </button>
+            </div>
+
+            {/* Right Panel: Interactive Input, Controls & Feedback */}
+            <div className="flex flex-col justify-between space-y-4 lg:col-span-7">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                  Chuyển sang thể
+                </p>
+                <p className="mt-0.5 text-lg font-black text-zinc-900">
+                  {guide.label}{" "}
+                  <span className="font-jp text-sm font-semibold text-zinc-500">
+                    ({guide.jpName})
+                  </span>
+                </p>
+              </div>
+
+              <form onSubmit={handleCheck} className="space-y-3">
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={input}
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    if (status !== "idle") setStatus("idle");
+                  }}
+                  placeholder={`Gõ ${guide.label} bằng Hiragana hoặc Kanji...`}
+                  className="font-jp w-full rounded-xl border-2 border-zinc-200 bg-white px-4 py-3.5 text-lg font-bold text-zinc-900 outline-none transition-colors focus:border-zinc-900 sm:text-xl"
+                />
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button type="submit" className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm">
+                    {status === "correct" || status === "wrong" ? (
+                      allAnswered ? (
+                        <>
+                          <Trophy className="h-4 w-4" /> Xem tổng kết {sessionVerbs.length} câu
+                        </>
+                      ) : (
+                        <>
+                          Câu tiếp theo <ArrowRight className="h-4 w-4" />
+                        </>
+                      )
+                    ) : (
+                      "Kiểm tra (+15 XP)"
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSkipOrNext}
+                    className="btn-3d-white px-4 py-2.5 text-xs sm:text-sm"
+                  >
+                    <ArrowRight className="h-4 w-4" /> Câu tiếp theo
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => startFreshSession(filteredVerbs, false)}
+                    className="btn-3d-sky px-4 py-2.5 text-xs sm:text-sm"
+                  >
+                    <Shuffle className="h-4 w-4" /> Rút 10 động từ mới
+                  </button>
+                </div>
+              </form>
+
+              {status !== "idle" ? (
+                <div
+                  className={`rounded-xl border p-4 text-sm font-bold ${
+                    status === "correct"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-rose-200 bg-rose-50 text-rose-800"
+                  }`}
+                >
+                  {status === "correct" ? (
+                    <p className="flex flex-wrap items-center gap-2 font-black">
+                      <CheckCircle2 className="h-5 w-5 shrink-0" />
+                      Chính xác! <span className="font-jp text-lg">{answerObj.kanji}</span>
+                      {answerObj.kanji !== answerObj.kana && (
+                        <span className="font-jp text-sm font-semibold text-emerald-700">
+                          ({answerObj.kana})
+                        </span>
+                      )}{" "}
+                      (+15 XP)
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="flex flex-wrap items-center gap-2 font-black">
+                        <XCircle className="h-5 w-5 shrink-0" /> Đáp án đúng:
+                        <span className="font-jp text-lg">{answerObj.kanji}</span>
+                        {answerObj.kanji !== answerObj.kana && (
+                          <span className="font-jp text-sm font-semibold">({answerObj.kana})</span>
+                        )}
+                      </p>
+                      {targetForm === "causativePassive" &&
+                        verb.group === "I" &&
+                        !verb.kana.endsWith("す") && (
+                          <p className="text-xs font-medium text-rose-700">
+                            (Cũng chấp nhận dạng đầy đủ: {verb.forms.causative.kana.slice(0, -1)}
+                            られる)
+                          </p>
+                        )}
+                      <button
+                        type="button"
+                        onClick={() => speakJapanese(answerObj.kana, { rate: speechRate })}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 underline"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" /> Nghe cách đọc đáp án
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs font-medium text-zinc-400">
+                  Mẹo: Chấp nhận cả chữ <strong>Hiragana</strong> lẫn <strong>Kanji</strong>. Nhấn{" "}
+                  <kbd className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-zinc-600">
+                    Enter
+                  </kbd>{" "}
+                  để chấm bài và nhấn thêm lần nữa để chuyển sang câu tiếp theo (1 → 10).
+                </p>
+              )}
+            </div>
           </div>
         )}
       </div>

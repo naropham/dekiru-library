@@ -1,3 +1,5 @@
+import { GROUP_1_RAW, GROUP_2_RAW, GROUP_3_RAW, RawVerbRow } from "./conjugationVerbsRaw";
+
 export type VerbFormKey =
   | "dict"
   | "masu"
@@ -300,16 +302,20 @@ function makeGroup1(
   dict: string,
   kana: string,
   meaning: string,
-  isIku = false
+  tag?: RawVerbRow[3]
 ): VerbEntry {
+  const isIku = tag === "iku";
+  const isAru = tag === "aru";
+  const isHonorificAru = tag === "honorific-aru";
+
   const end = kana.slice(-1);
   const kStem = kana.slice(0, -1);
   const jStem = dict.slice(0, -1);
   const { te, ta } = teTaSuffix(end, isIku);
-  const iCh = U_TO_I[end];
-  const aCh = U_TO_A[end];
-  const eCh = U_TO_E[end];
-  const oCh = U_TO_O[end];
+  const iCh = U_TO_I[end] ?? "";
+  const aCh = U_TO_A[end] ?? "";
+  const eCh = U_TO_E[end] ?? "";
+  const oCh = U_TO_O[end] ?? "";
 
   const isSu = end === "す";
   const cpKana = isSu ? `${kStem}させられる` : `${kStem}${aCh}される`;
@@ -318,22 +324,50 @@ function makeGroup1(
     ? [cpKana, cpKanji]
     : [cpKana, cpKanji, `${kStem}${aCh}せられる`, `${jStem}${aCh}せられる`];
 
+  const masuAnswer: VerbFormAnswer = isHonorificAru
+    ? {
+        kana: `${kStem}います`,
+        kanji: `${jStem}います`,
+        accepted: [`${kStem}います`, `${jStem}います`, `${kStem}ります`, `${jStem}ります`],
+      }
+    : { kana: `${kStem}${iCh}ます`, kanji: `${jStem}${iCh}ます` };
+
+  const naiAnswer: VerbFormAnswer = isAru
+    ? { kana: "ない", kanji: "ない" }
+    : { kana: `${kStem}${aCh}ない`, kanji: `${jStem}${aCh}ない` };
+
+  const imperativeAnswer: VerbFormAnswer = isHonorificAru
+    ? {
+        kana: `${kStem}い`,
+        kanji: `${jStem}い`,
+        accepted: [`${kStem}い`, `${jStem}い`, `${kStem}れ`, `${jStem}れ`],
+      }
+    : { kana: `${kStem}${eCh}`, kanji: `${jStem}${eCh}` };
+
+  const endingHint = isIku
+    ? "Đuôi く (Ngoại lệ て/た)"
+    : isAru
+      ? "Đuôi る (Ngoại lệ ない)"
+      : isHonorificAru
+        ? "Tôn kính ngữ (～います)"
+        : `Đuôi ${end}`;
+
   return {
     id,
     dict,
     kana,
     meaning,
     group: "I",
-    endingHint: isIku ? "Đuôi く (Ngoại lệ て/た)" : `Đuôi ${end}`,
+    endingHint,
     forms: {
       dict: { kana, kanji: dict },
-      masu: { kana: `${kStem}${iCh}ます`, kanji: `${jStem}${iCh}ます` },
-      nai: { kana: `${kStem}${aCh}ない`, kanji: `${jStem}${aCh}ない` },
+      masu: masuAnswer,
+      nai: naiAnswer,
       ta: { kana: `${kStem}${ta}`, kanji: `${jStem}${ta}` },
       te: { kana: `${kStem}${te}`, kanji: `${jStem}${te}` },
       potential: { kana: `${kStem}${eCh}る`, kanji: `${jStem}${eCh}る` },
       volitional: { kana: `${kStem}${oCh}う`, kanji: `${jStem}${oCh}う` },
-      imperative: { kana: `${kStem}${eCh}`, kanji: `${jStem}${eCh}` },
+      imperative: imperativeAnswer,
       prohibitive: { kana: `${kana}な`, kanji: `${dict}な` },
       conditional: { kana: `${kStem}${eCh}ば`, kanji: `${jStem}${eCh}ば` },
       passive: { kana: `${kStem}${aCh}れる`, kanji: `${jStem}${aCh}れる` },
@@ -346,13 +380,15 @@ function makeGroup1(
 function makeGroup2(id: string, dict: string, kana: string, meaning: string): VerbEntry {
   const kStem = kana.slice(0, -1);
   const jStem = dict.slice(0, -1);
+  const isKureru = kana === "くれる";
+
   return {
     id,
     dict,
     kana,
     meaning,
     group: "II",
-    endingHint: "Đuôi る (Nhóm 2)",
+    endingHint: isKureru ? "Đuôi る (Nhóm 2 • Mệnh lệnh: くれ)" : "Đuôi る (Nhóm 2)",
     forms: {
       dict: { kana, kanji: dict },
       masu: { kana: `${kStem}ます`, kanji: `${jStem}ます` },
@@ -365,11 +401,17 @@ function makeGroup2(id: string, dict: string, kana: string, meaning: string): Ve
         accepted: [`${kStem}られる`, `${jStem}られる`, `${kStem}れる`, `${jStem}れる`],
       },
       volitional: { kana: `${kStem}よう`, kanji: `${jStem}よう` },
-      imperative: {
-        kana: `${kStem}ろ`,
-        kanji: `${jStem}ろ`,
-        accepted: [`${kStem}ろ`, `${jStem}ろ`, `${kStem}よ`, `${jStem}よ`],
-      },
+      imperative: isKureru
+        ? {
+            kana: "くれ",
+            kanji: `${jStem}`,
+            accepted: ["くれ", `${jStem}`, "くれろ", `${jStem}ろ`],
+          }
+        : {
+            kana: `${kStem}ろ`,
+            kanji: `${jStem}ろ`,
+            accepted: [`${kStem}ろ`, `${jStem}ろ`, `${kStem}よ`, `${jStem}よ`],
+          },
       prohibitive: { kana: `${kana}な`, kanji: `${dict}な` },
       conditional: { kana: `${kStem}れば`, kanji: `${jStem}れば` },
       passive: { kana: `${kStem}られる`, kanji: `${jStem}られる` },
@@ -379,71 +421,95 @@ function makeGroup2(id: string, dict: string, kana: string, meaning: string): Ve
   };
 }
 
-export const CONJUGATION_VERBS: VerbEntry[] = [
-  makeGroup2("v-taberu", "食べる", "たべる", "Ăn"),
-  makeGroup1("v-kaku", "書く", "かく", "Viết"),
-  makeGroup1("v-nomu", "飲む", "のむ", "Uống"),
-  makeGroup1("v-kau", "買う", "かう", "Mua"),
-  makeGroup1("v-iku", "行く", "いく", "Đi", true),
-  makeGroup1("v-hanasu", "話す", "はなす", "Nói chuyện"),
-  makeGroup1("v-oyogu", "泳ぐ", "およぐ", "Bơi"),
-  makeGroup1("v-matsu", "待つ", "まつ", "Chờ đợi"),
-  makeGroup1("v-asobu", "遊ぶ", "あそぶ", "Chơi"),
-  makeGroup1("v-tsukuru", "作る", "つくる", "Làm, chế tạo"),
-  makeGroup1("v-hashiru", "走る", "はしる", "Chạy"),
-  makeGroup1("v-yomu", "読む", "よむ", "Đọc"),
-  makeGroup1("v-shinu", "死ぬ", "しぬ", "Chết"),
-  makeGroup2("v-miru", "見る", "みる", "Xem, nhìn"),
-  makeGroup2("v-okiru", "起きる", "おきる", "Thức dậy"),
-  makeGroup2("v-oshieru", "教える", "おしえる", "Dạy, chỉ bảo"),
-  {
-    id: "v-suru",
-    dict: "する",
-    kana: "する",
-    meaning: "Làm",
+function makeGroup3Suru(id: string, dict: string, kana: string, meaning: string): VerbEntry {
+  const jPre = dict.endsWith("する") ? dict.slice(0, -2) : dict;
+  const kPre = kana.endsWith("する") ? kana.slice(0, -2) : kana;
+
+  return {
+    id,
+    dict,
+    kana,
+    meaning,
     group: "III",
-    endingHint: "Bất quy tắc (する)",
+    endingHint: dict === "する" ? "Bất quy tắc (する)" : "Danh động từ (～する)",
     forms: {
-      dict: { kana: "する", kanji: "する" },
-      masu: { kana: "します", kanji: "します" },
-      nai: { kana: "しない", kanji: "しない" },
-      ta: { kana: "した", kanji: "した" },
-      te: { kana: "して", kanji: "して" },
-      potential: { kana: "できる", kanji: "できる", accepted: ["できる", "出来る"] },
-      volitional: { kana: "しよう", kanji: "しよう" },
-      imperative: { kana: "しろ", kanji: "しろ", accepted: ["しろ", "せよ"] },
-      prohibitive: { kana: "するな", kanji: "するな" },
-      conditional: { kana: "すれば", kanji: "すれば" },
-      passive: { kana: "される", kanji: "される" },
-      causative: { kana: "させる", kanji: "させる" },
-      causativePassive: { kana: "させられる", kanji: "させられる" },
-    },
-  },
-  {
-    id: "v-kuru",
-    dict: "来る",
-    kana: "くる",
-    meaning: "Đến",
-    group: "III",
-    endingHint: "Bất quy tắc (来る)",
-    forms: {
-      dict: { kana: "くる", kanji: "来る" },
-      masu: { kana: "きます", kanji: "来ます" },
-      nai: { kana: "こない", kanji: "来ない" },
-      ta: { kana: "きた", kanji: "来た" },
-      te: { kana: "きて", kanji: "来て" },
+      dict: { kana, kanji: dict },
+      masu: { kana: `${kPre}します`, kanji: `${jPre}します` },
+      nai: { kana: `${kPre}しない`, kanji: `${jPre}しない` },
+      ta: { kana: `${kPre}した`, kanji: `${jPre}した` },
+      te: { kana: `${kPre}して`, kanji: `${jPre}して` },
       potential: {
-        kana: "こられる",
-        kanji: "来られる",
-        accepted: ["こられる", "来られる", "これる", "来れる"],
+        kana: `${kPre}できる`,
+        kanji: `${jPre}できる`,
+        accepted: [`${kPre}できる`, `${jPre}できる`, `${kPre}出来る`, `${jPre}出来る`],
       },
-      volitional: { kana: "こよう", kanji: "来よう" },
-      imperative: { kana: "こい", kanji: "来い" },
-      prohibitive: { kana: "くるな", kanji: "来るな" },
-      conditional: { kana: "くれば", kanji: "来れば" },
-      passive: { kana: "こられる", kanji: "来られる" },
-      causative: { kana: "こさせる", kanji: "来させる" },
-      causativePassive: { kana: "こさせられる", kanji: "来させられる" },
+      volitional: { kana: `${kPre}しよう`, kanji: `${jPre}しよう` },
+      imperative: {
+        kana: `${kPre}しろ`,
+        kanji: `${jPre}しろ`,
+        accepted: [`${kPre}しろ`, `${jPre}しろ`, `${kPre}せよ`, `${jPre}せよ`],
+      },
+      prohibitive: { kana: `${kana}な`, kanji: `${dict}な` },
+      conditional: { kana: `${kPre}すれば`, kanji: `${jPre}すれば` },
+      passive: { kana: `${kPre}される`, kanji: `${jPre}される` },
+      causative: { kana: `${kPre}させる`, kanji: `${jPre}させる` },
+      causativePassive: { kana: `${kPre}させられる`, kanji: `${jPre}させられる` },
     },
-  },
+  };
+}
+
+function makeGroup3Kuru(id: string, dict: string, kana: string, meaning: string): VerbEntry {
+  const jPre = dict.endsWith("来る")
+    ? dict.slice(0, -2)
+    : dict.endsWith("くる")
+      ? dict.slice(0, -2)
+      : "";
+  const kPre = kana.endsWith("くる") ? kana.slice(0, -2) : "";
+
+  return {
+    id,
+    dict,
+    kana,
+    meaning,
+    group: "III",
+    endingHint: dict === "来る" ? "Bất quy tắc (来る)" : "Động từ ghép (～来る)",
+    forms: {
+      dict: { kana, kanji: dict },
+      masu: { kana: `${kPre}きます`, kanji: `${jPre}来ます` },
+      nai: { kana: `${kPre}こない`, kanji: `${jPre}来ない` },
+      ta: { kana: `${kPre}きた`, kanji: `${jPre}来た` },
+      te: { kana: `${kPre}きて`, kanji: `${jPre}来て` },
+      potential: {
+        kana: `${kPre}こられる`,
+        kanji: `${jPre}来られる`,
+        accepted: [
+          `${kPre}こられる`,
+          `${jPre}来られる`,
+          `${kPre}これる`,
+          `${jPre}来れる`,
+        ],
+      },
+      volitional: { kana: `${kPre}こよう`, kanji: `${jPre}来よう` },
+      imperative: { kana: `${kPre}こい`, kanji: `${jPre}来い` },
+      prohibitive: { kana: `${kana}な`, kanji: `${dict}な` },
+      conditional: { kana: `${kPre}くれば`, kanji: `${jPre}来れば` },
+      passive: { kana: `${kPre}こられる`, kanji: `${jPre}来られる` },
+      causative: { kana: `${kPre}こさせる`, kanji: `${jPre}来させる` },
+      causativePassive: { kana: `${kPre}こさせられる`, kanji: `${jPre}来させられる` },
+    },
+  };
+}
+
+export const CONJUGATION_VERBS: VerbEntry[] = [
+  ...GROUP_1_RAW.map(([dict, kana, meaning, tag], idx) =>
+    makeGroup1(`v-g1-${idx + 1}`, dict, kana, meaning, tag)
+  ),
+  ...GROUP_2_RAW.map(([dict, kana, meaning], idx) =>
+    makeGroup2(`v-g2-${idx + 1}`, dict, kana, meaning)
+  ),
+  ...GROUP_3_RAW.map(([dict, kana, meaning, tag], idx) =>
+    tag === "kuru"
+      ? makeGroup3Kuru(`v-g3-${idx + 1}`, dict, kana, meaning)
+      : makeGroup3Suru(`v-g3-${idx + 1}`, dict, kana, meaning)
+  ),
 ];

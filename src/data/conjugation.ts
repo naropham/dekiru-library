@@ -1,4 +1,5 @@
 import { GROUP_1_RAW, GROUP_2_RAW, GROUP_3_RAW, RawVerbRow } from "./conjugationVerbsRaw";
+import { FORM_PATTERNS } from "./conjugationPatterns";
 
 export type VerbFormKey =
   | "dict"
@@ -34,7 +35,10 @@ export interface VerbEntry {
 export interface VerbFormPattern {
   pattern: string;
   meaning: string;
+  level?: "N5" | "N4" | "N3";
+  explanation?: string;
   exampleJp: string;
+  exampleKana?: string;
   exampleVi: string;
 }
 
@@ -74,26 +78,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Bắt nguồn từ Thể Chung chỉ (終止形 - Shūshikei) và Thể Liên thể (連体形 - Rentaikei) trong tiếng Nhật cổ (thời Nara–Heian). Đến thời Muromachi (thế kỷ 14–16), Thể Liên thể lấn át và hợp nhất hoàn toàn với Thể Chung chỉ, tạo thành đuôi hàng う như ngày nay. Tên gọi 'Thể Từ điển' là thuật ngữ sư phạm hiện đại vì từ điển dùng dạng này làm mục từ gốc.",
-    patterns: [
-      {
-        pattern: "～ことができる",
-        meaning: "Có thể làm gì",
-        exampleJp: "日本語を話すことができます。",
-        exampleVi: "Tôi có thể nói tiếng Nhật.",
-      },
-      {
-        pattern: "～前に",
-        meaning: "Trước khi làm gì",
-        exampleJp: "寝る前に歯を磨きます。",
-        exampleVi: "Tôi đánh răng trước khi ngủ.",
-      },
-      {
-        pattern: "～つもりだ",
-        meaning: "Dự định sẽ làm gì",
-        exampleJp: "来年、日本へ行くつもりです。",
-        exampleVi: "Năm sau tôi định đi Nhật.",
-      },
-    ],
+    patterns: FORM_PATTERNS.dict,
     note: "Khi đứng cuối câu trong giao tiếp thân mật, thể này mang nghĩa hiện tại (thói quen/sự thật) hoặc tương lai (ý định chắc chắn), không mang nghĩa đang diễn ra. Khi luyện tập bên dưới, hệ thống sẽ cho đề ở Thể ます để bạn chuyển ngược về Thể Từ điển.",
   },
   masu: {
@@ -112,26 +97,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Cấu tạo từ Gốc Liên dụng (連用形 - Ren'yōkei, hàng い) kết hợp trợ động từ lịch sự ます (masu). Trợ động từ này tiến hóa từ động từ cổ まゐらす (mairasu — 'dâng lên, kính trình'). Qua quá trình ngữ pháp hóa thời Edo (thế kỷ 17–19), mairasu rút gọn thành marasu → massu → masu, trở thành hậu tố lịch sự đối thoại (丁寧語).",
-    patterns: [
-      {
-        pattern: "～ましょう / ～ましょうか",
-        meaning: "Cùng làm nhé / Để tôi làm giúp nhé",
-        exampleJp: "一緒に昼ごはんを食べましょう。",
-        exampleVi: "Cùng ăn trưa nhé.",
-      },
-      {
-        pattern: "V(bỏ ます) + たいです",
-        meaning: "Muốn làm gì",
-        exampleJp: "水を飲みたいです。",
-        exampleVi: "Tôi muốn uống nước.",
-      },
-      {
-        pattern: "V(bỏ ます) + ながら",
-        meaning: "Vừa làm A vừa làm B",
-        exampleJp: "音楽を聞きながら勉強します。",
-        exampleVi: "Tôi vừa nghe nhạc vừa học bài.",
-      },
-    ],
+    patterns: FORM_PATTERNS.masu,
     note: "Gốc bỏ ます (Masu-stem / 連用形) rất quan trọng vì nó còn hoạt động như một danh từ độc lập (VD: 休み yasumi — kỳ nghỉ, 話 hanashi — câu chuyện).",
   },
   nai: {
@@ -151,26 +117,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Cấu tạo từ Gốc Vị nhiên (未然形 - Mizenkei, hàng あ — trạng thái 'chưa xảy ra') + tính từ phủ định ない. Trong tiếng Nhật cổ vùng Kyoto/Kansai, dạng phủ định chuẩn là ず (zu) / ぬ (nu), còn vùng phương ngữ phía Đông (Kanto/Edo) dùng なふ (nafu) rồi biến âm thành ない. Khi Edo trở thành trung tâm chính trị thời Tokugawa, ない trở thành chuẩn toàn quốc. Riêng đuôi う → わ là do âm cổ hàng ワ (wa-wi-wu-we-wo): chữ 買う xưa đọc là 'kafu/kawu', nên khi lùi về hàng あ vẫn giữ phụ âm /w/ thành 買わない.",
-    patterns: [
-      {
-        pattern: "～ないでください",
-        meaning: "Xin đừng làm gì",
-        exampleJp: "ここで写真を撮らないでください。",
-        exampleVi: "Xin đừng chụp ảnh ở đây.",
-      },
-      {
-        pattern: "～なければなりません",
-        meaning: "Phải làm gì",
-        exampleJp: "薬を飲まなければなりません。",
-        exampleVi: "Tôi phải uống thuốc.",
-      },
-      {
-        pattern: "～なくてもいいです",
-        meaning: "Không cần làm cũng được",
-        exampleJp: "明日は来なくてもいいです。",
-        exampleVi: "Ngày mai không cần đến cũng được.",
-      },
-    ],
+    patterns: FORM_PATTERNS.nai,
     note: "Động từ ある (có — dùng cho vật vô tri) không có dạng あらない, mà được thay thế hoàn toàn bằng tính từ ない (không có).",
   },
   ta: {
@@ -193,26 +140,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Bắt nguồn từ Gốc Liên dụng + trợ động từ hoàn thành cổ たり (tari, vốn rút gọn từ てあり te ari — 'đã làm và trạng thái đó vẫn còn'). Về sau たり rụng đuôi り thành た. Hiện tượng biến âm ở Nhóm 1 (kaku → kaita, nomu → nonda) gọi là Âm tiện (音便 - Onbin), hình thành mạnh vào thời Heian (thế kỷ 9–12) giúp phát âm lướt nhanh, mượt hơn thay vì đọc cứng nhắc như kakita.",
-    patterns: [
-      {
-        pattern: "～たことがあります",
-        meaning: "Đã từng làm gì",
-        exampleJp: "富士山に登ったことがあります。",
-        exampleVi: "Tôi đã từng leo núi Phú Sĩ.",
-      },
-      {
-        pattern: "～たり、～たりします",
-        meaning: "Lúc thì làm A, lúc thì làm B",
-        exampleJp: "日曜日は本を読んだり、映画を見たりします。",
-        exampleVi: "Chủ nhật tôi lúc thì đọc sách, lúc thì xem phim.",
-      },
-      {
-        pattern: "～たほうがいいです",
-        meaning: "Nên làm gì",
-        exampleJp: "早く寝たほうがいいですよ。",
-        exampleVi: "Bạn nên đi ngủ sớm đi.",
-      },
-    ],
+    patterns: FORM_PATTERNS.ta,
     note: "Trong mệnh đề phụ, thể た biểu thị sự hoàn tất của hành động chứ không nhất thiết là quá khứ (VD: 駅に着いたら、電話してください — 'Khi nào tới ga [hoàn tất việc tới] thì gọi điện cho tôi nhé', hành động vẫn ở tương lai).",
   },
   te: {
@@ -234,26 +162,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Xuất phát từ Gốc Liên dụng (連用形) + trợ từ nối cổ て (te — vốn là gốc liên dụng của trợ động từ hoàn thành つ tsu). Do cùng đứng ngay sau Gốc Liên dụng nên Thể て chịu chung toàn bộ quy luật biến âm Âm tiện (音便 - Onbin) giống hệt Thể た.",
-    patterns: [
-      {
-        pattern: "～てください",
-        meaning: "Hãy / Xin vui lòng làm gì",
-        exampleJp: "ちょっと待ってください。",
-        exampleVi: "Xin hãy đợi một chút.",
-      },
-      {
-        pattern: "～ています",
-        meaning: "Đang làm gì / Trạng thái kết quả",
-        exampleJp: "今、雨が降っています。",
-        exampleVi: "Bây giờ trời đang mưa. (Hoặc: 結婚しています — Đã/đang kết hôn.)",
-      },
-      {
-        pattern: "～てもいいですか",
-        meaning: "Tôi làm gì có được không?",
-        exampleJp: "窓を開けてもいいですか。",
-        exampleVi: "Tôi mở cửa sổ được không?",
-      },
-    ],
+    patterns: FORM_PATTERNS.te,
     note: "Không nhầm sắc thái giữa ～てはいけません (Cấm làm — mang tính quy định, luật lệ) và ～ないでください (Xin đừng làm — mang tính nhờ vả, yêu cầu nhẹ nhàng).",
   },
   potential: {
@@ -272,20 +181,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Trong tiếng Nhật cổ đại không có thể khả năng riêng biệt mà dùng chung với Thể Bị động (る/られる — nghĩa 'tự nhiên mà làm được'). Đến thời Muromachi–Edo, để tránh nhầm giữa 'bị viết' và 'viết được', động từ Nhóm 1 rút gọn âm tiết: kak-areru → kakeru (biến thành Nhóm 2). Động từ Nhóm 2 (như taberareru) không rút gọn theo quy luật ngữ âm truyền thống nên vẫn giữ đuôi られる.",
-    patterns: [
-      {
-        pattern: "N が + V(可能形)",
-        meaning: "Có thể làm gì (đổi trợ từ を → が)",
-        exampleJp: "私は漢字が書けます。",
-        exampleVi: "Tôi có thể viết chữ Hán.",
-      },
-      {
-        pattern: "～ようになりました",
-        meaning: "Trở nên có thể làm gì",
-        exampleJp: "自転車に乗れるようになりました。",
-        exampleVi: "Tôi đã có thể đi xe đạp rồi.",
-      },
-    ],
+    patterns: FORM_PATTERNS.potential,
     note: "Hiện tượng ら抜き言葉 (Ra-nuki kotoba — lược bỏ ら ở Nhóm 2 thành 食べれる / 見れる) rất phổ biến trong văn nói để phân biệt với Thể Bị động, nhưng trong văn viết trang trọng, công sở và kỳ thi JLPT vẫn bắt buộc dùng dạng chuẩn ～られる.",
   },
   volitional: {
@@ -304,20 +200,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Bắt nguồn từ Gốc Vị nhiên (未然形, hàng あ) + trợ động từ suy đoán/ý chí cổ む (mu). Qua biến đổi ngữ âm thời trung đại, đuôi -amu biến thành -au rồi thành trường âm hàng お: kakamu → kakau → kakō. Vì thế chữ viết hiện đại quy ước chuyển đuôi sang hàng お + う (書こう) để biểu thị trường âm này.",
-    patterns: [
-      {
-        pattern: "～と思っています",
-        meaning: "Đang dự định sẽ làm gì (đã lên kế hoạch)",
-        exampleJp: "週末は家でゆっくり休もうと思っています。",
-        exampleVi: "Cuối tuần tôi định sẽ nghỉ ngơi thư giãn ở nhà.",
-      },
-      {
-        pattern: "V(意向形)？ (lên giọng)",
-        meaning: "Rủ rê thân mật với bạn bè",
-        exampleJp: "一緒に行こう？",
-        exampleVi: "Cùng đi không?",
-      },
-    ],
+    patterns: FORM_PATTERNS.volitional,
     note: "～ようと思う thể hiện ý định vừa mới nảy ra ngay lúc nói; nếu ý định đã được lên kế hoạch từ trước và kéo dài tới hiện tại, bắt buộc dùng ～ようと思っている.",
   },
   imperative: {
@@ -336,26 +219,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Là một trong 6 gốc biến hình nguyên thủy (命令形) tồn tại từ tiếng Nhật cổ đại (thế kỷ thứ 8) mà không cần gắn trợ động từ. Ở Nhóm 1, đuôi động từ tự biến sang hàng え; ở Nhóm 2, người ta gắn thêm hậu tố cảm thán cổ よ (yo — văn viết) hoặc ろ (ro — khẩu ngữ vùng phía Đông/Edo).",
-    patterns: [
-      {
-        pattern: "Cổ vũ thể thao",
-        meaning: "Động viên mạnh mẽ, khích lệ",
-        exampleJp: "頑張れ！走れ！",
-        exampleVi: "Cố lên! Chạy đi!",
-      },
-      {
-        pattern: "Biển báo giao thông",
-        meaning: "Hiệu lệnh ngắn gọn, bắt buộc",
-        exampleJp: "止まれ。",
-        exampleVi: "Dừng lại.",
-      },
-      {
-        pattern: "「～V(命令形)」と言いました",
-        meaning: "Trích dẫn lời ra lệnh gián tiếp",
-        exampleJp: "先生は「もっと勉強しろ」と言いました。",
-        exampleVi: "Thầy giáo đã bảo là 'Hãy học chăm chỉ hơn nữa đi'.",
-      },
-    ],
+    patterns: FORM_PATTERNS.imperative,
     note: "Trong giao tiếp thường ngày, nam giới lớn tuổi hoặc cấp trên đôi khi dùng với người dưới thân thiết, nhưng tuyệt đối tránh dùng với người lạ, đồng nghiệp ngang hàng hay cấp trên vì sắc thái rất thô lỗ, áp đặt.",
   },
   prohibitive: {
@@ -372,20 +236,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Cấu tạo từ Thể Chung chỉ (Thể Từ điển) kết hợp trực tiếp với trợ từ cuối câu mang nghĩa cấm đoán な (na) có từ thời cổ đại — vốn bắt nguồn từ cấu trúc phó từ phủ định cổ 'na ... so'.",
-    patterns: [
-      {
-        pattern: "Biển cảnh báo nguy hiểm",
-        meaning: "Cấm trực tiếp tại nơi công cộng",
-        exampleJp: "入るな。触るな。",
-        exampleVi: "Cấm vào. Cấm sờ vào.",
-      },
-      {
-        pattern: "Khẩu ngữ khuyên ngăn thân mật",
-        meaning: "Đừng... (dùng giữa bạn bè thân)",
-        exampleJp: "心配するな。諦めるな。",
-        exampleVi: "Đừng lo lắng. Đừng bỏ cuộc.",
-      },
-    ],
+    patterns: FORM_PATTERNS.prohibitive,
     note: "Cần phân biệt kỹ ngữ điệu chữ な sau Thể Từ điển: xuống giọng dứt khoát (食べるな！) = Cấm ăn! (Thể Cấm chỉ); kéo dài cảm thán (よく食べるなぁ) = Ăn khỏe thật đấy nhỉ! (Trợ từ cảm thán).",
   },
   conditional: {
@@ -403,20 +254,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Bắt nguồn từ Gốc Dĩ nhiên (已然形 - Izenkei, hàng え — diễn tả sự việc 'đã diễn ra rồi') + trợ từ nối ば (ba). Trong tiếng Nhật cổ, Izenkei + ba vốn mang nghĩa 'Bởi vì / Khi mà...' (điều kiện xác định). Sang thời Muromachi, nó dịch chuyển nghĩa và thay thế hoàn toàn chức năng giả định ('Nếu... thì...') của cấu trúc cổ Mizenkei + ba (hàng あ + ば).",
-    patterns: [
-      {
-        pattern: "～ばいいですか",
-        meaning: "Tôi nên làm gì thì được ạ?",
-        exampleJp: "どこへ行けばいいですか。",
-        exampleVi: "Tôi nên đi đâu thì được ạ?",
-      },
-      {
-        pattern: "～ば～ほど",
-        meaning: "Càng... càng...",
-        exampleJp: "日本語は勉強すればするほど面白いです。",
-        exampleVi: "Tiếng Nhật càng học càng thấy thú vị.",
-      },
-    ],
+    patterns: FORM_PATTERNS.conditional,
     note: "Vế sau của ～ば không dùng từ biểu thị ý chí/mệnh lệnh/rủ rê (～たい, ～つもり, ～てください) trừ khi vế trước là động từ trạng thái (ある, いる, 分かる), tính từ hoặc khác chủ ngữ. VD sai: 東京へ行けば見たいです → Đúng: 東京へ行ったら、スカイツリーを見たいです.",
   },
   passive: {
@@ -436,20 +274,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Xuất phát từ Gốc Vị nhiên (未然形, hàng あ) + trợ động từ cổ る (ru) / らる (raru), sau biến đổi thành れる / られる. Trong tiếng Nhật cổ, ru/raru gánh chung 4 sắc thái cùng một gốc: Tự nhiên xảy ra (自発), Bị động (受身), Khả năng (可能) và Tôn kính (尊敬).",
-    patterns: [
-      {
-        pattern: "A は B に V(受身形)",
-        meaning: "Bị động trực tiếp (A bị/được B làm gì)",
-        exampleJp: "私は母に叱られました。",
-        exampleVi: "Tôi bị mẹ mắng.",
-      },
-      {
-        pattern: "Bị động gián tiếp (phiền toái)",
-        meaning: "Chịu ảnh hưởng bất lợi từ sự việc khác",
-        exampleJp: "雨に降られて、服が濡れました。",
-        exampleVi: "Tôi bị dính mưa nên quần áo ướt hết.",
-      },
-    ],
+    patterns: FORM_PATTERNS.passive,
     note: "Khác tiếng Việt hay tiếng Anh, tiếng Nhật truyền thống hạn chế dùng thể bị động với chủ ngữ là vật vô tri (trừ văn dịch, báo chí hoặc khoa học); luôn ưu tiên đặt con người làm chủ ngữ chịu tác động.",
   },
   causative: {
@@ -469,20 +294,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Xuất phát từ Gốc Vị nhiên (未然形, hàng あ) kết hợp trợ động từ cổ す (su) / さす (sasu), về sau biến đổi thành せる (seru) / させる (saseru). Tùy ngữ cảnh và địa vị người nói, cùng một dạng sai khiến mang sắc thái bắt buộc hoặc cho phép.",
-    patterns: [
-      {
-        pattern: "Sai khiến bắt buộc",
-        meaning: "Bắt ai đó phải làm việc gì",
-        exampleJp: "部長は私に出張させました。",
-        exampleVi: "Trưởng phòng bắt tôi đi công tác.",
-      },
-      {
-        pattern: "～させてください",
-        meaning: "Xin phép cho tôi được làm gì",
-        exampleJp: "ちょっと休ませてください。",
-        exampleVi: "Hãy cho phép tôi nghỉ ngơi một chút.",
-      },
-    ],
+    patterns: FORM_PATTERNS.causative,
     note: "Khi là ngoại động từ (đã có を), người thực hiện hành động dùng trợ từ に; khi là nội động từ, dùng を (bắt buộc) hoặc に (cho phép).",
   },
   causativePassive: {
@@ -502,14 +314,7 @@ export const FORM_GUIDES: Record<VerbFormKey, VerbFormGuide> = {
     },
     history:
       "Là sự ghép nối cơ học liên tiếp hai trợ động từ cổ trên: Sai khiến (せる/させる) + Bị động (られる) → せられる / させられる. Để phát âm gọn hơn ở Nhóm 1 (trừ đuôi す), せられる được nói lướt rút gọn thành される (như 書かせられる → 書かされる).",
-    patterns: [
-      {
-        pattern: "A は B に V(使役受身形)",
-        meaning: "Bị ai đó bắt phải làm gì (miễn cưỡng)",
-        exampleJp: "子供の頃、嫌いな野菜を食べさせられました。",
-        exampleVi: "Hồi nhỏ tôi từng bị bắt ăn loại rau mình ghét.",
-      },
-    ],
+    patterns: FORM_PATTERNS.causativePassive,
     note: "Với động từ Nhóm 1 (trừ đuôi す), hệ thống chấp nhận cả dạng đầy đủ (書かせられる) lẫn dạng rút gọn phổ biến (書かされる). Luôn ưu tiên chủ ngữ là người chịu cảm giác miễn cưỡng.",
   },
 };

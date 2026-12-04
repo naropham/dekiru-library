@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
@@ -17,6 +18,8 @@ import {
   ArrowRight,
   Trophy,
   ClipboardCheck,
+  ListChecks,
+  PenLine,
 } from "lucide-react";
 import {
   CONJUGATION_HISTORY_INTRO,
@@ -29,6 +32,23 @@ import {
 import { speakJapanese, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
 
+const ConjugationSentenceQuiz = dynamic(
+  () =>
+    import("@/components/study/ConjugationSentenceQuiz").then(
+      (m) => m.ConjugationSentenceQuiz
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="card-3d flex items-center justify-center rounded-2xl py-12 text-xs font-semibold text-zinc-500">
+        <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900" />
+        Đang tải kho mẫu câu trắc nghiệm...
+      </div>
+    ),
+  }
+);
+
+type PracticeMode = "drill" | "sentence-quiz";
 type GroupFilter = "ALL" | "I" | "II" | "III";
 
 const SHORT_FORM_LABELS: Record<VerbFormKey, string> = {
@@ -75,6 +95,7 @@ function drawRandomVerbs(pool: VerbEntry[], count: number): VerbEntry[] {
 
 export default function ConjugationPage() {
   const { addXp, speechRate } = useApp();
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>("drill");
   const [targetForm, setTargetForm] = useState<VerbFormKey>("te");
   const [groupFilter, setGroupFilter] = useState<GroupFilter>("ALL");
   const [showGuide, setShowGuide] = useState(true);
@@ -82,6 +103,8 @@ export default function ConjugationPage() {
     "rules",
     "patterns",
   ]);
+  const [patternLevelFilter, setPatternLevelFilter] = useState<"ALL" | "N5" | "N4" | "N3">("ALL");
+  const [showPatternKana, setShowPatternKana] = useState(true);
 
   // 10-verb random session state (initialized deterministically for SSR, shuffled on client mount)
   const [sessionVerbs, setSessionVerbs] = useState<VerbEntry[]>(() =>
@@ -132,6 +155,7 @@ export default function ConjugationPage() {
   // Shuffle 10 random verbs on client mount & whenever groupFilter or targetForm changes
   useEffect(() => {
     startFreshSession(filteredVerbs, false);
+    setPatternLevelFilter("ALL");
   }, [filteredVerbs, targetForm, startFreshSession]);
 
   const verb = sessionVerbs[currentIdx] ?? filteredVerbs[0] ?? CONJUGATION_VERBS[0];
@@ -150,8 +174,8 @@ export default function ConjugationPage() {
       {
         id: "patterns",
         num: "02",
-        title: `Mẫu câu thường dùng (${guide.patterns.length})`,
-        subtitle: "Cấu trúc giao tiếp thực tế hằng ngày kèm phát âm",
+        title: `Tổng hợp mẫu câu & giải thích ngữ pháp (${guide.patterns.length})`,
+        subtitle: "Đầy đủ cấu trúc JLPT N5–N3 kèm giải thích, Hiragana & phát âm",
       },
       {
         id: "history",
@@ -330,6 +354,34 @@ export default function ConjugationPage() {
           <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-bold text-white">
             Kho {groupCounts.all} động từ • 13 dạng
           </span>
+
+          {/* Mode Switcher: 10-Verb Typing Drill vs 15-30 Sentence MCQ */}
+          <div className="flex items-center gap-1 rounded-lg border border-zinc-200/90 bg-white/90 p-0.5">
+            <button
+              type="button"
+              onClick={() => setPracticeMode("drill")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                practiceMode === "drill"
+                  ? "bg-zinc-900 text-white shadow-sm"
+                  : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
+              }`}
+            >
+              <PenLine className="h-3.5 w-3.5" />
+              Chia động từ (10 từ)
+            </button>
+            <button
+              type="button"
+              onClick={() => setPracticeMode("sentence-quiz")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                practiceMode === "sentence-quiz"
+                  ? "bg-sky-600 text-white shadow-sm"
+                  : "text-zinc-600 hover:bg-sky-50 hover:text-sky-800"
+              }`}
+            >
+              <ListChecks className="h-3.5 w-3.5" />
+              Mẫu câu trắc nghiệm (15–30 câu)
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -358,24 +410,33 @@ export default function ConjugationPage() {
             ))}
           </div>
 
-          {/* Master Show/Hide Guide Button */}
-          <button
-            type="button"
-            onClick={() => setShowGuide((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-[11px] font-bold text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-950"
-          >
-            {showGuide ? (
-              <>
-                <EyeOff className="h-3.5 w-3.5" /> Ẩn hướng dẫn
-              </>
-            ) : (
-              <>
-                <Eye className="h-3.5 w-3.5" /> Hiện hướng dẫn
-              </>
-            )}
-          </button>
+          {/* Master Show/Hide Guide Button (only in single-form drill mode) */}
+          {practiceMode === "drill" && (
+            <button
+              type="button"
+              onClick={() => setShowGuide((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-[11px] font-bold text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-950"
+            >
+              {showGuide ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" /> Ẩn hướng dẫn
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" /> Hiện hướng dẫn
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
+
+      {practiceMode === "sentence-quiz" && (
+        <ConjugationSentenceQuiz groupFilter={groupFilter} />
+      )}
+
+      {practiceMode === "drill" && (
+      <>
 
       {/* Sleek Single-Row 13-Form Navigation Dock */}
       <nav
@@ -553,44 +614,155 @@ export default function ConjugationPage() {
                               </div>
                             )}
 
-                            {sec.id === "patterns" && (
-                              <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
-                                {guide.patterns.map((item, pIdx) => (
-                                  <div
-                                    key={pIdx}
-                                    className="flex flex-col justify-between gap-2 rounded-xl border border-zinc-200/80 bg-white p-3"
-                                  >
-                                    <div>
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="font-jp rounded-md bg-zinc-900 px-2 py-0.5 text-xs font-bold text-white">
-                                          {item.pattern}
-                                        </span>
-                                        <span className="text-xs font-semibold text-zinc-600">
-                                          {item.meaning}
-                                        </span>
-                                      </div>
-                                      <p className="font-jp mt-2 text-[13px] font-bold text-zinc-900">
-                                        {item.exampleJp}
-                                      </p>
-                                      <p className="mt-0.5 text-xs font-medium text-zinc-500">
-                                        {item.exampleVi}
-                                      </p>
-                                    </div>
-                                    <div className="flex justify-end">
+                            {sec.id === "patterns" && (() => {
+                              const levels = (["N5", "N4", "N3"] as const).filter((lv) =>
+                                guide.patterns.some((p) => p.level === lv)
+                              );
+                              const visiblePatterns =
+                                patternLevelFilter === "ALL"
+                                  ? guide.patterns
+                                  : guide.patterns.filter((p) => p.level === patternLevelFilter);
+
+                              return (
+                                <div className="space-y-3">
+                                  {/* Filter by JLPT Level + Hiragana Toggle */}
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-1.5">
                                       <button
                                         type="button"
-                                        onClick={() =>
-                                          speakJapanese(item.exampleJp, { rate: speechRate })
-                                        }
-                                        className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:border-zinc-900 hover:bg-white hover:text-zinc-950"
+                                        onClick={() => setPatternLevelFilter("ALL")}
+                                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                          patternLevelFilter === "ALL"
+                                            ? "border-zinc-900 bg-zinc-900 text-white"
+                                            : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                                        }`}
                                       >
-                                        <Volume2 className="h-3 w-3" /> Nghe ví dụ
+                                        Tất cả ({guide.patterns.length})
                                       </button>
+                                      {levels.map((lv) => {
+                                        const count = guide.patterns.filter(
+                                          (p) => p.level === lv
+                                        ).length;
+                                        return (
+                                          <button
+                                            key={lv}
+                                            type="button"
+                                            onClick={() => setPatternLevelFilter(lv)}
+                                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                              patternLevelFilter === lv
+                                                ? lv === "N5"
+                                                  ? "border-emerald-600 bg-emerald-600 text-white"
+                                                  : lv === "N4"
+                                                    ? "border-sky-600 bg-sky-600 text-white"
+                                                    : "border-violet-600 bg-violet-600 text-white"
+                                                : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                                            }`}
+                                          >
+                                            {lv} ({count})
+                                          </button>
+                                        );
+                                      })}
                                     </div>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => setShowPatternKana((v) => !v)}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 transition-colors hover:border-zinc-900"
+                                    >
+                                      {showPatternKana ? (
+                                        <>
+                                          <EyeOff className="h-3 w-3" /> Ẩn Hiragana
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Eye className="h-3 w-3" /> Hiện Hiragana
+                                        </>
+                                      )}
+                                    </button>
                                   </div>
-                                ))}
-                              </div>
-                            )}
+
+                                  {/* Comprehensive Pattern Cards Grid */}
+                                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                    {visiblePatterns.map((item, pIdx) => {
+                                      const levelBadgeClass =
+                                        item.level === "N5"
+                                          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                                          : item.level === "N4"
+                                            ? "bg-sky-100 text-sky-800 border-sky-200"
+                                            : "bg-violet-100 text-violet-800 border-violet-200";
+                                      return (
+                                        <div
+                                          key={`${targetForm}-${item.pattern}-${pIdx}`}
+                                          className="flex flex-col justify-between gap-2.5 rounded-xl border border-zinc-200/80 bg-white p-3.5 shadow-sm"
+                                        >
+                                          <div className="space-y-2">
+                                            {/* Header: Index + Formula + JLPT Badge */}
+                                            <div className="flex flex-wrap items-start justify-between gap-1.5">
+                                              <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="font-mono text-[10.5px] font-bold text-zinc-400">
+                                                  {String(pIdx + 1).padStart(2, "0")}
+                                                </span>
+                                                <span className="font-jp rounded-md bg-zinc-900 px-2 py-0.5 text-xs font-bold text-white">
+                                                  {item.pattern}
+                                                </span>
+                                              </div>
+                                              {item.level && (
+                                                <span
+                                                  className={`rounded-md border px-1.5 py-0.5 text-[10px] font-black ${levelBadgeClass}`}
+                                                >
+                                                  {item.level}
+                                                </span>
+                                              )}
+                                            </div>
+
+                                            {/* Concise Meaning */}
+                                            <p className="text-xs font-extrabold text-zinc-900">
+                                              {item.meaning}
+                                            </p>
+
+                                            {/* Grammar Explanation */}
+                                            {item.explanation && (
+                                              <p className="rounded-lg border border-amber-200/70 bg-amber-50/55 px-2.5 py-2 text-[11.5px] font-medium leading-relaxed text-zinc-700">
+                                                {item.explanation}
+                                              </p>
+                                            )}
+
+                                            {/* Example Sentence + Optional Hiragana + Translation */}
+                                            <div className="rounded-lg border border-zinc-100 bg-zinc-50/80 px-2.5 py-2">
+                                              <p className="font-jp text-[13px] font-bold text-zinc-900">
+                                                {item.exampleJp}
+                                              </p>
+                                              {showPatternKana && item.exampleKana && (
+                                                <p className="font-jp mt-0.5 text-[11px] font-semibold text-sky-700">
+                                                  {item.exampleKana}
+                                                </p>
+                                              )}
+                                              <p className="mt-1 text-xs font-medium text-zinc-600">
+                                                {item.exampleVi}
+                                              </p>
+                                            </div>
+                                          </div>
+
+                                          <div className="flex justify-end">
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                speakJapanese(item.exampleKana ?? item.exampleJp, {
+                                                  rate: speechRate,
+                                                })
+                                              }
+                                              className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 transition-colors hover:border-zinc-900 hover:bg-white hover:text-zinc-950"
+                                            >
+                                              <Volume2 className="h-3 w-3 text-sky-600" /> Nghe ví dụ
+                                            </button>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })()}
 
                             {sec.id === "history" && (
                               <div className="space-y-2.5 text-xs leading-relaxed text-zinc-700 sm:text-[13px]">
@@ -959,6 +1131,8 @@ export default function ConjugationPage() {
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -19,6 +19,7 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import {
+  CONJUGATION_HISTORY_INTRO,
   CONJUGATION_VERBS,
   FORM_GUIDES,
   FORM_KEYS,
@@ -48,12 +49,13 @@ const SHORT_FORM_LABELS: Record<VerbFormKey, string> = {
 
 const SESSION_SIZE = 10;
 
-interface AccordionSection {
-  id: string;
+type GuideSectionId = "rules" | "patterns" | "history" | "note";
+
+interface AccordionSectionMeta {
+  id: GuideSectionId;
   num: string;
   title: string;
   subtitle: string;
-  lines: string[];
 }
 
 interface QuestionResult {
@@ -76,7 +78,10 @@ export default function ConjugationPage() {
   const [targetForm, setTargetForm] = useState<VerbFormKey>("te");
   const [groupFilter, setGroupFilter] = useState<GroupFilter>("ALL");
   const [showGuide, setShowGuide] = useState(true);
-  const [openAccordionId, setOpenAccordionId] = useState<string | null>("all");
+  const [openSectionIds, setOpenSectionIds] = useState<GuideSectionId[]>([
+    "rules",
+    "patterns",
+  ]);
 
   // 10-verb random session state (initialized deterministically for SSR, shuffled on client mount)
   const [sessionVerbs, setSessionVerbs] = useState<VerbEntry[]>(() =>
@@ -134,45 +139,39 @@ export default function ConjugationPage() {
   const answerObj = verb.forms[targetForm];
 
   // Build sleek Sera UI Accordion-Last sections for the selected verb form
-  const accordionSections = useMemo<AccordionSection[]>(() => {
-    const list: AccordionSection[] = [
+  const accordionSections = useMemo<AccordionSectionMeta[]>(() => {
+    const list: AccordionSectionMeta[] = [
       {
-        id: "g1",
+        id: "rules",
         num: "01",
-        title: "Nhóm 1 (Động từ nhóm I)",
-        subtitle: "Quy tắc biến đổi âm hàng う",
-        lines: guide.rules.group1,
+        title: "Quy tắc chia 3 nhóm động từ",
+        subtitle: "Nhóm 1 (hàng う) • Nhóm 2 (～る) • Nhóm 3 (する / 来る)",
       },
       {
-        id: "g2",
+        id: "patterns",
         num: "02",
-        title: "Nhóm 2 (Động từ nhóm II)",
-        subtitle: "Động từ đuôi ～る",
-        lines: [guide.rules.group2],
+        title: `Mẫu câu thường dùng (${guide.patterns.length})`,
+        subtitle: "Cấu trúc giao tiếp thực tế hằng ngày kèm phát âm",
       },
       {
-        id: "g3",
+        id: "history",
         num: "03",
-        title: "Nhóm 3 (Bất quy tắc)",
-        subtitle: "する & 来る (くる)",
-        lines: [guide.rules.group3],
+        title: "Lịch sử hình thành (国文法)",
+        subtitle: "Nguồn gốc từ 6 gốc biến hình cổ đại & biến đổi ngữ âm",
       },
     ];
     if (guide.note) {
       list.push({
         id: "note",
         num: "04",
-        title: "Lưu ý quan trọng",
-        subtitle: "Ngoại lệ & cách dùng thực tế",
-        lines: [guide.note],
+        title: "Lưu ý thực tế & Sắc thái",
+        subtitle: "Ngoại lệ, cách phân biệt & lỗi hay gặp",
       });
     }
     return list;
   }, [guide]);
 
-  useEffect(() => {
-    setOpenAccordionId("all");
-  }, [targetForm]);
+  const allSectionsOpen = accordionSections.every((sec) => openSectionIds.includes(sec.id));
 
   // For practicing Dictionary Form (辞書形), prompt shows the ます form so learner converts back!
   const isDictPractice = targetForm === "dict";
@@ -303,13 +302,17 @@ export default function ConjugationPage() {
     }
   };
 
-  const toggleSection = (id: string) => {
-    if (openAccordionId === "all") {
-      setOpenAccordionId(id);
-    } else if (openAccordionId === id) {
-      setOpenAccordionId(null);
+  const toggleSection = (id: GuideSectionId) => {
+    setOpenSectionIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleAllSections = () => {
+    if (allSectionsOpen) {
+      setOpenSectionIds([]);
     } else {
-      setOpenAccordionId(id);
+      setOpenSectionIds(accordionSections.map((s) => s.id));
     }
   };
 
@@ -444,12 +447,10 @@ export default function ConjugationPage() {
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    setOpenAccordionId((cur) => (cur === "all" ? null : "all"))
-                  }
+                  onClick={toggleAllSections}
                   className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:border-zinc-400 hover:text-zinc-900"
                 >
-                  {openAccordionId === "all" ? "Thu gọn mục" : "Mở tất cả"}
+                  {allSectionsOpen ? "Thu gọn mục" : "Mở tất cả"}
                 </button>
                 <button
                   type="button"
@@ -464,7 +465,7 @@ export default function ConjugationPage() {
             {/* Minimalist Sera Accordion-Last Rows */}
             <div className="divide-y divide-zinc-200/80">
               {accordionSections.map((sec, idx) => {
-                const isOpen = openAccordionId === "all" || openAccordionId === sec.id;
+                const isOpen = openSectionIds.includes(sec.id);
                 const isLast = idx === accordionSections.length - 1;
                 return (
                   <div
@@ -515,15 +516,97 @@ export default function ConjugationPage() {
                           transition={{ duration: 0.18, ease: "easeOut" }}
                           className="overflow-hidden"
                         >
-                          <div className="border-t border-zinc-100 bg-zinc-50/40 px-5 pb-3.5 pl-12 pt-2.5">
-                            <ul className="space-y-1.5 text-xs font-medium leading-relaxed text-zinc-700 sm:text-[13px]">
-                              {sec.lines.map((line, lIdx) => (
-                                <li key={lIdx} className="font-jp flex items-start gap-2">
-                                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-400" />
-                                  <span>{line}</span>
-                                </li>
-                              ))}
-                            </ul>
+                          <div className="border-t border-zinc-100 bg-zinc-50/40 px-5 pb-4 pl-5 pt-3 sm:pl-12">
+                            {sec.id === "rules" && (
+                              <div className="grid gap-3 md:grid-cols-3">
+                                <div className="rounded-xl border border-zinc-200/80 bg-white p-3">
+                                  <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+                                    Nhóm 1 (Động từ nhóm I)
+                                  </p>
+                                  <ul className="mt-1.5 space-y-1 text-xs font-medium leading-relaxed text-zinc-700">
+                                    {guide.rules.group1.map((line, lIdx) => (
+                                      <li key={lIdx} className="font-jp flex items-start gap-1.5">
+                                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-400" />
+                                        <span>{line}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+
+                                <div className="rounded-xl border border-zinc-200/80 bg-white p-3">
+                                  <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+                                    Nhóm 2 (Động từ nhóm II)
+                                  </p>
+                                  <p className="font-jp mt-1.5 text-xs font-medium leading-relaxed text-zinc-700">
+                                    {guide.rules.group2}
+                                  </p>
+                                </div>
+
+                                <div className="rounded-xl border border-zinc-200/80 bg-white p-3">
+                                  <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+                                    Nhóm 3 (Bất quy tắc)
+                                  </p>
+                                  <p className="font-jp mt-1.5 text-xs font-medium leading-relaxed text-zinc-700">
+                                    {guide.rules.group3}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+
+                            {sec.id === "patterns" && (
+                              <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+                                {guide.patterns.map((item, pIdx) => (
+                                  <div
+                                    key={pIdx}
+                                    className="flex flex-col justify-between gap-2 rounded-xl border border-zinc-200/80 bg-white p-3"
+                                  >
+                                    <div>
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="font-jp rounded-md bg-zinc-900 px-2 py-0.5 text-xs font-bold text-white">
+                                          {item.pattern}
+                                        </span>
+                                        <span className="text-xs font-semibold text-zinc-600">
+                                          {item.meaning}
+                                        </span>
+                                      </div>
+                                      <p className="font-jp mt-2 text-[13px] font-bold text-zinc-900">
+                                        {item.exampleJp}
+                                      </p>
+                                      <p className="mt-0.5 text-xs font-medium text-zinc-500">
+                                        {item.exampleVi}
+                                      </p>
+                                    </div>
+                                    <div className="flex justify-end">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          speakJapanese(item.exampleJp, { rate: speechRate })
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:border-zinc-900 hover:bg-white hover:text-zinc-950"
+                                      >
+                                        <Volume2 className="h-3 w-3" /> Nghe ví dụ
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {sec.id === "history" && (
+                              <div className="space-y-2.5 text-xs leading-relaxed text-zinc-700 sm:text-[13px]">
+                                <p className="font-jp font-medium">{guide.history}</p>
+                                <p className="rounded-lg border border-zinc-200/70 bg-white px-3 py-2 text-[11.5px] font-medium text-zinc-500">
+                                  <strong className="text-zinc-700">Bối cảnh Quốc ngữ học (国文法):</strong>{" "}
+                                  {CONJUGATION_HISTORY_INTRO}
+                                </p>
+                              </div>
+                            )}
+
+                            {sec.id === "note" && guide.note && (
+                              <p className="font-jp text-xs font-medium leading-relaxed text-zinc-700 sm:text-[13px]">
+                                {guide.note}
+                              </p>
+                            )}
                           </div>
                         </motion.div>
                       )}

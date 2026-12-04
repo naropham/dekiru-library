@@ -3,6 +3,13 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --font-bevietnam: "Be Vietnam Pro";
+    --font-notojp: "Noto Sans JP";
+    --font-klee: "Klee One";
+    --font-script: "Dancing Script";
+  }
+
   html {
     scroll-behavior: smooth;
   }

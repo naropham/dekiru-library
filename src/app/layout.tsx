@@ -1,34 +1,9 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro, Noto_Sans_JP, Klee_One, Dancing_Script } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { Navbar } from "@/components/layout/Navbar";
 import { BackgroundManager } from "@/components/layout/BackgroundManager";
 import { NavigationProgress } from "@/components/layout/NavigationProgress";
-
-const beVietnam = Be_Vietnam_Pro({
-  subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-bevietnam",
-});
-
-const notoJp = Noto_Sans_JP({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-notojp",
-});
-
-const kleeOne = Klee_One({
-  subsets: ["latin"],
-  weight: ["400", "600"],
-  variable: "--font-klee",
-});
-
-const dancingScript = Dancing_Script({
-  subsets: ["latin", "vietnamese"],
-  weight: ["500", "600", "700"],
-  variable: "--font-script",
-});
 
 export const metadata: Metadata = {
   title: "Dekiru 3D — Nền Tảng Luyện Tập Tiếng Nhật N5 → N2",
@@ -36,16 +11,22 @@ export const metadata: Metadata = {
     "Học tiếng Nhật hiện đại theo bộ sách Dekiru Nihongo (Sơ cấp, Sơ trung cấp, Trung cấp) trên không gian 3D toàn màn hình: Bảng chữ cái, Từ vựng phát âm, Kanji, Ngữ pháp, Luyện tập & Đề PDF tự luận.",
 };
 
+const GOOGLE_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Dancing+Script:wght@500;600;700&family=Klee+One:wght@400;600&family=Noto+Sans+JP:wght@400;500;700&display=swap";
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="vi"
-      className={`${beVietnam.variable} ${notoJp.variable} ${kleeOne.variable} ${dancingScript.variable}`}
-    >
+    <html lang="vi">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link rel="stylesheet" href={GOOGLE_FONTS_URL} />
+      </head>
       <body>
         <AppProvider>
           <NavigationProgress />

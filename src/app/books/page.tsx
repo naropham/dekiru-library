@@ -9,20 +9,19 @@ export default function BooksPage() {
   const { progress } = useApp();
 
   return (
-    <div className="space-y-8">
-      <div className="card-3d p-6 sm:p-8">
-        <span className="text-xs font-black uppercase tracking-wider text-emerald-600">
-          Lộ trình chuẩn từ N5 lên N2
+    <div className="space-y-4">
+      <div className="card-3d flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-sm font-black text-zinc-900 sm:text-base">
+            3 Quyển Sách Dekiru Nihongo
+          </h1>
+          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-black text-emerald-700">
+            Lộ trình N5 → N2
+          </span>
+        </div>
+        <span className="text-xs font-semibold text-zinc-500">
+          Từ vựng • Kanji • Ngữ pháp • Nghe hội thoại • Đề PDF
         </span>
-        <h1 className="mt-1 text-3xl font-black text-slate-800">
-          3 Quyển Sách Dekiru Nihongo
-        </h1>
-        <p className="mt-2 max-w-3xl text-sm font-semibold text-slate-600">
-          Mỗi quyển sách được chia rõ từng bài học. Khi chọn vào từng bài, bạn sẽ học trọn
-          vẹn 5 phần: <strong>Từ vựng (có phát âm + Flashcard 3D SRS)</strong>,{" "}
-          <strong>Kanji ánh xạ theo bài</strong>, <strong>Ngữ pháp</strong>,{" "}
-          <strong>Luyện tập</strong> và <strong>Kiểm tra Trắc nghiệm / Xuất PDF tự luận</strong>.
-        </p>
       </div>
 
       <div className="space-y-6">

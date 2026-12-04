@@ -66,22 +66,14 @@ export default function AlphabetPage() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Compact Header */}
-      <SeraCard className="flex flex-wrap items-center justify-between gap-4 p-5">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-            Nền tảng nhập môn
-          </p>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl">
-            Bảng Chữ Cái Hiragana & Katakana
-          </h1>
-          <p className="mt-0.5 text-xs text-zinc-500">
-            Nhấn vào bất kỳ chữ nào để nghe phát âm, xem mẹo nhớ và mở bảng tập viết trong cửa sổ gọn nhẹ.
-          </p>
-        </div>
+    <div className="space-y-3.5">
+      {/* Slim Compact Header */}
+      <SeraCard className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2">
+        <h1 className="text-sm font-black tracking-tight text-zinc-900 sm:text-base">
+          Bảng Chữ Cái Hiragana & Katakana
+        </h1>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <SeraTabs
             layoutId="kana-script"
             value={script}

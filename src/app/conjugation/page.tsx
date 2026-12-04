@@ -44,19 +44,18 @@ export default function ConjugationPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="card-3d p-6 text-center">
-        <span className="text-xs font-black uppercase tracking-wider text-purple-600">
-          Luyện phản xạ chia thể N5 → N3
-        </span>
-        <h1 className="mt-1 text-2xl font-black text-slate-800 sm:text-3xl">
-          Phòng Tập Chia Thể Động Từ
-        </h1>
-        <p className="mt-1 text-sm font-semibold text-slate-500">
-          Chọn thể muốn luyện, gõ đáp án bằng Hiragana và nghe phát âm ngay lập tức.
-        </p>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <div className="card-3d flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-sm font-black text-zinc-900 sm:text-base">
+            Phòng Tập Chia Thể Động Từ
+          </h1>
+          <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-black text-purple-700">
+            N5 → N3
+          </span>
+        </div>
 
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <div className="flex flex-wrap items-center gap-1">
           {FORM_KEYS.map((fk) => (
             <button
               key={fk}
@@ -66,7 +65,7 @@ export default function ConjugationPage() {
                 setStatus("idle");
               }}
               className={
-                targetForm === fk ? "btn-3d-lavender px-3.5 py-2 text-xs" : "btn-3d-white px-3.5 py-2 text-xs"
+                targetForm === fk ? "btn-3d-lavender px-2.5 py-1 text-[11px]" : "btn-3d-white px-2.5 py-1 text-[11px]"
               }
             >
               {FORM_LABELS[fk].label}

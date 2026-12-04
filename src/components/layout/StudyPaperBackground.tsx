@@ -43,7 +43,7 @@ export function StudyPaperBackground() {
       />
 
       {/* LEFT MARGIN: "Học đi em" — smooth unbroken vertical brush calligraphy */}
-      <div className="fixed inset-y-0 left-3 hidden items-center lg:flex xl:left-6">
+      <div className="fixed inset-y-0 left-1.5 hidden items-center lg:flex xl:left-3">
         <div className="flex flex-col items-center gap-4 text-zinc-900/80">
           <span className="h-16 w-[1.2px] rounded-full bg-gradient-to-b from-transparent via-zinc-800/45 to-zinc-800/60" />
 
@@ -92,7 +92,7 @@ export function StudyPaperBackground() {
       </div>
 
       {/* RIGHT MARGIN: "Sau này không ai nuôi em đâu!" — mirrored smooth vertical brush calligraphy */}
-      <div className="fixed inset-y-0 right-3 hidden items-center lg:flex xl:right-6">
+      <div className="fixed inset-y-0 right-1.5 hidden items-center lg:flex xl:right-3">
         <div className="flex flex-col items-center gap-4 text-zinc-900/80">
           <span className="h-14 w-[1.2px] rounded-full bg-gradient-to-b from-transparent via-zinc-800/45 to-zinc-800/60" />
 

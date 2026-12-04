@@ -13,22 +13,19 @@ export default function DashboardPage() {
   const completedLessons = Object.values(progress).filter((p) => p.stars > 0).length;
 
   return (
-    <div className="space-y-8">
-      <div className="card-3d flex flex-wrap items-center justify-between gap-4 p-6">
-        <div>
-          <span className="text-xs font-black uppercase tracking-wider text-sky-600">
-            Bảng điều khiển học tập
-          </span>
-          <h1 className="mt-1 text-2xl font-black text-slate-800 sm:text-3xl">
+    <div className="space-y-4">
+      <div className="card-3d flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-sm font-black text-zinc-900 sm:text-base">
             Xin chào, {userName || "Bạn học Dekiru"}! 👋
           </h1>
-          <p className="text-sm font-semibold text-slate-500">
-            Theo dõi chuỗi ngày học, điểm XP, số thẻ SRS đã ôn và Sổ tay lỗi sai của bạn.
-          </p>
+          <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-700">
+            Tiến độ & Sổ tay lỗi sai
+          </span>
         </div>
 
-        <Link href="/books/so-cap" className="btn-3d-meadow text-sm">
-          Tiếp tục học Quyển Sơ cấp →
+        <Link href="/books/so-cap" className="btn-3d-meadow px-3 py-1.5 text-xs">
+          Tiếp tục học →
         </Link>
       </div>
 

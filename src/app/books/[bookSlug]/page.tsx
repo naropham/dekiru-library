@@ -32,36 +32,33 @@ export default function BookRoadmapPage() {
   }
 
   return (
-    <div className="space-y-8">
-      {/* Book Banner */}
-      <div className="card-3d flex flex-wrap items-center justify-between gap-4 p-6">
-        <div className="space-y-1">
+    <div className="space-y-4">
+      {/* Slim Compact Book Bar */}
+      <div className="card-3d flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/books"
-            className="inline-flex items-center gap-1 text-xs font-extrabold text-sky-600 hover:underline"
+            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200/80 bg-white/80 px-2 py-1 text-[11px] font-bold text-zinc-600 hover:border-sky-300 hover:text-sky-700"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Quay lại 3 quyển Dekiru
+            <ArrowLeft className="h-3 w-3" /> 3 quyển
           </Link>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-black text-slate-800 sm:text-3xl">{book.title}</h1>
-            <span
-              className="rounded-full px-3 py-1 text-xs font-black text-white"
-              style={{ backgroundColor: book.accentColor }}
-            >
-              {book.jlptRange} • {book.totalLessons} bài
-            </span>
-          </div>
-          <p className="font-jp text-sm font-bold text-slate-400">{book.subtitle}</p>
+          <h1 className="text-sm font-black text-zinc-900 sm:text-base">{book.title}</h1>
+          <span
+            className="rounded-full px-2.5 py-0.5 text-[11px] font-black text-white"
+            style={{ backgroundColor: book.accentColor }}
+          >
+            {book.jlptRange} • {book.totalLessons} bài
+          </span>
         </div>
 
-        <Link href="/pdf-exam" className="btn-3d-sun text-sm">
-          <FileDown className="h-4 w-4" />
-          Tạo đề PDF gộp nhiều bài
+        <Link href="/pdf-exam" className="btn-3d-sun px-3 py-1.5 text-xs">
+          <FileDown className="h-3.5 w-3.5" />
+          Tạo đề PDF
         </Link>
       </div>
 
       {/* Duolingo × Ghibli Winding Island Roadmap */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {book.lessons.map((lesson) => {
           const prog = getLessonProgress(book.slug, lesson.lessonNumber);
           return (

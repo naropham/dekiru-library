@@ -49,7 +49,7 @@ export default function RootLayout({
         <AppProvider>
           <BackgroundManager />
           <Navbar />
-          <main className="relative z-10 mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6 lg:px-16">
+          <main className="relative z-10 mx-auto w-full max-w-[1600px] px-3 pb-10 pt-2.5 sm:px-5 lg:px-14 xl:px-16">
             {children}
           </main>
         </AppProvider>

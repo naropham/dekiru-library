@@ -2,19 +2,19 @@ import { PdfExamStudio } from "@/components/pdf/PdfExamStudio";
 
 export default function PdfExamPage() {
   return (
-    <div className="space-y-6">
-      <div className="card-3d p-6 print:hidden">
-        <span className="text-xs font-black uppercase tracking-wider text-rose-500">
-          Trình tạo đề thi tự luận thông minh
+    <div className="space-y-3.5">
+      <div className="card-3d flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-sm font-black text-zinc-900 sm:text-base">
+            Xuất Đề Kiểm Tra PDF Tự Luận
+          </h1>
+          <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-black text-rose-700">
+            N5 → N2 • Khổ A4
+          </span>
+        </div>
+        <span className="text-xs font-semibold text-zinc-500">
+          Gộp bài • Trộn mã đề • Có ô ly viết & đáp án
         </span>
-        <h1 className="mt-1 text-2xl font-black text-slate-800 sm:text-3xl">
-          Xuất Đề Kiểm Tra PDF Full Tự Luận (N5 → N2)
-        </h1>
-        <p className="mt-1 text-sm font-semibold text-slate-600">
-          Chọn 1 hoặc gộp nhiều bài học trong bộ Dekiru, tùy chỉnh mức độ{" "}
-          <strong>Dễ / Trung bình / Khó</strong>, trộn mã đề ngẫu nhiên và xuất bản PDF chuẩn
-          khổ A4 có ô ly tập viết chữ Nhật + đáp án chi tiết.
-        </p>
       </div>
 
       <PdfExamStudio defaultBookSlug="so-cap" defaultLessonNumbers={[1, 2, 3]} />

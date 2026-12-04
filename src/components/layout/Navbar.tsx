@@ -54,8 +54,8 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-3 z-40 px-4 print:hidden sm:px-6">
-        <div className="sera-navbar relative mx-auto flex max-w-6xl items-center justify-between gap-3 overflow-hidden rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2 shadow-sm backdrop-blur-md">
+      <header className="sticky top-2 z-40 px-3 print:hidden sm:px-5 lg:px-14 xl:px-16">
+        <div className="sera-navbar relative mx-auto flex w-full max-w-[1600px] items-center justify-between gap-3 overflow-hidden rounded-2xl border border-white/80 bg-white/75 px-3 py-1.5 shadow-sm backdrop-blur-md">
           {/* Sera UI Aurora Flowing Backdrop Layer */}
           <div
             aria-hidden="true"

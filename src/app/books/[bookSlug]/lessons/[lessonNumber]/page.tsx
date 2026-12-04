@@ -17,6 +17,7 @@ import {
   ClipboardCheck,
   FileDown,
   FileText,
+  NotebookPen,
   Sparkles,
   XCircle,
   Trophy,
@@ -85,6 +86,10 @@ const DokkaiStudio = dynamic(
   () => import("@/components/study/DokkaiStudio").then((m) => m.DokkaiStudio),
   { ssr: false, loading: TabLoader }
 );
+const KanjiNotebook = dynamic(
+  () => import("@/components/study/KanjiNotebook").then((m) => m.KanjiNotebook),
+  { ssr: false, loading: TabLoader }
+);
 
 type LessonTab = "vocab" | "kanji" | "grammar" | "dialogue" | "dokkai" | "practice" | "test";
 
@@ -113,7 +118,9 @@ export default function LessonStudioPage() {
   const autoPlayStopRef = useRef(false);
 
   const [selectedKanjiIdx, setSelectedKanjiIdx] = useState(0);
-  const [kanjiView, setKanjiView] = useState<"detail" | "flashcard" | "quiz" | "writing-exam">("detail");
+  const [kanjiView, setKanjiView] = useState<
+    "detail" | "flashcard" | "quiz" | "writing-exam" | "notebook"
+  >("detail");
   const [kanjiWriteModalOpen, setKanjiWriteModalOpen] = useState(false);
   const [grammarView, setGrammarView] = useState<"theory" | "check">("theory");
 
@@ -576,6 +583,15 @@ export default function LessonStudioPage() {
                   >
                     <PenTool className="h-3.5 w-3.5" /> Kiểm tra viết tự luận
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setKanjiView("notebook")}
+                    className={
+                      kanjiView === "notebook" ? "btn-3d-sky text-xs" : "btn-3d-white text-xs"
+                    }
+                  >
+                    <NotebookPen className="h-3.5 w-3.5" /> Notebook (10 trang)
+                  </button>
                 </div>
 
                 <button
@@ -589,7 +605,7 @@ export default function LessonStudioPage() {
                 </button>
               </div>
 
-              {kanjiView === "flashcard" ? (
+              {kanjiView === "flashcard" && (
                 <KanjiFlashcard3D
                   items={lesson.kanji}
                   bookSlug={book.slug}
@@ -599,7 +615,9 @@ export default function LessonStudioPage() {
                     playSfx("celebrate");
                   }}
                 />
-              ) : kanjiView === "quiz" ? (
+              )}
+
+              {kanjiView === "quiz" && (
                 <KanjiQuiz
                   items={lesson.kanji}
                   bookSlug={book.slug}
@@ -610,7 +628,9 @@ export default function LessonStudioPage() {
                     }
                   }}
                 />
-              ) : kanjiView === "writing-exam" ? (
+              )}
+
+              {kanjiView === "writing-exam" && (
                 <KanjiWritingExam
                   kanjiItems={lesson.kanji}
                   vocabItems={lesson.vocab}
@@ -622,7 +642,17 @@ export default function LessonStudioPage() {
                     }
                   }}
                 />
-              ) : (
+              )}
+
+              {kanjiView === "notebook" && (
+                <KanjiNotebook
+                  kanjiItems={lesson.kanji}
+                  bookSlug={book.slug}
+                  lessonNumber={lesson.lessonNumber}
+                />
+              )}
+
+              {kanjiView === "detail" && (
                 <>
                   <div className="flex flex-wrap gap-2">
                     {lesson.kanji.map((k, idx) => (

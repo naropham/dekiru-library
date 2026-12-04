@@ -1,12 +1,27 @@
 "use client";
 
 import React, { useEffect } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useApp } from "@/context/AppContext";
-import { GlobalGhibliBackground } from "@/components/three/GlobalGhibliBackground";
-import { LivingFloral3DBackground } from "@/components/three/LivingFloral3DBackground";
 import { StudyPaperBackground } from "@/components/layout/StudyPaperBackground";
-import { LiquidGlassFilter } from "@/components/ui/LiquidGlassFilter";
+
+// Lazy-load heavy 3D / full-screen animated Canvas backgrounds ONLY when needed on "/"
+const GlobalGhibliBackground = dynamic(
+  () =>
+    import("@/components/three/GlobalGhibliBackground").then(
+      (mod) => mod.GlobalGhibliBackground
+    ),
+  { ssr: false }
+);
+
+const LivingFloral3DBackground = dynamic(
+  () =>
+    import("@/components/three/LivingFloral3DBackground").then(
+      (mod) => mod.LivingFloral3DBackground
+    ),
+  { ssr: false }
+);
 
 export function BackgroundManager() {
   const pathname = usePathname();
@@ -22,20 +37,13 @@ export function BackgroundManager() {
     };
   }, [isSubpage, resolvedTimeOfDay]);
 
-  return (
-    <>
-      <LiquidGlassFilter />
+  if (isSubpage) {
+    return <StudyPaperBackground />;
+  }
 
-      {isSubpage ? (
-        <StudyPaperBackground />
-      ) : bgMode === "3d" ? (
-        <GlobalGhibliBackground />
-      ) : (
-        <LivingFloral3DBackground
-          timeOfDay={resolvedTimeOfDay}
-          isSubpage={false}
-        />
-      )}
-    </>
+  return bgMode === "3d" ? (
+    <GlobalGhibliBackground />
+  ) : (
+    <LivingFloral3DBackground timeOfDay={resolvedTimeOfDay} isSubpage={false} />
   );
 }

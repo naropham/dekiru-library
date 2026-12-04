@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, BookOpen, CheckCircle2, Layers } from "lucide-react";
-import { DEKIRU_BOOKS } from "@/data/books";
+import { DEKIRU_BOOKS_META } from "@/data/booksMeta";
 import { useApp } from "@/context/AppContext";
 
 export default function BooksPage() {
@@ -25,11 +25,12 @@ export default function BooksPage() {
       </div>
 
       <div className="space-y-6">
-        {DEKIRU_BOOKS.map((book) => {
-          const importedCount = book.lessons.filter((l) => l.isImported).length;
-          const doneCount = book.lessons.filter(
-            (l) => progress[`${book.slug}-${l.lessonNumber}`]?.stars > 0
-          ).length;
+        {DEKIRU_BOOKS_META.map((book) => {
+          const importedCount = book.importedCount;
+          let doneCount = 0;
+          for (let n = 1; n <= book.totalLessons; n += 1) {
+            if ((progress[`${book.slug}-${n}`]?.stars ?? 0) > 0) doneCount += 1;
+          }
 
           return (
             <div

@@ -10,7 +10,7 @@ import {
   Star,
   Sparkles,
 } from "lucide-react";
-import { DEKIRU_BOOKS } from "@/data/books";
+import { DEKIRU_BOOKS_META } from "@/data/booksMeta";
 import { useApp } from "@/context/AppContext";
 import { SeraButton } from "@/components/ui/SeraButton";
 
@@ -57,12 +57,13 @@ export default function HomePage() {
 
       {/* 3 Kawaii Standing Book Cover Cards */}
       <section className="grid w-full max-w-3xl gap-5 sm:grid-cols-3">
-        {DEKIRU_BOOKS.map((book, idx) => {
+        {DEKIRU_BOOKS_META.map((book, idx) => {
           const st = BOOK_STYLES[book.slug];
-          const doneCount = book.lessons.filter(
-            (l) => progress[`${book.slug}-${l.lessonNumber}`]?.stars > 0
-          ).length;
-          const importedCount = book.lessons.filter((l) => l.isImported).length;
+          let doneCount = 0;
+          for (let n = 1; n <= book.totalLessons; n += 1) {
+            if ((progress[`${book.slug}-${n}`]?.stars ?? 0) > 0) doneCount += 1;
+          }
+          const importedCount = book.importedCount;
           const pct = Math.round((doneCount / book.totalLessons) * 100);
 
           return (

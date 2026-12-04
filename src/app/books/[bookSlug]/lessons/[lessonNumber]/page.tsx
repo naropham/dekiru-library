@@ -2,6 +2,7 @@
 
 import React, { useState, useRef } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import confetti from "canvas-confetti";
 import {
@@ -23,20 +24,58 @@ import {
 import { getBookBySlug, getLesson } from "@/data/books";
 import { speakJapanese, stopJapaneseSpeech, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
-import { Flashcard3D } from "@/components/study/Flashcard3D";
-import { KanjiFlashcard3D } from "@/components/study/KanjiFlashcard3D";
-import { KanjiQuiz } from "@/components/study/KanjiQuiz";
-import { KanjiLookAndLearnCard } from "@/components/study/KanjiLookAndLearnCard";
-import { KanjiStrokeGuide } from "@/components/study/KanjiStrokeGuide";
-import { KanjiWritingExam } from "@/components/study/KanjiWritingExam";
-import { GrammarCheckStudio } from "@/components/study/GrammarCheckStudio";
-import { WritingCanvas } from "@/components/study/WritingCanvas";
-import { DialoguePlayer } from "@/components/study/DialoguePlayer";
-import { PdfExamStudio } from "@/components/pdf/PdfExamStudio";
 import { SeraDocTabs } from "@/components/ui/SeraDocTabs";
 import { SeraTabs } from "@/components/ui/SeraTabs";
 import { SeraModal } from "@/components/ui/SeraModal";
 import { SeraButton } from "@/components/ui/SeraButton";
+
+const TabLoader = () => (
+  <div className="card-3d flex items-center justify-center py-12 text-xs font-semibold text-zinc-500">
+    <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900" />
+    Đang tải không gian học...
+  </div>
+);
+
+const Flashcard3D = dynamic(
+  () => import("@/components/study/Flashcard3D").then((m) => m.Flashcard3D),
+  { ssr: false, loading: TabLoader }
+);
+const KanjiFlashcard3D = dynamic(
+  () => import("@/components/study/KanjiFlashcard3D").then((m) => m.KanjiFlashcard3D),
+  { ssr: false, loading: TabLoader }
+);
+const KanjiQuiz = dynamic(
+  () => import("@/components/study/KanjiQuiz").then((m) => m.KanjiQuiz),
+  { ssr: false, loading: TabLoader }
+);
+const KanjiLookAndLearnCard = dynamic(
+  () => import("@/components/study/KanjiLookAndLearnCard").then((m) => m.KanjiLookAndLearnCard),
+  { ssr: false }
+);
+const KanjiStrokeGuide = dynamic(
+  () => import("@/components/study/KanjiStrokeGuide").then((m) => m.KanjiStrokeGuide),
+  { ssr: false }
+);
+const KanjiWritingExam = dynamic(
+  () => import("@/components/study/KanjiWritingExam").then((m) => m.KanjiWritingExam),
+  { ssr: false, loading: TabLoader }
+);
+const GrammarCheckStudio = dynamic(
+  () => import("@/components/study/GrammarCheckStudio").then((m) => m.GrammarCheckStudio),
+  { ssr: false, loading: TabLoader }
+);
+const WritingCanvas = dynamic(
+  () => import("@/components/study/WritingCanvas").then((m) => m.WritingCanvas),
+  { ssr: false }
+);
+const DialoguePlayer = dynamic(
+  () => import("@/components/study/DialoguePlayer").then((m) => m.DialoguePlayer),
+  { ssr: false, loading: TabLoader }
+);
+const PdfExamStudio = dynamic(
+  () => import("@/components/pdf/PdfExamStudio").then((m) => m.PdfExamStudio),
+  { ssr: false, loading: TabLoader }
+);
 
 type LessonTab = "vocab" | "kanji" | "grammar" | "dialogue" | "practice" | "test";
 

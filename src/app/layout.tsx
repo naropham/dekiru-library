@@ -4,6 +4,7 @@ import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { Navbar } from "@/components/layout/Navbar";
 import { BackgroundManager } from "@/components/layout/BackgroundManager";
+import { NavigationProgress } from "@/components/layout/NavigationProgress";
 
 const beVietnam = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
@@ -47,6 +48,7 @@ export default function RootLayout({
     >
       <body>
         <AppProvider>
+          <NavigationProgress />
           <BackgroundManager />
           <Navbar />
           <main className="relative z-10 mx-auto w-full max-w-[1600px] px-3 pb-10 pt-2.5 sm:px-5 lg:px-14 xl:px-16">

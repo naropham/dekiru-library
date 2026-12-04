@@ -32,10 +32,12 @@ export interface VerbEntry {
   forms: Record<VerbFormKey, VerbFormAnswer>;
 }
 
+export type JlptLevel = "N5" | "N4" | "N3" | "N2";
+
 export interface VerbFormPattern {
   pattern: string;
   meaning: string;
-  level?: "N5" | "N4" | "N3";
+  level?: JlptLevel;
   explanation?: string;
   exampleJp: string;
   exampleKana?: string;

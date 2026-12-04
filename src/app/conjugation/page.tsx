@@ -26,6 +26,7 @@ import {
   CONJUGATION_VERBS,
   FORM_GUIDES,
   FORM_KEYS,
+  JlptLevel,
   VerbEntry,
   VerbFormKey,
 } from "@/data/conjugation";
@@ -103,7 +104,7 @@ export default function ConjugationPage() {
     "rules",
     "patterns",
   ]);
-  const [patternLevelFilter, setPatternLevelFilter] = useState<"ALL" | "N5" | "N4" | "N3">("ALL");
+  const [patternLevelFilter, setPatternLevelFilter] = useState<"ALL" | JlptLevel>("ALL");
   const [showPatternKana, setShowPatternKana] = useState(true);
 
   // 10-verb random session state (initialized deterministically for SSR, shuffled on client mount)
@@ -175,7 +176,7 @@ export default function ConjugationPage() {
         id: "patterns",
         num: "02",
         title: `Tổng hợp mẫu câu & giải thích ngữ pháp (${guide.patterns.length})`,
-        subtitle: "Đầy đủ cấu trúc JLPT N5–N3 kèm giải thích, Hiragana & phát âm",
+        subtitle: "Đầy đủ cấu trúc JLPT N5–N2 kèm giải thích, Hiragana & phát âm",
       },
       {
         id: "history",
@@ -335,90 +336,137 @@ export default function ConjugationPage() {
 
   return (
     <div className="w-full space-y-3.5">
-      {/* Slim Compact Header Bar */}
-      <div className="card-3d flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-sm font-black text-zinc-900 sm:text-base">
-            Phòng Tập Chia 11 Thể Động Từ
-          </h1>
-          <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-bold text-white">
-            Kho {groupCounts.all} động từ • 13 dạng
-          </span>
+      {/* Pinned Top Control Dock (Header + 13-Form Bar stay fixed without jumping!) */}
+      <div className="sticky top-[58px] z-30 space-y-2 pb-0.5">
+        {/* Slim Single-Row Header Bar */}
+        <div className="card-3d flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5 shadow-sm xl:flex-nowrap">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">
+            <h1 className="whitespace-nowrap text-sm font-black text-zinc-900">
+              Phòng Tập Chia 11 Thể Động Từ
+            </h1>
+            <span className="whitespace-nowrap rounded-full bg-zinc-900 px-2 py-0.5 text-[10.5px] font-bold text-white">
+              Kho {groupCounts.all} động từ • 13 dạng
+            </span>
 
-          {/* Mode Switcher: 10-Verb Typing Drill vs 15-30 Sentence MCQ */}
-          <div className="flex items-center gap-1 rounded-lg border border-zinc-200/90 bg-white/90 p-0.5">
-            <button
-              type="button"
-              onClick={() => setPracticeMode("drill")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                practiceMode === "drill"
-                  ? "bg-zinc-900 text-white shadow-sm"
-                  : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
-              }`}
-            >
-              <PenLine className="h-3.5 w-3.5" />
-              Chia động từ (10 từ)
-            </button>
-            <button
-              type="button"
-              onClick={() => setPracticeMode("sentence-quiz")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                practiceMode === "sentence-quiz"
-                  ? "bg-sky-600 text-white shadow-sm"
-                  : "text-zinc-600 hover:bg-sky-50 hover:text-sky-800"
-              }`}
-            >
-              <ListChecks className="h-3.5 w-3.5" />
-              Mẫu câu trắc nghiệm (15–30 câu)
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {/* Group Filter Pills */}
-          <div className="flex items-center gap-1 rounded-lg border border-zinc-200/80 bg-white/80 p-0.5">
-            {(
-              [
-                { id: "ALL", label: `Tất cả (${groupCounts.all})` },
-                { id: "I", label: `Nhóm 1 (${groupCounts.g1})` },
-                { id: "II", label: `Nhóm 2 (${groupCounts.g2})` },
-                { id: "III", label: `Nhóm 3 (${groupCounts.g3})` },
-              ] as const
-            ).map((g) => (
+            {/* Mode Switcher: 10-Verb Typing Drill vs 15-30 Sentence MCQ */}
+            <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-200/90 bg-white/90 p-0.5">
               <button
-                key={g.id}
                 type="button"
-                onClick={() => setGroupFilter(g.id)}
-                className={`rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
-                  groupFilter === g.id
-                    ? "bg-zinc-900 text-white"
-                    : "text-zinc-600 hover:bg-zinc-100"
+                onClick={() => setPracticeMode("drill")}
+                className={`inline-flex whitespace-nowrap items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                  practiceMode === "drill"
+                    ? "bg-zinc-900 text-white shadow-sm"
+                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
                 }`}
               >
-                {g.label}
+                <PenLine className="h-3 w-3" />
+                Chia động từ (10 từ)
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setPracticeMode("sentence-quiz")}
+                className={`inline-flex whitespace-nowrap items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                  practiceMode === "sentence-quiz"
+                    ? "bg-sky-600 text-white shadow-sm"
+                    : "text-zinc-600 hover:bg-sky-50 hover:text-sky-800"
+                }`}
+              >
+                <ListChecks className="h-3 w-3" />
+                Mẫu câu trắc nghiệm (15–30)
+              </button>
+            </div>
           </div>
 
-          {/* Master Show/Hide Guide Button (only in single-form drill mode) */}
-          {practiceMode === "drill" && (
-            <button
-              type="button"
-              onClick={() => setShowGuide((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-[11px] font-bold text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-950"
-            >
-              {showGuide ? (
-                <>
-                  <EyeOff className="h-3.5 w-3.5" /> Ẩn hướng dẫn
-                </>
-              ) : (
-                <>
-                  <Eye className="h-3.5 w-3.5" /> Hiện hướng dẫn
-                </>
-              )}
-            </button>
-          )}
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">
+            {/* Group Filter Pills */}
+            <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-200/80 bg-white/80 p-0.5">
+              {(
+                [
+                  { id: "ALL", label: `Tất cả (${groupCounts.all})` },
+                  { id: "I", label: `Nhóm 1 (${groupCounts.g1})` },
+                  { id: "II", label: `Nhóm 2 (${groupCounts.g2})` },
+                  { id: "III", label: `Nhóm 3 (${groupCounts.g3})` },
+                ] as const
+              ).map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setGroupFilter(g.id)}
+                  className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                    groupFilter === g.id
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-600 hover:bg-zinc-100"
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Master Show/Hide Guide Button (fixed min-width prevents row wrap jump!) */}
+            {practiceMode === "drill" && (
+              <button
+                type="button"
+                onClick={() => setShowGuide((v) => !v)}
+                className="inline-flex min-w-[116px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-[11px] font-bold text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-950"
+              >
+                {showGuide ? (
+                  <>
+                    <EyeOff className="h-3.5 w-3.5 shrink-0" /> Ẩn hướng dẫn
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3.5 w-3.5 shrink-0" /> Hiện hướng dẫn
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Sleek Single-Row 13-Form Navigation Dock (Pinned right beneath header) */}
+        {practiceMode === "drill" && (
+          <nav
+            aria-label="Chọn thể động từ"
+            className="flex w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-zinc-200/85 bg-white/95 p-1 shadow-sm backdrop-blur-md"
+          >
+            {FORM_KEYS.map((fk) => {
+              const active = targetForm === fk;
+              const info = FORM_GUIDES[fk];
+              return (
+                <button
+                  key={fk}
+                  type="button"
+                  title={`${info.order}. ${info.label} — ${info.jpName}`}
+                  onClick={() => setTargetForm(fk)}
+                  className={`relative flex min-w-max flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11.5px] font-semibold transition-colors ${
+                    active
+                      ? "text-white"
+                      : "text-zinc-600 hover:bg-zinc-100/90 hover:text-zinc-950"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="conjugation-form-pill"
+                      transition={{ type: "spring", stiffness: 480, damping: 36 }}
+                      className="absolute inset-0 rounded-lg bg-zinc-900 shadow-sm"
+                    />
+                  )}
+                  <span
+                    className={`relative z-10 font-mono text-[10px] font-bold ${
+                      active ? "text-zinc-300" : "text-zinc-400"
+                    }`}
+                  >
+                    {info.order}
+                  </span>
+                  <span className="font-jp relative z-10 whitespace-nowrap">
+                    {SHORT_FORM_LABELS[fk]}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </div>
 
       {practiceMode === "sentence-quiz" && (
@@ -427,48 +475,6 @@ export default function ConjugationPage() {
 
       {practiceMode === "drill" && (
       <>
-
-      {/* Sleek Single-Row 13-Form Navigation Dock */}
-      <nav
-        aria-label="Chọn thể động từ"
-        className="flex w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-zinc-200/80 bg-white/85 p-1 shadow-sm backdrop-blur-md"
-      >
-        {FORM_KEYS.map((fk) => {
-          const active = targetForm === fk;
-          const info = FORM_GUIDES[fk];
-          return (
-            <button
-              key={fk}
-              type="button"
-              title={`${info.order}. ${info.label} — ${info.jpName}`}
-              onClick={() => setTargetForm(fk)}
-              className={`relative flex min-w-max flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11.5px] font-semibold transition-colors ${
-                active
-                  ? "text-white"
-                  : "text-zinc-600 hover:bg-zinc-100/90 hover:text-zinc-950"
-              }`}
-            >
-              {active && (
-                <motion.span
-                  layoutId="conjugation-form-pill"
-                  transition={{ type: "spring", stiffness: 480, damping: 36 }}
-                  className="absolute inset-0 rounded-lg bg-zinc-900 shadow-sm"
-                />
-              )}
-              <span
-                className={`relative z-10 font-mono text-[10px] font-bold ${
-                  active ? "text-zinc-300" : "text-zinc-400"
-                }`}
-              >
-                {info.order}
-              </span>
-              <span className="font-jp relative z-10 whitespace-nowrap">
-                {SHORT_FORM_LABELS[fk]}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
 
       {/* Sera UI Accordion-Last Style Minimal Guide */}
       <AnimatePresence initial={false}>
@@ -605,9 +611,7 @@ export default function ConjugationPage() {
                             )}
 
                             {sec.id === "patterns" && (() => {
-                              const levels = (["N5", "N4", "N3"] as const).filter((lv) =>
-                                guide.patterns.some((p) => p.level === lv)
-                              );
+                              const levels: JlptLevel[] = ["N5", "N4", "N3", "N2"];
                               const visiblePatterns =
                                 patternLevelFilter === "ALL"
                                   ? guide.patterns
@@ -615,7 +619,7 @@ export default function ConjugationPage() {
 
                               return (
                                 <div className="space-y-3">
-                                  {/* Filter by JLPT Level + Hiragana Toggle */}
+                                  {/* Filter by JLPT Level (N5 -> N2) + Hiragana Toggle */}
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <button
@@ -637,14 +641,17 @@ export default function ConjugationPage() {
                                           <button
                                             key={lv}
                                             type="button"
+                                            disabled={count === 0}
                                             onClick={() => setPatternLevelFilter(lv)}
-                                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                                               patternLevelFilter === lv
                                                 ? lv === "N5"
                                                   ? "border-emerald-600 bg-emerald-600 text-white"
                                                   : lv === "N4"
                                                     ? "border-sky-600 bg-sky-600 text-white"
-                                                    : "border-violet-600 bg-violet-600 text-white"
+                                                    : lv === "N3"
+                                                      ? "border-violet-600 bg-violet-600 text-white"
+                                                      : "border-rose-600 bg-rose-600 text-white"
                                                 : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
                                             }`}
                                           >
@@ -679,7 +686,9 @@ export default function ConjugationPage() {
                                           ? "bg-emerald-100 text-emerald-800 border-emerald-200"
                                           : item.level === "N4"
                                             ? "bg-sky-100 text-sky-800 border-sky-200"
-                                            : "bg-violet-100 text-violet-800 border-violet-200";
+                                            : item.level === "N3"
+                                              ? "bg-violet-100 text-violet-800 border-violet-200"
+                                              : "bg-rose-100 text-rose-800 border-rose-200";
                                       return (
                                         <div
                                           key={`${targetForm}-${item.pattern}-${pIdx}`}

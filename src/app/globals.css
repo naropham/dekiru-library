@@ -12,6 +12,7 @@
 
   html {
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
   }
 
   html,
@@ -22,7 +23,7 @@
   body {
     @apply bg-[#E8F4FD] text-zinc-900 antialiased selection:bg-zinc-900 selection:text-white;
     min-height: 100vh;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .font-jp {

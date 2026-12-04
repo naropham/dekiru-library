@@ -1,5 +1,6 @@
-import { FORM_GUIDES, VerbFormKey } from "./conjugation";
+import { FORM_GUIDES, JlptLevel, VerbFormKey } from "./conjugation";
 import { SENTENCE_QUIZ_BANK_EXTRA } from "./conjugationSentenceQuizExtra";
+import { SENTENCE_QUIZ_BANK_N3_N2 } from "./conjugationSentenceQuizN3N2";
 
 export interface SentenceQuizOption {
   jp: string;
@@ -11,6 +12,7 @@ export interface SentenceQuizOption {
 export interface RawSentenceQuizItem {
   id: string;
   form: VerbFormKey;
+  level?: JlptLevel;
   pattern: string;
   patternVi: string;
   beforeJp: string;
@@ -31,6 +33,7 @@ export interface RawSentenceQuizItem {
 export interface GeneratedSentenceQuestion {
   id: string;
   form: VerbFormKey;
+  level: JlptLevel;
   formLabel: string;
   formJpName: string;
   pattern: string;
@@ -5296,7 +5299,93 @@ const SENTENCE_QUIZ_BANK_BASE: RawSentenceQuizItem[] = [
 export const SENTENCE_QUIZ_BANK: RawSentenceQuizItem[] = [
   ...SENTENCE_QUIZ_BANK_BASE,
   ...SENTENCE_QUIZ_BANK_EXTRA,
+  ...SENTENCE_QUIZ_BANK_N3_N2,
 ];
+
+export function getQuestionLevel(item: RawSentenceQuizItem): JlptLevel {
+  if (item.level) return item.level;
+  const p = item.pattern;
+  if (
+    p.includes("うちに") ||
+    p.includes("合う") ||
+    p.includes("だけ") ||
+    p.includes("とする") ||
+    p.includes("としない") ||
+    p.includes("じゃないか") ||
+    p.includes("としても") ||
+    p.includes("せよ") ||
+    p.includes("～よ") ||
+    p.includes("命じた") ||
+    p.includes(" tục ngữ") ||
+    p.includes("Tục ngữ") ||
+    p.includes("という注意") ||
+    p.includes("ほど") ||
+    p.includes("さえ") ||
+    p.includes("言われている") ||
+    p.includes("cảm xúc") ||
+    p.includes("vô tình") ||
+    p.includes("Cảm xúc tự nhiên") ||
+    p.includes("hoàn cảnh")
+  ) {
+    return "N3";
+  }
+  if (
+    item.form === "potential" ||
+    item.form === "volitional" ||
+    item.form === "imperative" ||
+    item.form === "prohibitive" ||
+    item.form === "conditional" ||
+    item.form === "passive" ||
+    item.form === "causative" ||
+    item.form === "causativePassive"
+  ) {
+    return "N4";
+  }
+  if (
+    p.includes("つもり") ||
+    p.includes("ように") ||
+    p.includes("ために") ||
+    p.includes("ことに") ||
+    p.includes("予定") ||
+    p.includes("ところ") ||
+    p.includes("はず") ||
+    p.includes("と") && !p.includes("こと") ||
+    p.includes("やすい") ||
+    p.includes("にくい") ||
+    p.includes("すぎる") ||
+    p.includes("始める") ||
+    p.includes("続ける") ||
+    p.includes("方") ||
+    p.includes("なさい") ||
+    p.includes("そうだ") ||
+    p.includes("ください") && p.includes("お +") ||
+    p.includes("忘れる") ||
+    p.includes("間違える") ||
+    p.includes("ないで") && !p.includes("でください") ||
+    p.includes("かもしれない") ||
+    p.includes("なきゃ") ||
+    p.includes("くちゃ") ||
+    p.includes("ばかり") ||
+    p.includes("まま") ||
+    p.includes("らどうですか") ||
+    p.includes("とおりに") ||
+    p.includes("ら (") ||
+    p.includes("みます") ||
+    p.includes("しまいます") ||
+    p.includes("おきます") ||
+    p.includes("あります") ||
+    p.includes("くれます") ||
+    p.includes("もらいます") ||
+    p.includes("きます") ||
+    p.includes("Vて + も") ||
+    p.includes("いただけませんか") ||
+    p.includes("ほしい") ||
+    p.includes("すみません")
+  ) {
+    return "N4";
+  }
+  return "N5";
+}
 
 function shuffleArray<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -5335,9 +5424,12 @@ function diversifyByPattern(items: RawSentenceQuizItem[]): RawSentenceQuizItem[]
   return result;
 }
 
-export function getSentenceCountByForm(): Record<VerbFormKey, number> {
+export function getSentenceCountByForm(
+  levelFilter: "ALL" | JlptLevel = "ALL"
+): Record<VerbFormKey, number> {
   const counts = {} as Record<VerbFormKey, number>;
   for (const item of SENTENCE_QUIZ_BANK) {
+    if (levelFilter !== "ALL" && getQuestionLevel(item) !== levelFilter) continue;
     counts[item.form] = (counts[item.form] ?? 0) + 1;
   }
   return counts;
@@ -5372,6 +5464,7 @@ function hydrateQuestion(raw: RawSentenceQuizItem): GeneratedSentenceQuestion {
   return {
     id: raw.id,
     form: raw.form,
+    level: getQuestionLevel(raw),
     formLabel: guide.label,
     formJpName: guide.jpName,
     pattern: raw.pattern,
@@ -5405,14 +5498,18 @@ function hydrateQuestion(raw: RawSentenceQuizItem): GeneratedSentenceQuestion {
 export function generateSentenceQuiz(
   selectedForms: VerbFormKey[],
   requestedCount: number,
-  groupFilter: "ALL" | "I" | "II" | "III" = "ALL"
+  groupFilter: "ALL" | "I" | "II" | "III" = "ALL",
+  levelFilter: "ALL" | JlptLevel = "ALL"
 ): GeneratedSentenceQuestion[] {
   const activeForms = selectedForms.length > 0 ? selectedForms : (["dict", "masu"] as VerbFormKey[]);
 
-  // Bucket items by form (respecting optional verb group filter)
+  // Bucket items by form (respecting optional level & verb group filters)
   const buckets = new Map<VerbFormKey, RawSentenceQuizItem[]>();
   for (const fk of activeForms) {
     let items = SENTENCE_QUIZ_BANK.filter((q) => q.form === fk);
+    if (levelFilter !== "ALL") {
+      items = items.filter((q) => getQuestionLevel(q) === levelFilter);
+    }
     if (groupFilter !== "ALL") {
       const filtered = items.filter((q) => q.verbGroup === groupFilter);
       if (filtered.length > 0) {

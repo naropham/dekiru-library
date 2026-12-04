@@ -20,11 +20,13 @@ import {
   Languages,
   HelpCircle,
 } from "lucide-react";
-import { FORM_GUIDES, FORM_KEYS, VerbFormKey } from "@/data/conjugation";
+import { FORM_GUIDES, FORM_KEYS, JlptLevel, VerbFormKey } from "@/data/conjugation";
+import { TOTAL_GRAMMAR_PATTERNS } from "@/data/conjugationPatterns";
 import {
   GeneratedSentenceQuestion,
   SENTENCE_QUIZ_BANK,
   generateSentenceQuiz,
+  getQuestionLevel,
   getSentenceCountByForm,
 } from "@/data/conjugationSentenceQuiz";
 import { playSfx, speakJapanese } from "@/lib/speech";
@@ -88,12 +90,21 @@ const FORM_PRESETS: Array<{ id: string; label: string; forms: VerbFormKey[] }> =
 
 const COUNT_PRESETS = [15, 20, 25, 30];
 const OPTION_LETTERS = ["A", "B", "C", "D"];
+const JLPT_LEVELS: JlptLevel[] = ["N5", "N4", "N3", "N2"];
+
+function getLevelBadgeClass(lv: JlptLevel): string {
+  if (lv === "N5") return "border-emerald-200 bg-emerald-100 text-emerald-800";
+  if (lv === "N4") return "border-sky-200 bg-sky-100 text-sky-800";
+  if (lv === "N3") return "border-violet-200 bg-violet-100 text-violet-800";
+  return "border-rose-200 bg-rose-100 text-rose-800";
+}
 
 export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuizProps) {
   const { addXp, speechRate } = useApp();
 
   // Setup state
   const [selectedForms, setSelectedForms] = useState<VerbFormKey[]>(["dict", "masu"]);
+  const [levelFilter, setLevelFilter] = useState<"ALL" | JlptLevel>("ALL");
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [showHiragana, setShowHiragana] = useState<boolean>(true);
   const [showRomaji, setShowRomaji] = useState<boolean>(true);
@@ -107,16 +118,28 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
   const [streak, setStreak] = useState<number>(0);
   const [isRetryWrongMode, setIsRetryWrongMode] = useState<boolean>(false);
 
-  const countByForm = useMemo(() => getSentenceCountByForm(), []);
+  const countByForm = useMemo(() => getSentenceCountByForm(levelFilter), [levelFilter]);
+
+  const countByLevel = useMemo(() => {
+    const counts: Record<JlptLevel, number> = { N5: 0, N4: 0, N3: 0, N2: 0 };
+    for (const item of SENTENCE_QUIZ_BANK) {
+      counts[getQuestionLevel(item)] += 1;
+    }
+    return counts;
+  }, []);
 
   // Available unique curated sentences for current selection
   const availablePoolCount = useMemo(() => {
     const set = new Set(selectedForms);
-    const matching = SENTENCE_QUIZ_BANK.filter((item) => set.has(item.form));
+    const matching = SENTENCE_QUIZ_BANK.filter((item) => {
+      if (!set.has(item.form)) return false;
+      if (levelFilter !== "ALL" && getQuestionLevel(item) !== levelFilter) return false;
+      return true;
+    });
     if (groupFilter === "ALL") return matching.length;
     const groupFiltered = matching.filter((item) => item.verbGroup === groupFilter);
     return groupFiltered.length > 0 ? groupFiltered.length : matching.length;
-  }, [selectedForms, groupFilter]);
+  }, [selectedForms, groupFilter, levelFilter]);
 
   const effectiveCount = Math.min(questionCount, availablePoolCount);
 
@@ -133,7 +156,8 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
   const startQuiz = useCallback(
     (customQuestions?: GeneratedSentenceQuestion[], retryWrong = false) => {
       const nextQuestions =
-        customQuestions ?? generateSentenceQuiz(selectedForms, questionCount, groupFilter);
+        customQuestions ??
+        generateSentenceQuiz(selectedForms, questionCount, groupFilter, levelFilter);
       if (nextQuestions.length === 0) return;
       setQuestions(nextQuestions);
       setCurrentIdx(0);
@@ -142,7 +166,7 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
       setIsRetryWrongMode(retryWrong);
       setPhase("quiz");
     },
-    [groupFilter, questionCount, selectedForms]
+    [groupFilter, levelFilter, questionCount, selectedForms]
   );
 
   const currentQ = questions[currentIdx];
@@ -268,14 +292,49 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
                 Luyện mẫu câu trắc nghiệm
               </span>
               <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">
-                Ngân hàng {SENTENCE_QUIZ_BANK.length} câu hỏi • 130 mẫu ngữ pháp JLPT
+                Ngân hàng {SENTENCE_QUIZ_BANK.length} câu hỏi • {TOTAL_GRAMMAR_PATTERNS} mẫu ngữ pháp N5–N2
               </span>
             </div>
             <p className="text-xs font-medium text-zinc-500 sm:text-[13px]">
-              Chọn 1 hoặc nhiều thể động từ muốn ôn, chọn số câu từ <strong>15 đến 30 câu</strong>.
-              Mỗi câu đều có mẫu câu thực tế, giải thích chi tiết, nghĩa tiếng Việt, cách đọc và
-              Hiragana (có thể ẩn/hiện tùy ý).
+              Chọn 1 hoặc nhiều thể động từ muốn ôn, lọc theo cấp độ <strong>N5 → N2</strong> và
+              chọn số câu từ <strong>15 đến 30 câu</strong>. Mỗi câu đều có giải thích chi tiết,
+              nghĩa tiếng Việt, cách đọc và Hiragana (có thể ẩn/hiện tùy ý).
             </p>
+          </div>
+
+          {/* JLPT Level Filter Bar (Tất cả / N5 / N4 / N3 / N2) */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setLevelFilter("ALL")}
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                levelFilter === "ALL"
+                  ? "border-zinc-900 bg-zinc-900 text-white"
+                  : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+              }`}
+            >
+              Tất cả ({SENTENCE_QUIZ_BANK.length})
+            </button>
+            {JLPT_LEVELS.map((lv) => (
+              <button
+                key={lv}
+                type="button"
+                onClick={() => setLevelFilter(lv)}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                  levelFilter === lv
+                    ? lv === "N5"
+                      ? "border-emerald-600 bg-emerald-600 text-white"
+                      : lv === "N4"
+                        ? "border-sky-600 bg-sky-600 text-white"
+                        : lv === "N3"
+                          ? "border-violet-600 bg-violet-600 text-white"
+                          : "border-rose-600 bg-rose-600 text-white"
+                    : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                }`}
+              >
+                {lv} ({countByLevel[lv]})
+              </button>
+            ))}
           </div>
         </div>
 
@@ -644,6 +703,11 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
                       )}
                       <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-bold text-white">
                         {q.formLabel}
+                      </span>
+                      <span
+                        className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${getLevelBadgeClass(q.level)}`}
+                      >
+                        {q.level}
                       </span>
                       <span className="font-jp rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
                         {q.pattern}
@@ -1024,6 +1088,11 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="rounded bg-zinc-900 px-2 py-0.5 text-[10.5px] font-bold text-white">
                   {currentQ.formLabel} ({currentQ.formJpName})
+                </span>
+                <span
+                  className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${getLevelBadgeClass(currentQ.level)}`}
+                >
+                  {currentQ.level}
                 </span>
                 <span className="font-jp rounded bg-sky-100 px-2 py-0.5 text-[10.5px] font-bold text-sky-800">
                   {currentQ.pattern}

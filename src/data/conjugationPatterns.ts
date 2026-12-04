@@ -1,6 +1,7 @@
 import type { VerbFormKey, VerbFormPattern } from "./conjugation";
+import { FORM_PATTERNS_N3_N2 } from "./conjugationPatternsN3N2";
 
-export const FORM_PATTERNS: Record<VerbFormKey, VerbFormPattern[]> = {
+const FORM_PATTERNS_CORE: Record<VerbFormKey, VerbFormPattern[]> = {
   // =========================================================================
   // 1. THỂ TỪ ĐIỂN (辞書形) — 14 mẫu câu đầy đủ
   // =========================================================================
@@ -1379,3 +1380,27 @@ export const FORM_PATTERNS: Record<VerbFormKey, VerbFormPattern[]> = {
     },
   ],
 };
+
+export const FORM_PATTERNS: Record<VerbFormKey, VerbFormPattern[]> = {
+  dict: [...FORM_PATTERNS_CORE.dict, ...FORM_PATTERNS_N3_N2.dict],
+  masu: [...FORM_PATTERNS_CORE.masu, ...FORM_PATTERNS_N3_N2.masu],
+  nai: [...FORM_PATTERNS_CORE.nai, ...FORM_PATTERNS_N3_N2.nai],
+  ta: [...FORM_PATTERNS_CORE.ta, ...FORM_PATTERNS_N3_N2.ta],
+  te: [...FORM_PATTERNS_CORE.te, ...FORM_PATTERNS_N3_N2.te],
+  potential: [...FORM_PATTERNS_CORE.potential, ...FORM_PATTERNS_N3_N2.potential],
+  volitional: [...FORM_PATTERNS_CORE.volitional, ...FORM_PATTERNS_N3_N2.volitional],
+  imperative: [...FORM_PATTERNS_CORE.imperative, ...FORM_PATTERNS_N3_N2.imperative],
+  prohibitive: [...FORM_PATTERNS_CORE.prohibitive, ...FORM_PATTERNS_N3_N2.prohibitive],
+  conditional: [...FORM_PATTERNS_CORE.conditional, ...FORM_PATTERNS_N3_N2.conditional],
+  passive: [...FORM_PATTERNS_CORE.passive, ...FORM_PATTERNS_N3_N2.passive],
+  causative: [...FORM_PATTERNS_CORE.causative, ...FORM_PATTERNS_N3_N2.causative],
+  causativePassive: [
+    ...FORM_PATTERNS_CORE.causativePassive,
+    ...FORM_PATTERNS_N3_N2.causativePassive,
+  ],
+};
+
+export const TOTAL_GRAMMAR_PATTERNS = Object.values(FORM_PATTERNS).reduce(
+  (sum, arr) => sum + arr.length,
+  0
+);

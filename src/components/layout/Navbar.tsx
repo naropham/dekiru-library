@@ -105,6 +105,7 @@ export function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   title={locked ? "Đăng nhập để mở khóa tính năng này" : item.label}
                   className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] transition-all duration-200 ${
                     active
@@ -182,6 +183,7 @@ export function Navbar() {
             ) : (
               <Link
                 href="/login"
+                prefetch={false}
                 className="flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition-all duration-200 hover:bg-zinc-950 hover:shadow-[0_0_16px_rgba(244,63,94,0.42),0_0_12px_rgba(14,165,233,0.32)]"
               >
                 <User className="h-3.5 w-3.5" />
@@ -268,6 +270,7 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs ${
                   active ? "bg-zinc-900 font-semibold text-white" : "font-bold"
                 }`}

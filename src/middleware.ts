@@ -2,9 +2,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { sanitizeCallbackUrl } from "@/lib/safeRedirect";
 
-// Public pages accessible without authentication (first-time visitors can use Alphabet freely)
-const PUBLIC_PAGE_PATHS = new Set(["/", "/alphabet", "/login"]);
-
 // Public APIs required for login/register, floral background, and alphabet/stroke previews
 function isPublicApiPath(pathname: string): boolean {
   return (
@@ -15,10 +12,9 @@ function isPublicApiPath(pathname: string): boolean {
   );
 }
 
-function isPublicPagePath(pathname: string): boolean {
-  if (PUBLIC_PAGE_PATHS.has(pathname)) return true;
-  if (pathname.startsWith("/alphabet/")) return true;
-  return false;
+// Public pages accessible freely by guests without needing any JWT decryption overhead
+function isAlwaysPublicPage(pathname: string): boolean {
+  return pathname === "/" || pathname === "/alphabet" || pathname.startsWith("/alphabet/");
 }
 
 function applySecurityHeaders(res: NextResponse): NextResponse {
@@ -46,21 +42,27 @@ const SESSION_COOKIE_NAME =
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
 
-  // Fast-path public APIs without token decryption overhead
-  if (pathname.startsWith("/api/") && isPublicApiPath(pathname)) {
+  // Fast-path public APIs & always-public pages (0ms — skips JWE token decryption completely)
+  if (
+    (pathname.startsWith("/api/") && isPublicApiPath(pathname)) ||
+    isAlwaysPublicPage(pathname)
+  ) {
     return applySecurityHeaders(NextResponse.next());
   }
 
+  // Skip crypto JWE decryption completely if no session cookie is present
   let isLoggedIn = false;
-  try {
-    const token = await getToken({
-      req,
-      secret: process.env.AUTH_SECRET,
-      cookieName: SESSION_COOKIE_NAME,
-    });
-    isLoggedIn = Boolean(token?.id || token?.sub || token?.email);
-  } catch {
-    isLoggedIn = false;
+  if (req.cookies.has(SESSION_COOKIE_NAME)) {
+    try {
+      const token = await getToken({
+        req,
+        secret: process.env.AUTH_SECRET,
+        cookieName: SESSION_COOKIE_NAME,
+      });
+      isLoggedIn = Boolean(token?.id || token?.sub || token?.email);
+    } catch {
+      isLoggedIn = false;
+    }
   }
 
   // 1. Protected API routes
@@ -76,18 +78,16 @@ export async function middleware(req: NextRequest) {
     return applySecurityHeaders(NextResponse.next());
   }
 
-  // 2. Already signed in & visiting /login -> redirect safely (blocks open redirects & /\evil.com)
-  if (pathname === "/login" && isLoggedIn) {
-    const safeCb = sanitizeCallbackUrl(req.nextUrl.searchParams.get("callbackUrl"), "/books");
-    return applySecurityHeaders(NextResponse.redirect(new URL(safeCb, req.url)));
-  }
-
-  // 3. Public pages allowed for guests (Home + Alphabet + Login)
-  if (isPublicPagePath(pathname)) {
+  // 2. Visiting /login
+  if (pathname === "/login") {
+    if (isLoggedIn) {
+      const safeCb = sanitizeCallbackUrl(req.nextUrl.searchParams.get("callbackUrl"), "/books");
+      return applySecurityHeaders(NextResponse.redirect(new URL(safeCb, req.url)));
+    }
     return applySecurityHeaders(NextResponse.next());
   }
 
-  // 4. All other feature pages (/books, /conjugation, /pdf-exam, /dashboard...) require login
+  // 3. All other feature pages (/books, /conjugation, /pdf-exam, /dashboard...) require login
   if (!isLoggedIn) {
     const loginUrl = new URL("/login", req.url);
     const safeReturn = sanitizeCallbackUrl(`${pathname}${search}`, "/books");

@@ -9,9 +9,9 @@ const contentSecurityPolicy = [
   isProd
     ? "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'"
     : "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https://lh3.googleusercontent.com https://images.unsplash.com",
-  "font-src 'self' data: https://cdn.jsdelivr.net",
+  "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com",
   isProd
     ? "connect-src 'self' data: blob: https://cdn.jsdelivr.net https://accounts.google.com"
     : "connect-src 'self' ws: wss: data: blob: https://cdn.jsdelivr.net https://accounts.google.com",

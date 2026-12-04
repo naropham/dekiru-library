@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
@@ -23,7 +23,12 @@ import {
   Trophy,
   Headphones,
 } from "lucide-react";
-import { getBookBySlug, getLesson } from "@/data/books";
+import { LessonData } from "@/types/dekiru";
+import {
+  getBookMetaBySlug,
+  getCachedLesson,
+  loadLessonBySlug,
+} from "@/data/booksLoader";
 import { speakJapanese, stopJapaneseSpeech, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
 import { SeraDocTabs } from "@/components/ui/SeraDocTabs";
@@ -96,8 +101,40 @@ type LessonTab = "vocab" | "kanji" | "grammar" | "dialogue" | "dokkai" | "practi
 export default function LessonStudioPage() {
   const params = useParams<{ bookSlug: string; lessonNumber: string }>();
   const lessonNum = Number(params.lessonNumber);
-  const book = getBookBySlug(params.bookSlug);
-  const lesson = getLesson(params.bookSlug, lessonNum);
+  const book = getBookMetaBySlug(params.bookSlug);
+  const [lesson, setLesson] = useState<LessonData | undefined>(() =>
+    getCachedLesson(params.bookSlug, lessonNum)
+  );
+  const [lessonLoading, setLessonLoading] = useState<boolean>(
+    () => Boolean(book) && !getCachedLesson(params.bookSlug, lessonNum)
+  );
+
+  useEffect(() => {
+    if (!book) return;
+    const cached = getCachedLesson(book.slug, lessonNum);
+    if (cached) {
+      setLesson(cached);
+      setLessonLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLessonLoading(true);
+    loadLessonBySlug(book.slug, lessonNum)
+      .then((loaded) => {
+        if (!cancelled) {
+          setLesson(loaded);
+          setLessonLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLessonLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [book, lessonNum]);
 
   const {
     showFurigana,
@@ -134,6 +171,15 @@ export default function LessonStudioPage() {
   const [testMode, setTestMode] = useState<"mcq" | "pdf">("mcq");
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
   const [mcqSubmitted, setMcqSubmitted] = useState(false);
+
+  if (lessonLoading) {
+    return (
+      <div className="card-3d flex items-center justify-center gap-2.5 py-16 text-sm font-bold text-zinc-600">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900" />
+        Đang tải nhanh nội dung Bài {lessonNum}...
+      </div>
+    );
+  }
 
   if (!book || !lesson) {
     return (

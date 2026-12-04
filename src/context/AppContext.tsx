@@ -198,6 +198,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeScope, setActiveScope] = useState<string | null>(null);
   const [systemTime, setSystemTime] = useState<TimeOfDay>("morning");
   const prevScopeRef = useRef<string | null>(null);
+  const cloudSyncDisabledRef = useRef<boolean>(false);
 
   useEffect(() => {
     setSystemTime(getSystemTimeOfDay());
@@ -243,13 +244,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       userName: displayName,
     });
 
-    if (status !== "authenticated" || !session?.user?.id) return;
+    if (status !== "authenticated" || !session?.user?.id) {
+      cloudSyncDisabledRef.current = false;
+      return;
+    }
 
+    // Env-based admin account runs locally without Prisma DB record; skip redundant network call
+    if (session.user.id === "admin-root") {
+      cloudSyncDisabledRef.current = true;
+      return;
+    }
+
+    cloudSyncDisabledRef.current = false;
     let cancelled = false;
     fetch("/api/progress")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
+        if (data?.reason === "local-only" || data?.reason === "env-admin") {
+          cloudSyncDisabledRef.current = true;
+          return;
+        }
         if (data?.synced && data.user) {
           setState((prev) => {
             const mergedProgress = { ...prev.progress };
@@ -315,7 +330,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       section?: string;
       testScore?: number;
     }) => {
-      if (status !== "authenticated") return;
+      if (status !== "authenticated" || cloudSyncDisabledRef.current) return;
       fetch("/api/progress", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

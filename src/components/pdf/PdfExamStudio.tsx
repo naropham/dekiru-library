@@ -17,12 +17,14 @@ interface PdfExamStudioProps {
   defaultBookSlug?: BookSlug;
   defaultLessonNumbers?: number[];
   compact?: boolean;
+  showPageHeader?: boolean;
 }
 
 export function PdfExamStudio({
   defaultBookSlug = "so-cap",
   defaultLessonNumbers = [1],
   compact = false,
+  showPageHeader = false,
 }: PdfExamStudioProps) {
   const [bookSlug, setBookSlug] = useState<BookSlug>(defaultBookSlug);
   const [selectedLessons, setSelectedLessons] = useState<number[]>(defaultLessonNumbers);
@@ -107,20 +109,31 @@ export function PdfExamStudio({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Config Panel */}
-      <div className="card-3d p-6 print:hidden">
-        <div className="mb-4 flex justify-end">
+    <div className="space-y-4">
+      {showPageHeader && (
+        <div className="card-3d flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 print:hidden">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-sm font-black text-zinc-900 sm:text-base">
+              Xuất Đề Kiểm Tra PDF Tự Luận
+            </h1>
+            <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-black text-rose-700">
+              Khổ A4
+            </span>
+          </div>
+
           <button
             type="button"
             onClick={() => setShuffleSeed((s) => s + 37)}
-            className="btn-3d-sun px-4 py-2 text-xs"
+            className="btn-3d-sun px-3.5 py-1.5 text-xs"
           >
-            <Shuffle className="h-4 w-4" />
+            <Shuffle className="h-3.5 w-3.5" />
             Trộn mã đề mới ({exam.examCode})
           </button>
         </div>
+      )}
 
+      {/* Config Panel */}
+      <div className="card-3d p-6 print:hidden">
         {/* Book & Lesson Selector (hidden in compact lesson mode) */}
         {!compact && (
           <div className="mb-5 space-y-4">
@@ -188,10 +201,22 @@ export function PdfExamStudio({
 
         {/* Difficulty Selector */}
         <div className="mb-5">
-          <label className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
-            <span className="sera-aurora-text font-mono">{compact ? "01" : "03"}</span>
-            <span className="sera-aurora-text">Chọn độ khó đề tự luận</span>
-          </label>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <label className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
+              <span className="sera-aurora-text font-mono">{compact ? "01" : "03"}</span>
+              <span className="sera-aurora-text">Chọn độ khó đề tự luận</span>
+            </label>
+            {!showPageHeader && (
+              <button
+                type="button"
+                onClick={() => setShuffleSeed((s) => s + 37)}
+                className="btn-3d-sun px-3 py-1.5 text-xs"
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                Trộn mã đề mới ({exam.examCode})
+              </button>
+            )}
+          </div>
           <div className="grid gap-3 sm:grid-cols-3">
             {(
               [

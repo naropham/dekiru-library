@@ -34,6 +34,7 @@ import { WritingCanvas } from "@/components/study/WritingCanvas";
 import { DialoguePlayer } from "@/components/study/DialoguePlayer";
 import { PdfExamStudio } from "@/components/pdf/PdfExamStudio";
 import { SeraDocTabs } from "@/components/ui/SeraDocTabs";
+import { SeraTabs } from "@/components/ui/SeraTabs";
 import { SeraModal } from "@/components/ui/SeraModal";
 import { SeraButton } from "@/components/ui/SeraButton";
 

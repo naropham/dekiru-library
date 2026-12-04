@@ -29,6 +29,7 @@ import { KanjiQuiz } from "@/components/study/KanjiQuiz";
 import { KanjiLookAndLearnCard } from "@/components/study/KanjiLookAndLearnCard";
 import { KanjiStrokeGuide } from "@/components/study/KanjiStrokeGuide";
 import { KanjiWritingExam } from "@/components/study/KanjiWritingExam";
+import { GrammarCheckStudio } from "@/components/study/GrammarCheckStudio";
 import { WritingCanvas } from "@/components/study/WritingCanvas";
 import { DialoguePlayer } from "@/components/study/DialoguePlayer";
 import { PdfExamStudio } from "@/components/pdf/PdfExamStudio";
@@ -65,6 +66,7 @@ export default function LessonStudioPage() {
   const [selectedKanjiIdx, setSelectedKanjiIdx] = useState(0);
   const [kanjiView, setKanjiView] = useState<"detail" | "flashcard" | "quiz" | "writing-exam">("detail");
   const [kanjiWriteModalOpen, setKanjiWriteModalOpen] = useState(false);
+  const [grammarView, setGrammarView] = useState<"theory" | "check">("theory");
 
   // Practice state
   const [practiceIdx, setPracticeIdx] = useState(0);
@@ -723,7 +725,24 @@ export default function LessonStudioPage() {
           {/* TAB 3: GRAMMAR */}
           {tab === "grammar" && (
             <div className="space-y-5">
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGrammarView("theory")}
+                    className={grammarView === "theory" ? "btn-3d-lavender text-xs" : "btn-3d-white text-xs"}
+                  >
+                    Lý thuyết & Ví dụ ({lesson.grammar.length} mẫu)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGrammarView("check")}
+                    className={grammarView === "check" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"}
+                  >
+                    Kiểm tra hiểu bài (Trắc nghiệm & Tự luận)
+                  </button>
+                </div>
+
                 <button
                   onClick={() => {
                     markSectionDone(book.slug, lesson.lessonNumber, "grammar", 25);
@@ -735,6 +754,18 @@ export default function LessonStudioPage() {
                 </button>
               </div>
 
+              {grammarView === "check" ? (
+                <GrammarCheckStudio
+                  lesson={lesson}
+                  bookSlug={book.slug}
+                  onCompleteCheck={(scorePct) => {
+                    if (scorePct >= 70) {
+                      markSectionDone(book.slug, lesson.lessonNumber, "grammar", 35);
+                    }
+                  }}
+                />
+              ) : (
+                <>
               {lesson.grammar.map((g, idx) => (
                 <div key={g.id} className="card-3d space-y-4 p-6">
                   <div className="flex flex-wrap items-center gap-3">
@@ -793,6 +824,8 @@ export default function LessonStudioPage() {
                   </div>
                 </div>
               ))}
+                </>
+              )}
             </div>
           )}
 

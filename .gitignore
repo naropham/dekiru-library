@@ -15,5 +15,6 @@ data_sources/**/*
 !data_sources/02-so-trung-cap/
 !data_sources/03-trung-cap/
 
-# Temporary dev extraction dump
+# Temporary dev extraction dumps
 src/data/so-trung-cap/kanji-pptx-extracted.json
+src/data/so-trung-cap/dialogue-slides-extracted.json

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { DialogueTrack } from "@/types/dekiru";
 import { playSfx } from "@/lib/speech";
+import { ListeningQuizPanel } from "./ListeningQuizPanel";
 
 interface SlideAudioMeta {
   id: string;
@@ -190,6 +191,15 @@ export function DialoguePlayer({
               );
             })}
           </div>
+
+          {/* Per-Track Listening Comprehension (MCQ + Fill-in-the-blank) */}
+          {currentTrack && (
+            <ListeningQuizPanel
+              lessonNumber={lessonNumber}
+              trackIndex={activeTrackIdx}
+              trackTitle={currentTrack.title}
+            />
+          )}
         </div>
       ) : (
         <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 text-xs text-amber-900">

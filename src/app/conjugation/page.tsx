@@ -532,13 +532,13 @@ export default function ConjugationPage() {
                       className="flex w-full items-center justify-between gap-4 px-5 py-3 text-left"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="font-mono text-[11px] font-semibold text-zinc-400">
+                        <span className="sera-aurora-text font-mono text-[11px] font-extrabold">
                           {sec.num}
                         </span>
-                        <span className="text-xs font-bold text-zinc-900 sm:text-[13px]">
+                        <span className="sera-aurora-text text-xs font-extrabold sm:text-[13.5px]">
                           {sec.title}
                         </span>
-                        <span className="hidden text-xs font-medium text-zinc-400 sm:inline">
+                        <span className="hidden text-xs font-medium text-zinc-500 sm:inline">
                           — {sec.subtitle}
                         </span>
                       </div>

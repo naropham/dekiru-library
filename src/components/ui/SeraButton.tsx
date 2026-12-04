@@ -9,6 +9,7 @@ interface SeraButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> 
   variant?: Variant;
   size?: Size;
   glow?: boolean;
+  fullWidth?: boolean;
 }
 
 const VARIANT_CLASSES: Record<Variant, string> = {
@@ -45,12 +46,13 @@ export function SeraButton({
   variant = "primary",
   size = "md",
   glow = true,
+  fullWidth = false,
   className = "",
   children,
   ...props
 }: SeraButtonProps) {
   return (
-    <span className="group/glow relative inline-flex">
+    <span className={`group/glow relative ${fullWidth ? "flex w-full" : "inline-flex"}`}>
       {glow && (
         <span
           aria-hidden="true"
@@ -59,7 +61,7 @@ export function SeraButton({
       )}
       <button
         {...props}
-        className={`relative z-10 inline-flex items-center justify-center font-medium shadow-sm transition-all duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+        className={`relative z-10 inline-flex items-center justify-center font-medium shadow-sm transition-all duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${fullWidth ? "w-full" : ""} ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       >
         {children}
       </button>

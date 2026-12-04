@@ -12,6 +12,8 @@ import {
   XCircle,
   Eye,
   EyeOff,
+  ChevronDown,
+  Check,
   Play,
   Square,
   RotateCcw,
@@ -23,8 +25,12 @@ import {
 } from "lucide-react";
 import { BookSlug, LessonData } from "@/types/dekiru";
 import { DokkaiGlossItem, getLessonDokkai } from "@/data/dokkai";
+import { convertToHiragana } from "@/lib/japaneseToHiragana";
 import { speakJapanese, stopJapaneseSpeech, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
+import { LessonGrammarBreakdown } from "./LessonGrammarBreakdown";
+
+type TranslationMode = "none" | "hiragana" | "vi" | "both";
 
 interface DokkaiStudioProps {
   lesson: LessonData;
@@ -77,7 +83,9 @@ export function DokkaiStudio({
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
   const [activeEvidenceQuote, setActiveEvidenceQuote] = useState<string | null>(null);
-  const [showTranslation, setShowTranslation] = useState(false);
+  const [translationMode, setTranslationMode] = useState<TranslationMode>("none");
+  const [translateMenuOpen, setTranslateMenuOpen] = useState(false);
+  const translateMenuRef = useRef<HTMLDivElement>(null);
   const [showLookupUnderline, setShowLookupUnderline] = useState(true);
 
   // Click-to-Lookup Pop-up & Saved Notebook State
@@ -98,7 +106,8 @@ export function DokkaiStudio({
     setSelectedAnswers({});
     setSubmitted(false);
     setActiveEvidenceQuote(null);
-    setShowTranslation(false);
+    setTranslationMode("none");
+    setTranslateMenuOpen(false);
     setActiveWord(null);
     setTimerRunning(false);
     setSecondsLeft((passage?.recommendedMinutes ?? 5) * 60);
@@ -106,6 +115,21 @@ export function DokkaiStudio({
     stopJapaneseSpeech();
     setIsReadingAll(false);
   }, [passage]);
+
+  // Close translation dropdown when clicking outside
+  useEffect(() => {
+    if (!translateMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        translateMenuRef.current &&
+        !translateMenuRef.current.contains(e.target as Node)
+      ) {
+        setTranslateMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [translateMenuOpen]);
 
   // Load saved notebook words from localStorage
   useEffect(() => {
@@ -358,23 +382,35 @@ export function DokkaiStudio({
     setTimerRunning(false);
   };
 
+  const showHiragana = translationMode === "hiragana" || translationMode === "both";
+  const showViTranslation = translationMode === "vi" || translationMode === "both";
+
+  const translateBtnLabel =
+    translationMode === "hiragana"
+      ? "Hiragana"
+      : translationMode === "vi"
+        ? "Tiếng Việt"
+        : translationMode === "both"
+          ? "Song ngữ"
+          : "Xem dịch";
+
   return (
     <div className="space-y-4">
-      {/* Slim Top JLPT Dokkai Control Bar */}
-      <div className="card-3d flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-black text-white">
+      {/* Slim Single-Row JLPT Dokkai Control Bar (overflow-visible so dropdown never clips) */}
+      <div className="relative z-40 flex flex-wrap items-center justify-between gap-2 overflow-visible rounded-2xl border border-white/90 bg-white/95 px-3.5 py-2.5 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.12)] lg:flex-nowrap">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="shrink-0 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-black text-white">
             JLPT {passage.jlptLevel}
           </span>
-          <span className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800">
+          <span className="truncate rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800">
             {passage.formatLabel}
           </span>
-          <span className="hidden text-xs font-medium text-zinc-500 xl:inline">
-            Bấm trực tiếp vào từ tiếng Nhật trong bài để tra nghĩa & lưu ôn tập
+          <span className="hidden truncate text-xs font-medium text-zinc-500 2xl:inline">
+            Bấm vào từ trong bài để tra nghĩa & lưu ôn tập
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 lg:flex-nowrap">
           {/* JLPT Timer Pill */}
           <button
             type="button"
@@ -424,22 +460,90 @@ export function DokkaiStudio({
             <Search className="h-3.5 w-3.5" /> Tra từ
           </button>
 
-          {/* Translation Toggle */}
-          <button
-            type="button"
-            onClick={() => setShowTranslation((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold text-zinc-700 hover:border-zinc-900"
-          >
-            {showTranslation ? (
-              <>
-                <EyeOff className="h-3.5 w-3.5" /> Ẩn dịch
-              </>
-            ) : (
-              <>
-                <Eye className="h-3.5 w-3.5" /> Xem dịch
-              </>
+          {/* Translation Mode Dropdown (Ẩn / Hiragana / Tiếng Việt / Cả hai) */}
+          <div ref={translateMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setTranslateMenuOpen((o) => !o)}
+              className={`inline-flex min-w-[114px] items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                translationMode !== "none"
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-900"
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                {translationMode === "none" ? (
+                  <Eye className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>{translateBtnLabel}</span>
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                  translateMenuOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {translateMenuOpen && (
+              <div className="absolute right-0 top-full z-50 mt-1.5 w-52 overflow-hidden rounded-xl border border-zinc-200/90 bg-white p-1 shadow-lg">
+                {(
+                  [
+                    {
+                      id: "none",
+                      label: "Ẩn dịch (Chuẩn thi JLPT)",
+                      sub: "Chỉ hiện chữ gốc",
+                    },
+                    {
+                      id: "hiragana",
+                      label: "Dịch sang Hiragana (あ)",
+                      sub: "Phiên âm đọc trơn toàn bài",
+                    },
+                    {
+                      id: "vi",
+                      label: "Dịch sang tiếng Việt",
+                      sub: "Nghĩa tiếng Việt theo từng đoạn",
+                    },
+                    {
+                      id: "both",
+                      label: "Cả Hiragana + Tiếng Việt",
+                      sub: "Đối chiếu song song cả hai",
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const active = translationMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setTranslationMode(opt.id);
+                        setTranslateMenuOpen(false);
+                      }}
+                      className={`flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                        active
+                          ? "bg-zinc-900 text-white"
+                          : "text-zinc-700 hover:bg-zinc-100"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold leading-tight">{opt.label}</p>
+                        <p
+                          className={`mt-0.5 text-[10px] font-medium ${
+                            active ? "text-zinc-300" : "text-zinc-400"
+                          }`}
+                        >
+                          {opt.sub}
+                        </p>
+                      </div>
+                      {active && <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
             )}
-          </button>
+          </div>
 
           {/* Saved Words Notebook Drawer Toggle */}
           <button
@@ -645,7 +749,15 @@ export function DokkaiStudio({
                 <p className="font-jp text-[16px] font-medium leading-[2] tracking-[0.02em] text-zinc-900 sm:text-[17px]">
                   {renderInteractiveJapaneseText(para)}
                 </p>
-                {showTranslation && passage.translationVi[pIdx] && (
+                {showHiragana && (
+                  <p className="font-jp rounded-lg border-l-2 border-sky-400 bg-sky-50/70 px-3 py-2 text-xs font-medium leading-relaxed text-sky-900 sm:text-[13px]">
+                    <span className="mr-1.5 font-sans text-[10px] font-bold uppercase tracking-wide text-sky-600">
+                      Hiragana
+                    </span>
+                    {convertToHiragana(para, lookupMap)}
+                  </p>
+                )}
+                {showViTranslation && passage.translationVi[pIdx] && (
                   <p className="rounded-lg border-l-2 border-emerald-400 bg-emerald-50/60 px-3 py-2 text-xs font-medium leading-relaxed text-emerald-900">
                     {passage.translationVi[pIdx]}
                   </p>
@@ -663,10 +775,20 @@ export function DokkaiStudio({
                   {passage.infoBox.rows.map(([col1, col2], rIdx) => (
                     <div key={rIdx} className="grid text-xs sm:grid-cols-12 sm:text-sm">
                       <div className="font-jp bg-zinc-50 px-3.5 py-2.5 font-bold text-zinc-800 sm:col-span-4 sm:border-r sm:border-zinc-200">
-                        {renderInteractiveJapaneseText(col1)}
+                        <div>{renderInteractiveJapaneseText(col1)}</div>
+                        {showHiragana && /[\u4e00-\u9faf]/.test(col1) && (
+                          <div className="mt-0.5 text-[11px] font-medium text-sky-700">
+                            {convertToHiragana(col1, lookupMap)}
+                          </div>
+                        )}
                       </div>
                       <div className="font-jp bg-white px-3.5 py-2.5 font-medium text-zinc-900 sm:col-span-8">
-                        {renderInteractiveJapaneseText(col2)}
+                        <div>{renderInteractiveJapaneseText(col2)}</div>
+                        {showHiragana && /[\u4e00-\u9faf]/.test(col2) && (
+                          <div className="mt-0.5 text-[11px] font-medium text-sky-700">
+                            {convertToHiragana(col2, lookupMap)}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -750,7 +872,12 @@ export function DokkaiStudio({
                     <p className="font-jp text-sm font-bold leading-relaxed text-zinc-950">
                       {q.promptJp}
                     </p>
-                    {(showTranslation || submitted) && (
+                    {showHiragana && (
+                      <p className="font-jp mt-0.5 text-[11px] font-medium text-sky-700">
+                        {convertToHiragana(q.promptJp, lookupMap)}
+                      </p>
+                    )}
+                    {(showViTranslation || submitted) && (
                       <p className="mt-0.5 text-xs font-medium text-zinc-500">{q.promptVi}</p>
                     )}
                   </div>
@@ -801,7 +928,12 @@ export function DokkaiStudio({
                             <p className="font-jp text-xs font-bold leading-snug sm:text-[13px]">
                               {opt}
                             </p>
-                            {(showTranslation || submitted) && q.optionsVi[oIdx] && (
+                            {showHiragana && /[\u4e00-\u9faf]/.test(opt) && (
+                              <p className="font-jp mt-0.5 text-[11px] font-medium text-sky-700">
+                                {convertToHiragana(opt, lookupMap)}
+                              </p>
+                            )}
+                            {(showViTranslation || submitted) && q.optionsVi[oIdx] && (
                               <p className="mt-0.5 text-[11px] font-medium opacity-80">
                                 {q.optionsVi[oIdx]}
                               </p>
@@ -872,10 +1004,10 @@ export function DokkaiStudio({
               <div className="flex w-full flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowTranslation(true)}
+                  onClick={() => setTranslationMode("both")}
                   className="btn-3d-sky flex-1 py-2 text-xs"
                 >
-                  <Eye className="h-3.5 w-3.5" /> Hiện dịch toàn bài
+                  <Eye className="h-3.5 w-3.5" /> Hiện Hiragana + Dịch Việt
                 </button>
                 <button
                   type="button"
@@ -889,6 +1021,13 @@ export function DokkaiStudio({
           </div>
         </div>
       </div>
+
+      {/* Grammar Structures Explanation Used in This Reading Passage */}
+      <LessonGrammarBreakdown
+        grammar={lesson.grammar}
+        title={`Giải thích các cấu trúc ngữ pháp sử dụng trong Bài ${lesson.lessonNumber}`}
+        subtitle="Bấm mở từng mẫu câu xuất hiện trong bài đọc để xem công thức, cách dùng và nghe ví dụ"
+      />
     </div>
   );
 }

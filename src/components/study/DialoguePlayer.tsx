@@ -9,9 +9,10 @@ import {
   CheckCircle2,
   Volume2,
 } from "lucide-react";
-import { DialogueTrack } from "@/types/dekiru";
+import { DialogueTrack, GrammarPoint } from "@/types/dekiru";
 import { playSfx, speakJapanese, stopJapaneseSpeech } from "@/lib/speech";
 import { ListeningQuizPanel } from "./ListeningQuizPanel";
+import { LessonGrammarBreakdown } from "./LessonGrammarBreakdown";
 
 interface SlideAudioMeta {
   id: string;
@@ -31,6 +32,7 @@ interface DialoguePlayerProps {
   lessonNumber: number;
   lessonTitle: string;
   dialogues?: DialogueTrack[];
+  grammar?: GrammarPoint[];
   onCompleteListening?: () => void;
 }
 
@@ -38,6 +40,7 @@ export function DialoguePlayer({
   lessonNumber,
   lessonTitle,
   dialogues = [],
+  grammar = [],
   onCompleteListening,
 }: DialoguePlayerProps) {
   const [slideData, setSlideData] = useState<SlideApiResponse | null>(null);
@@ -330,6 +333,15 @@ export function DialoguePlayer({
             trackTitle={`Hội thoại ${activeTrackIdx + 1}`}
           />
         </div>
+      )}
+
+      {/* Grammar Structures Explanation Used in This Listening Lesson */}
+      {grammar.length > 0 && (
+        <LessonGrammarBreakdown
+          grammar={grammar}
+          title={`Giải thích các cấu trúc ngữ pháp sử dụng trong Bài nghe ${lessonNumber}`}
+          subtitle="Tổng hợp toàn bộ mẫu ngữ pháp xuất hiện trong các đoạn hội thoại kèm công thức & phát âm"
+        />
       )}
     </div>
   );

@@ -894,6 +894,7 @@ export default function LessonStudioPage() {
               lessonNumber={lesson.lessonNumber}
               lessonTitle={`${lesson.titleJp} — ${lesson.titleVi}`}
               dialogues={lesson.dialogues ?? []}
+              grammar={lesson.grammar}
               onCompleteListening={() =>
                 addXp(25, {
                   bookSlug: book.slug,

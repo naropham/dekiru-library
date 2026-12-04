@@ -26,6 +26,9 @@ import { useApp } from "@/context/AppContext";
 import { Flashcard3D } from "@/components/study/Flashcard3D";
 import { KanjiFlashcard3D } from "@/components/study/KanjiFlashcard3D";
 import { KanjiQuiz } from "@/components/study/KanjiQuiz";
+import { KanjiLookAndLearnCard } from "@/components/study/KanjiLookAndLearnCard";
+import { KanjiStrokeGuide } from "@/components/study/KanjiStrokeGuide";
+import { KanjiWritingExam } from "@/components/study/KanjiWritingExam";
 import { WritingCanvas } from "@/components/study/WritingCanvas";
 import { DialoguePlayer } from "@/components/study/DialoguePlayer";
 import { PdfExamStudio } from "@/components/pdf/PdfExamStudio";
@@ -60,7 +63,7 @@ export default function LessonStudioPage() {
   const autoPlayStopRef = useRef(false);
 
   const [selectedKanjiIdx, setSelectedKanjiIdx] = useState(0);
-  const [kanjiView, setKanjiView] = useState<"detail" | "flashcard" | "quiz">("detail");
+  const [kanjiView, setKanjiView] = useState<"detail" | "flashcard" | "quiz" | "writing-exam">("detail");
   const [kanjiWriteModalOpen, setKanjiWriteModalOpen] = useState(false);
 
   // Practice state
@@ -503,6 +506,15 @@ export default function LessonStudioPage() {
                   >
                     Kiểm tra tất cả Kanji ({lesson.kanji.length})
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setKanjiView("writing-exam")}
+                    className={
+                      kanjiView === "writing-exam" ? "btn-3d-sun text-xs" : "btn-3d-white text-xs"
+                    }
+                  >
+                    <PenTool className="h-3.5 w-3.5" /> Kiểm tra viết tự luận
+                  </button>
                 </div>
 
                 <button
@@ -537,6 +549,18 @@ export default function LessonStudioPage() {
                     }
                   }}
                 />
+              ) : kanjiView === "writing-exam" ? (
+                <KanjiWritingExam
+                  kanjiItems={lesson.kanji}
+                  vocabItems={lesson.vocab}
+                  bookSlug={book.slug}
+                  lessonNumber={lesson.lessonNumber}
+                  onCompleteExam={(scorePct) => {
+                    if (scorePct >= 70) {
+                      markSectionDone(book.slug, lesson.lessonNumber, "kanji", 40);
+                    }
+                  }}
+                />
               ) : (
                 <>
                   <div className="flex flex-wrap gap-2">
@@ -561,6 +585,7 @@ export default function LessonStudioPage() {
                   {lesson.kanji[selectedKanjiIdx] && (() => {
                 const k = lesson.kanji[selectedKanjiIdx];
                 return (
+                  <>
                   <div className="grid gap-6 lg:grid-cols-12">
                     <div className="card-3d space-y-4 p-6 lg:col-span-7">
                       <div className="flex flex-wrap items-center gap-4">
@@ -639,21 +664,26 @@ export default function LessonStudioPage() {
                       </div>
                     </div>
 
-                    <div className="card-3d flex flex-col items-center justify-center gap-3 p-6 lg:col-span-5">
-                      <h3 className="text-base font-bold text-zinc-900">
-                        Luyện viết chữ 「{k.char}」
-                      </h3>
-                      <p className="text-center text-xs text-zinc-500">
-                        Tô trực tiếp bên dưới hoặc mở bảng lớn để luyện viết thoải mái hơn.
-                      </p>
-                      <WritingCanvas character={k.char} size={230} />
-                      <SeraButton
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setKanjiWriteModalOpen(true)}
-                      >
-                        <PenTool className="h-3.5 w-3.5" /> Mở khung tập viết lớn (Modal)
-                      </SeraButton>
+                    <div className="card-3d flex flex-col items-center justify-start gap-4 p-5 lg:col-span-5">
+                      {/* Animated Stroke-Order Video Guide right above Writing Canvas */}
+                      <KanjiStrokeGuide character={k.char} compact />
+
+                      <div className="w-full border-t border-zinc-200/70 pt-3 flex flex-col items-center gap-2.5">
+                        <h3 className="text-base font-bold text-zinc-900">
+                          Luyện viết chữ 「{k.char}」
+                        </h3>
+                        <p className="text-center text-xs text-zinc-500">
+                          Tô trực tiếp bên dưới hoặc mở bảng lớn để luyện viết thoải mái hơn.
+                        </p>
+                        <WritingCanvas character={k.char} size={225} />
+                        <SeraButton
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setKanjiWriteModalOpen(true)}
+                        >
+                          <PenTool className="h-3.5 w-3.5" /> Mở khung tập viết lớn (Modal)
+                        </SeraButton>
+                      </div>
                     </div>
 
                     <SeraModal
@@ -661,19 +691,28 @@ export default function LessonStudioPage() {
                       onClose={() => setKanjiWriteModalOpen(false)}
                       title={`Tập viết Kanji: ${k.char} (${k.hanViet})`}
                       description={`${k.meaning} • ${k.strokes} nét • ${k.radicals}`}
-                      size="md"
+                      size="lg"
                       footer={
                         <SeraButton size="sm" onClick={() => setKanjiWriteModalOpen(false)}>
                           Hoàn tất
                         </SeraButton>
                       }
                     >
-                      <div className="flex flex-col items-center gap-3">
-                        <WritingCanvas character={k.char} size={300} />
+                      <div className="flex flex-col items-center gap-4">
+                        <div className="grid w-full items-center gap-5 sm:grid-cols-2">
+                          <KanjiStrokeGuide character={k.char} />
+                          <div className="flex justify-center">
+                            <WritingCanvas character={k.char} size={270} />
+                          </div>
+                        </div>
                         <p className="text-center text-xs text-zinc-500">{k.mnemonic}</p>
                       </div>
                     </SeraModal>
                   </div>
+
+                  {/* Expanded Kanji Look and Learn illustration card right underneath */}
+                  <KanjiLookAndLearnCard char={k.char} />
+                  </>
                 );
               })()}
                 </>

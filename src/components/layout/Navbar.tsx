@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import {
   BookOpen,
+  Compass,
   Flame,
   Zap,
   Languages,
@@ -34,6 +35,7 @@ const NAV_LINKS = [
   { href: "/alphabet", label: "Bảng chữ cái", icon: Languages, iconColor: "text-rose-500", requiresAuth: false },
   { href: "/books", label: "3 Quyển Dekiru", icon: BookOpen, iconColor: "text-violet-600", requiresAuth: true },
   { href: "/conjugation", label: "Chia thể", icon: Dumbbell, iconColor: "text-sky-600", requiresAuth: true },
+  { href: "/topics", label: "Chuyên đề", icon: Compass, iconColor: "text-emerald-600", requiresAuth: true },
   { href: "/pdf-exam", label: "Đề PDF", icon: FileDown, iconColor: "text-pink-600", requiresAuth: true },
   { href: "/dashboard", label: "Tiến độ", icon: LayoutDashboard, iconColor: "text-indigo-600", requiresAuth: true },
 ];

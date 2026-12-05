@@ -52,7 +52,7 @@ const N3_SECTIONS: Array<{
     id: "mock",
     order: "04",
     label: "Thi thử tổng hợp",
-    sub: "37 câu • 50 phút • Chấm điểm N3",
+    sub: "3 đề • 102 câu • 140p • 180 điểm",
     icon: ClipboardCheck,
   },
 ];

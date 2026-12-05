@@ -19,7 +19,10 @@ function pickBestJapaneseVoice(): SpeechSynthesisVoice | null {
   return preferred;
 }
 
+let dialoguePlaybackToken = 0;
+
 export function stopJapaneseSpeech() {
+  dialoguePlaybackToken += 1;
   if (typeof window === "undefined") return;
   if (currentAudio) {
     currentAudio.pause();
@@ -28,6 +31,69 @@ export function stopJapaneseSpeech() {
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
+}
+
+export function speakJapaneseDialogue(
+  lines: Array<{ speaker: "narrator" | "M" | "F"; text: string }>,
+  options?: {
+    rate?: number;
+    onLineChange?: (index: number) => void;
+    onEnd?: () => void;
+  }
+) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    options?.onEnd?.();
+    return;
+  }
+  stopJapaneseSpeech();
+  const token = ++dialoguePlaybackToken;
+  const rate = options?.rate ?? 0.95;
+
+  const voices = window.speechSynthesis.getVoices();
+  const jaVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("ja"));
+  const maleVoice =
+    jaVoices.find((v) => /keita|otoya|ichiro|male/i.test(v.name)) || pickBestJapaneseVoice();
+  const femaleVoice =
+    jaVoices.find((v) => /nanami|kyoko|haruka|female/i.test(v.name)) || pickBestJapaneseVoice();
+
+  let i = 0;
+  const playNext = () => {
+    if (token !== dialoguePlaybackToken) return;
+    if (i >= lines.length) {
+      options?.onLineChange?.(-1);
+      options?.onEnd?.();
+      return;
+    }
+    const line = lines[i];
+    options?.onLineChange?.(i);
+    const u = new SpeechSynthesisUtterance(line.text);
+    u.lang = "ja-JP";
+    u.rate = rate;
+    if (line.speaker === "M") {
+      u.pitch = 0.85;
+      if (maleVoice) u.voice = maleVoice;
+    } else if (line.speaker === "F") {
+      u.pitch = 1.15;
+      if (femaleVoice) u.voice = femaleVoice;
+    } else {
+      u.pitch = 1.0;
+      const v = pickBestJapaneseVoice();
+      if (v) u.voice = v;
+    }
+    u.onend = () => {
+      if (token !== dialoguePlaybackToken) return;
+      i += 1;
+      window.setTimeout(playNext, 320);
+    };
+    u.onerror = () => {
+      if (token !== dialoguePlaybackToken) return;
+      i += 1;
+      window.setTimeout(playNext, 180);
+    };
+    window.speechSynthesis.speak(u);
+  };
+
+  playNext();
 }
 
 export function speakJapanese(

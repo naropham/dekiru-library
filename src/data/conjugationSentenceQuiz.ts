@@ -1,6 +1,9 @@
 import { FORM_GUIDES, JlptLevel, VerbFormKey } from "./conjugation";
 import { SENTENCE_QUIZ_BANK_EXTRA } from "./conjugationSentenceQuizExtra";
 import { SENTENCE_QUIZ_BANK_N3_N2 } from "./conjugationSentenceQuizN3N2";
+import { SENTENCE_QUIZ_PLUS_CORE } from "./conjugationSentenceQuizPlusCore";
+import { SENTENCE_QUIZ_PLUS_ADV1 } from "./conjugationSentenceQuizPlusAdv1";
+import { SENTENCE_QUIZ_PLUS_ADV2 } from "./conjugationSentenceQuizPlusAdv2";
 
 export interface SentenceQuizOption {
   jp: string;
@@ -5315,12 +5318,15 @@ const RAW_SENTENCE_QUIZ_ALL: RawSentenceQuizItem[] = [
   ...SENTENCE_QUIZ_BANK_BASE,
   ...SENTENCE_QUIZ_BANK_EXTRA,
   ...SENTENCE_QUIZ_BANK_N3_N2,
+  ...SENTENCE_QUIZ_PLUS_CORE,
+  ...SENTENCE_QUIZ_PLUS_ADV1,
+  ...SENTENCE_QUIZ_PLUS_ADV2,
 ];
 
 /**
- * Strict, deterministic JLPT level classifier aligned 100% with
- * `conjugationPatterns.ts` and standard JLPT / Minna no Nihongo N5–N2 syllabus.
- * Zero ambiguous substring checks (e.g. `とき` / `あとで` no longer false-match `と`).
+ * Strict, deterministic JLPT level classifier scoped by `item.form` so patterns in one form
+ * NEVER accidentally match substrings in another form (e.g. `ことができます`/`に行きます`/`ことがあります`
+ * stay strictly N5 and NEVER match `te`'s `きます`/`あります`).
  */
 export function getQuestionLevel(item: RawSentenceQuizItem): JlptLevel {
   if (item.level) return item.level;
@@ -5366,45 +5372,78 @@ export function getQuestionLevel(item: RawSentenceQuizItem): JlptLevel {
     return "N4";
   }
 
-  // 3. Explicit N4 patterns inside the 5 core forms (dict / masu / nai / ta / te)
+  // 3. Per-form N4 patterns inside the 5 core forms (strictly scoped by item.form!)
+  if (item.form === "dict") {
+    if (
+      p === "Vる + と" ||
+      p.includes("つもり") ||
+      p.includes("ように") ||
+      p.includes("ために") ||
+      p.includes("ことに") ||
+      p.includes("予定") ||
+      p.includes("ところ") ||
+      p.includes("はず")
+    ) {
+      return "N4";
+    }
+    return "N5";
+  }
+
+  if (item.form === "masu") {
+    if (
+      p.includes("ながら") ||
+      p.includes("やすい") ||
+      p.includes("にくい") ||
+      p.includes("すぎる") ||
+      p.includes("始める") ||
+      p.includes("続ける") ||
+      p.includes("方") ||
+      p.includes("なさい") ||
+      p.includes("そうだ") ||
+      (p.includes("ください") && p.includes("お +")) ||
+      p.includes("忘れる") ||
+      p.includes("間違える")
+    ) {
+      return "N4";
+    }
+    return "N5";
+  }
+
+  if (item.form === "nai") {
+    if (
+      p.includes("ほうがいい") ||
+      p.includes("V1ない + で") ||
+      (p.includes("ないで") && !p.includes("でください")) ||
+      p.includes("ように") ||
+      p.includes("ことに") ||
+      p.includes("つもり") ||
+      p.includes("かもしれない") ||
+      p.includes("なきゃ") ||
+      p.includes("くちゃ")
+    ) {
+      return "N4";
+    }
+    return "N5";
+  }
+
+  if (item.form === "ta") {
+    if (
+      p.includes("ほうがいい") ||
+      p.includes("あとで") ||
+      p.includes("ところ") ||
+      p.includes("ばかり") ||
+      p.includes("まま") ||
+      p.includes("らどうですか") ||
+      p.includes("とおりに") ||
+      p.includes("ら (")
+    ) {
+      return "N4";
+    }
+    return "N5";
+  }
+
+  // item.form === "te"
   if (
-    // dict N4 (note: `Vる + とき` is N5, only exact `Vる + と` is N4)
-    p === "Vる + と" ||
-    p.includes("つもり") ||
-    p.includes("ように") ||
-    p.includes("ために") ||
-    p.includes("ことに") ||
-    p.includes("予定") ||
-    p.includes("ところ") ||
-    p.includes("はず") ||
-    // masu N4 (includes MNN II L28 `ながら`)
-    p.includes("ながら") ||
-    p.includes("やすい") ||
-    p.includes("にくい") ||
-    p.includes("すぎる") ||
-    p.includes("始める") ||
-    p.includes("続ける") ||
-    p.includes("方") ||
-    p.includes("なさい") ||
-    p.includes("そうだ") ||
-    (p.includes("ください") && p.includes("お +")) ||
-    p.includes("忘れる") ||
-    p.includes("間違える") ||
-    // nai N4 (includes MNN II L32 `ほうがいい` & L34 `V1ない + で、V2`)
-    p.includes("ほうがいい") ||
-    p.includes("V1ない + で") ||
-    (p.includes("ないで") && !p.includes("でください")) ||
-    p.includes("かもしれない") ||
-    p.includes("なきゃ") ||
-    p.includes("くちゃ") ||
-    // ta N4 (includes MNN II L32 `ほうがいい` & L34 `あとで`)
-    p.includes("あとで") ||
-    p.includes("ばかり") ||
-    p.includes("まま") ||
-    p.includes("らどうですか") ||
-    p.includes("とおりに") ||
-    p.includes("ら (") ||
-    // te N4
     p.includes("みます") ||
     p.includes("しまいます") ||
     p.includes("おきます") ||
@@ -5420,7 +5459,6 @@ export function getQuestionLevel(item: RawSentenceQuizItem): JlptLevel {
     return "N4";
   }
 
-  // 4. Everything remaining in the 5 core forms is verified pure JLPT N5
   return "N5";
 }
 
@@ -5436,7 +5474,6 @@ export const SENTENCE_QUIZ_BANK: ResolvedSentenceQuizItem[] = RAW_SENTENCE_QUIZ_
 
 /**
  * Strictly partitioned question banks per JLPT level (N5 / N4 / N3 / N2).
- * Guarantees zero cross-level mixing when filtering by a specific N level.
  */
 export const SENTENCE_QUIZ_BY_LEVEL: Record<JlptLevel, ResolvedSentenceQuizItem[]> = {
   N5: SENTENCE_QUIZ_BANK.filter((q) => q.level === "N5"),
@@ -5445,14 +5482,34 @@ export const SENTENCE_QUIZ_BY_LEVEL: Record<JlptLevel, ResolvedSentenceQuizItem[
   N2: SENTENCE_QUIZ_BANK.filter((q) => q.level === "N2"),
 };
 
-export function getQuizBankForLevel(
-  levelFilter: "ALL" | JlptLevel = "ALL"
-): ResolvedSentenceQuizItem[] {
-  return levelFilter === "ALL" ? SENTENCE_QUIZ_BANK : SENTENCE_QUIZ_BY_LEVEL[levelFilter];
+export type LevelSelection = "ALL" | JlptLevel | JlptLevel[];
+
+function normalizeLevelSelection(sel: LevelSelection): Set<JlptLevel> {
+  if (sel === "ALL") return new Set<JlptLevel>(["N5", "N4", "N3", "N2"]);
+  if (Array.isArray(sel)) {
+    return sel.length > 0
+      ? new Set<JlptLevel>(sel)
+      : new Set<JlptLevel>(["N5", "N4", "N3", "N2"]);
+  }
+  return new Set<JlptLevel>([sel]);
 }
 
-export function getFormsForLevel(levelFilter: "ALL" | JlptLevel = "ALL"): VerbFormKey[] {
-  const bank = getQuizBankForLevel(levelFilter);
+export function getQuizBankForLevels(
+  levelSelection: LevelSelection = "ALL"
+): ResolvedSentenceQuizItem[] {
+  const set = normalizeLevelSelection(levelSelection);
+  if (set.size === 4) return SENTENCE_QUIZ_BANK;
+  return SENTENCE_QUIZ_BANK.filter((q) => set.has(q.level));
+}
+
+export function getQuizBankForLevel(
+  levelFilter: LevelSelection = "ALL"
+): ResolvedSentenceQuizItem[] {
+  return getQuizBankForLevels(levelFilter);
+}
+
+export function getFormsForLevel(levelFilter: LevelSelection = "ALL"): VerbFormKey[] {
+  const bank = getQuizBankForLevels(levelFilter);
   const available = new Set<VerbFormKey>();
   for (const item of bank) {
     available.add(item.form);
@@ -5461,12 +5518,12 @@ export function getFormsForLevel(levelFilter: "ALL" | JlptLevel = "ALL"): VerbFo
 }
 
 export function getPatternCountByFormForLevel(
-  levelFilter: "ALL" | JlptLevel = "ALL"
+  levelFilter: LevelSelection = "ALL"
 ): Record<VerbFormKey, number> {
   const map = {} as Record<VerbFormKey, Set<string>>;
-  for (const item of getQuizBankForLevel(levelFilter)) {
+  for (const item of getQuizBankForLevels(levelFilter)) {
     if (!map[item.form]) map[item.form] = new Set();
-    map[item.form].add(item.pattern);
+    map[item.form].add(`${item.level}::${item.pattern}`);
   }
   const counts = {} as Record<VerbFormKey, number>;
   for (const fk of Object.keys(FORM_GUIDES) as VerbFormKey[]) {
@@ -5476,15 +5533,15 @@ export function getPatternCountByFormForLevel(
 }
 
 export function getPatternsForQuizSelection(
-  levelFilter: "ALL" | JlptLevel,
+  levelFilter: LevelSelection,
   selectedForms: VerbFormKey[]
 ): QuizPatternSummary[] {
   const formSet = new Set(selectedForms);
   const grouped = new Map<string, QuizPatternSummary>();
 
-  for (const item of getQuizBankForLevel(levelFilter)) {
+  for (const item of getQuizBankForLevels(levelFilter)) {
     if (!formSet.has(item.form)) continue;
-    const key = `${item.form}::${item.pattern}`;
+    const key = `${item.form}::${item.level}::${item.pattern}`;
     const existing = grouped.get(key);
     if (existing) {
       existing.count += 1;
@@ -5499,7 +5556,18 @@ export function getPatternsForQuizSelection(
     }
   }
 
-  return Array.from(grouped.values());
+  const levelRank: Record<JlptLevel, number> = { N5: 0, N4: 1, N3: 2, N2: 3 };
+  return Array.from(grouped.values()).sort((a, b) => levelRank[a.level] - levelRank[b.level]);
+}
+
+export function getSentenceCountByForm(
+  levelFilter: LevelSelection = "ALL"
+): Record<VerbFormKey, number> {
+  const counts = {} as Record<VerbFormKey, number>;
+  for (const item of getQuizBankForLevels(levelFilter)) {
+    counts[item.form] = (counts[item.form] ?? 0) + 1;
+  }
+  return counts;
 }
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -5518,7 +5586,7 @@ function shuffleArray<T>(arr: T[]): T[] {
 function diversifyByPattern(items: ResolvedSentenceQuizItem[]): ResolvedSentenceQuizItem[] {
   const byPattern = new Map<string, ResolvedSentenceQuizItem[]>();
   for (const item of shuffleArray(items)) {
-    const key = item.pattern;
+    const key = `${item.level}::${item.pattern}`;
     const list = byPattern.get(key) ?? [];
     list.push(item);
     byPattern.set(key, list);
@@ -5539,14 +5607,13 @@ function diversifyByPattern(items: ResolvedSentenceQuizItem[]): ResolvedSentence
   return result;
 }
 
-export function getSentenceCountByForm(
-  levelFilter: "ALL" | JlptLevel = "ALL"
-): Record<VerbFormKey, number> {
-  const counts = {} as Record<VerbFormKey, number>;
-  for (const item of getQuizBankForLevel(levelFilter)) {
-    counts[item.form] = (counts[item.form] ?? 0) + 1;
-  }
-  return counts;
+/**
+ * Re-hydrates specific questions by ID (used when retrying wrong answers from quiz history).
+ */
+export function hydrateQuestionsByIds(ids: string[]): GeneratedSentenceQuestion[] {
+  const idSet = new Set(ids);
+  const matched = SENTENCE_QUIZ_BANK.filter((q) => idSet.has(q.id));
+  return shuffleArray(matched).map(hydrateQuestion);
 }
 
 function hydrateQuestion(raw: ResolvedSentenceQuizItem): GeneratedSentenceQuestion {
@@ -5613,10 +5680,10 @@ export function generateSentenceQuiz(
   selectedForms: VerbFormKey[],
   requestedCount: number,
   groupFilter: "ALL" | "I" | "II" | "III" = "ALL",
-  levelFilter: "ALL" | JlptLevel = "ALL",
+  levelFilter: LevelSelection = "ALL",
   selectedPatterns?: string[]
 ): GeneratedSentenceQuestion[] {
-  const levelBank = getQuizBankForLevel(levelFilter);
+  const levelBank = getQuizBankForLevels(levelFilter);
   const availableForms = getFormsForLevel(levelFilter);
   const activeForms = selectedForms.filter((f) => availableForms.includes(f));
   const formsToUse = activeForms.length > 0 ? activeForms : availableForms;
@@ -5628,7 +5695,11 @@ export function generateSentenceQuiz(
   for (const fk of formsToUse) {
     let items = levelBank.filter((q) => q.form === fk);
     if (patternSet) {
-      items = items.filter((q) => patternSet.has(`${q.form}::${q.pattern}`));
+      items = items.filter(
+        (q) =>
+          patternSet.has(`${q.form}::${q.level}::${q.pattern}`) ||
+          patternSet.has(`${q.form}::${q.pattern}`)
+      );
     }
     if (groupFilter !== "ALL") {
       const filtered = items.filter((q) => q.verbGroup === groupFilter);

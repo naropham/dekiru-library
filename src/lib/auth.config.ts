@@ -1,6 +1,10 @@
 import type { NextAuthConfig } from "next-auth";
 import type { UserRole } from "@/types/next-auth";
 
+const isHttpsProd =
+  process.env.NODE_ENV === "production" &&
+  (Boolean(process.env.VERCEL) || (process.env.AUTH_URL ?? "").startsWith("https://"));
+
 const trustHostEnabled =
   process.env.NODE_ENV !== "production" ||
   process.env.AUTH_TRUST_HOST === "true" ||
@@ -23,15 +27,14 @@ export const authConfig = {
   },
   cookies: {
     sessionToken: {
-      name:
-        process.env.NODE_ENV === "production"
-          ? "__Secure-dekiru.session-token"
-          : "dekiru.session-token",
+      name: isHttpsProd
+        ? "__Secure-dekiru.session-token"
+        : "dekiru.session-token",
       options: {
         httpOnly: true,
         sameSite: "lax",
         path: "/",
-        secure: process.env.NODE_ENV === "production",
+        secure: isHttpsProd,
       },
     },
   },

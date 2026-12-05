@@ -1,4 +1,9 @@
 const isProd = process.env.NODE_ENV === "production";
+// Only enforce HTTPS-only headers (HSTS & upgrade-insecure-requests) on real HTTPS deployments
+// (Vercel or AUTH_URL="https://..."), never when running `npm start` locally on http://localhost:3000
+const isHttpsProd =
+  isProd &&
+  (Boolean(process.env.VERCEL) || (process.env.AUTH_URL ?? "").startsWith("https://"));
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -18,7 +23,7 @@ const contentSecurityPolicy = [
   "media-src 'self' blob: data:",
   "worker-src 'self' blob:",
   "frame-src 'self' blob:",
-  ...(isProd ? ["upgrade-insecure-requests"] : []),
+  ...(isHttpsProd ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [
@@ -31,7 +36,7 @@ const securityHeaders = [
     value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
-  ...(isProd
+  ...(isHttpsProd
     ? [
         {
           key: "Strict-Transport-Security",

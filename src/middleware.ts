@@ -17,6 +17,10 @@ function isAlwaysPublicPage(pathname: string): boolean {
   return pathname === "/" || pathname === "/alphabet" || pathname.startsWith("/alphabet/");
 }
 
+const IS_HTTPS_PROD =
+  process.env.NODE_ENV === "production" &&
+  (Boolean(process.env.VERCEL) || (process.env.AUTH_URL ?? "").startsWith("https://"));
+
 function applySecurityHeaders(res: NextResponse): NextResponse {
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("X-Content-Type-Options", "nosniff");
@@ -25,7 +29,7 @@ function applySecurityHeaders(res: NextResponse): NextResponse {
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
   );
-  if (process.env.NODE_ENV === "production") {
+  if (IS_HTTPS_PROD) {
     res.headers.set(
       "Strict-Transport-Security",
       "max-age=63072000; includeSubDomains; preload"
@@ -34,10 +38,9 @@ function applySecurityHeaders(res: NextResponse): NextResponse {
   return res;
 }
 
-const SESSION_COOKIE_NAME =
-  process.env.NODE_ENV === "production"
-    ? "__Secure-dekiru.session-token"
-    : "dekiru.session-token";
+const SESSION_COOKIE_NAME = IS_HTTPS_PROD
+  ? "__Secure-dekiru.session-token"
+  : "dekiru.session-token";
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

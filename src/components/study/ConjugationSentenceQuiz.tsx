@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import confetti from "canvas-confetti";
 import {
   CheckCircle2,
@@ -19,6 +20,7 @@ import {
   Check,
   Languages,
   HelpCircle,
+  History,
 } from "lucide-react";
 import { FORM_GUIDES, FORM_KEYS, JlptLevel, VerbFormKey } from "@/data/conjugation";
 import {
@@ -29,9 +31,18 @@ import {
   getFormsForLevel,
   getPatternCountByFormForLevel,
   getPatternsForQuizSelection,
-  getQuizBankForLevel,
+  getQuizBankForLevels,
   getSentenceCountByForm,
+  hydrateQuestionsByIds,
 } from "@/data/conjugationSentenceQuiz";
+import {
+  ConjugationQuizHistoryEntry,
+  clearConjugationHistory,
+  deleteConjugationHistoryEntry,
+  loadConjugationHistory,
+  saveConjugationHistoryEntry,
+} from "@/lib/conjugationHistory";
+import { ConjugationHistoryPanel } from "@/components/study/ConjugationHistoryPanel";
 import { playSfx, speakJapanese } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
 
@@ -39,7 +50,7 @@ interface ConjugationSentenceQuizProps {
   groupFilter: "ALL" | "I" | "II" | "III";
 }
 
-type QuizPhase = "setup" | "quiz" | "summary";
+type QuizPhase = "setup" | "quiz" | "summary" | "history";
 
 interface AnsweredRecord {
   selectedIndex: number;
@@ -63,41 +74,37 @@ const SHORT_LABELS: Record<VerbFormKey, string> = {
   causativePassive: "SK–Bị động",
 };
 
+const ALL_JLPT_LEVELS: JlptLevel[] = ["N5", "N4", "N3", "N2"];
+
 const LEVEL_TIERS: Array<{
-  id: "ALL" | JlptLevel;
+  id: JlptLevel;
   label: string;
   desc: string;
-  activeClass: string;
+  checkBgClass: string;
 }> = [
   {
     id: "N5",
     label: "N5",
     desc: "Chỉ 5 thể cơ bản N5",
-    activeClass: "border-emerald-600 bg-emerald-600 text-white shadow-sm",
+    checkBgClass: "border-emerald-400 bg-emerald-400 text-zinc-950",
   },
   {
     id: "N4",
     label: "N4",
     desc: "Đủ 13 thể cấp N4",
-    activeClass: "border-sky-600 bg-sky-600 text-white shadow-sm",
+    checkBgClass: "border-sky-400 bg-sky-400 text-zinc-950",
   },
   {
     id: "N3",
     label: "N3",
     desc: "Mẫu trung cấp N3",
-    activeClass: "border-violet-600 bg-violet-600 text-white shadow-sm",
+    checkBgClass: "border-violet-400 bg-violet-400 text-zinc-950",
   },
   {
     id: "N2",
     label: "N2",
     desc: "Mẫu nâng cao N2",
-    activeClass: "border-rose-600 bg-rose-600 text-white shadow-sm",
-  },
-  {
-    id: "ALL",
-    label: "Tất cả",
-    desc: "Tổng hợp toàn bộ",
-    activeClass: "border-zinc-900 bg-zinc-900 text-white shadow-sm",
+    checkBgClass: "border-rose-400 bg-rose-400 text-zinc-950",
   },
 ];
 
@@ -123,9 +130,15 @@ function getLevelBadgeClass(lv: JlptLevel): string {
 
 export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuizProps) {
   const { addXp, speechRate } = useApp();
+  const { data: session, status: authStatus } = useSession();
 
-  // Setup state: default strictly to N5 so beginners never get mixed N4/N3/N2 sentences
-  const [levelFilter, setLevelFilter] = useState<"ALL" | JlptLevel>("N5");
+  const userScope = useMemo(
+    () => (authStatus === "authenticated" && session?.user?.id ? `user:${session.user.id}` : "guest"),
+    [authStatus, session?.user?.id]
+  );
+
+  // Setup state: multi-select JLPT levels (click to toggle ON/OFF, starts strictly at ["N5"])
+  const [selectedLevels, setSelectedLevels] = useState<JlptLevel[]>(["N5"]);
   const [selectedForms, setSelectedForms] = useState<VerbFormKey[]>([...N5_CORE_FORMS]);
   const [selectedPatterns, setSelectedPatterns] = useState<string[]>([]);
   const [questionCount, setQuestionCount] = useState<number>(20);
@@ -139,16 +152,35 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
   const [currentIdx, setCurrentIdx] = useState<number>(0);
   const [answers, setAnswers] = useState<Record<number, AnsweredRecord>>({});
   const [streak, setStreak] = useState<number>(0);
+  const [maxStreak, setMaxStreak] = useState<number>(0);
   const [isRetryWrongMode, setIsRetryWrongMode] = useState<boolean>(false);
 
-  const countByForm = useMemo(() => getSentenceCountByForm(levelFilter), [levelFilter]);
+  // Saved quiz history (user-scoped in localStorage)
+  const [historyEntries, setHistoryEntries] = useState<ConjugationQuizHistoryEntry[]>([]);
+  const quizStartedAtRef = useRef<number>(Date.now());
+  const savedCurrentRunRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (authStatus === "loading") return;
+    setHistoryEntries(loadConjugationHistory(userScope));
+  }, [authStatus, userScope]);
+
+  const isAllLevelsSelected = selectedLevels.length === ALL_JLPT_LEVELS.length;
+  const selectedLevelsLabel = useMemo(() => {
+    if (isAllLevelsSelected) return "Tất cả 4 cấp";
+    return [...selectedLevels]
+      .sort((a, b) => ALL_JLPT_LEVELS.indexOf(a) - ALL_JLPT_LEVELS.indexOf(b))
+      .join(" + ");
+  }, [isAllLevelsSelected, selectedLevels]);
+
+  const countByForm = useMemo(() => getSentenceCountByForm(selectedLevels), [selectedLevels]);
   const patternCountByForm = useMemo(
-    () => getPatternCountByFormForLevel(levelFilter),
-    [levelFilter]
+    () => getPatternCountByFormForLevel(selectedLevels),
+    [selectedLevels]
   );
   const availableFormsForLevel = useMemo(
-    () => getFormsForLevel(levelFilter),
-    [levelFilter]
+    () => getFormsForLevel(selectedLevels),
+    [selectedLevels]
   );
 
   const countByLevel = useMemo<Record<"ALL" | JlptLevel, number>>(
@@ -162,42 +194,67 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
     []
   );
 
-  // Switch JLPT level strictly: automatically prune/sync forms to only forms valid for that level
-  const handleSelectLevel = (nextLevel: "ALL" | JlptLevel) => {
-    setLevelFilter(nextLevel);
-    setSelectedPatterns([]);
-    const validForms = getFormsForLevel(nextLevel);
-    if (nextLevel === "N5") {
-      setSelectedForms([...validForms]);
-      return;
-    }
-    setSelectedForms((prev) => {
-      const kept = prev.filter((f) => validForms.includes(f));
-      return kept.length > 0 ? kept : [...validForms];
-    });
-  };
-
-  // Exact grammar patterns available for current (levelFilter + selectedForms)
-  const availablePatterns = useMemo(
-    () => getPatternsForQuizSelection(levelFilter, selectedForms),
-    [levelFilter, selectedForms]
+  const selectedLevelBankTotal = useMemo(
+    () => getQuizBankForLevels(selectedLevels).length,
+    [selectedLevels]
   );
 
-  // Available unique curated sentences for current strict level + forms + optional pattern filter
+  // Multi-select toggle for JLPT levels: click again to deselect (always keeps >= 1 level active)
+  const toggleLevel = (lv: JlptLevel) => {
+    const exists = selectedLevels.includes(lv);
+    if (exists && selectedLevels.length === 1) return; // Keep at least 1 active level
+
+    const next = exists
+      ? selectedLevels.filter((item) => item !== lv)
+      : [...selectedLevels, lv].sort(
+          (a, b) => ALL_JLPT_LEVELS.indexOf(a) - ALL_JLPT_LEVELS.indexOf(b)
+        );
+
+    const validForms = getFormsForLevel(next);
+    const keptForms = selectedForms.filter((f) => validForms.includes(f));
+
+    setSelectedPatterns([]);
+    setSelectedLevels(next);
+    setSelectedForms(keptForms.length > 0 ? keptForms : [...validForms]);
+  };
+
+  const toggleAllLevels = () => {
+    setSelectedPatterns([]);
+    if (isAllLevelsSelected) {
+      setSelectedLevels(["N5"]);
+      setSelectedForms([...N5_CORE_FORMS]);
+    } else {
+      setSelectedLevels([...ALL_JLPT_LEVELS]);
+      setSelectedForms([...FORM_KEYS]);
+    }
+  };
+
+  // Exact grammar patterns available for current (selectedLevels + selectedForms)
+  const availablePatterns = useMemo(
+    () => getPatternsForQuizSelection(selectedLevels, selectedForms),
+    [selectedLevels, selectedForms]
+  );
+
+  // Available unique curated sentences for current strict levels + forms + optional pattern filter
   const availablePoolCount = useMemo(() => {
     const formSet = new Set(selectedForms);
     const patternSet = selectedPatterns.length > 0 ? new Set(selectedPatterns) : null;
-    const levelBank = getQuizBankForLevel(levelFilter);
+    const levelBank = getQuizBankForLevels(selectedLevels);
 
     const matching = levelBank.filter((item) => {
       if (!formSet.has(item.form)) return false;
-      if (patternSet && !patternSet.has(`${item.form}::${item.pattern}`)) return false;
+      if (
+        patternSet &&
+        !patternSet.has(`${item.form}::${item.level}::${item.pattern}`)
+      ) {
+        return false;
+      }
       return true;
     });
     if (groupFilter === "ALL") return matching.length;
     const groupFiltered = matching.filter((item) => item.verbGroup === groupFilter);
     return groupFiltered.length > 0 ? groupFiltered.length : matching.length;
-  }, [selectedForms, selectedPatterns, groupFilter, levelFilter]);
+  }, [selectedForms, selectedPatterns, groupFilter, selectedLevels]);
 
   const effectiveCount = Math.min(questionCount, availablePoolCount);
 
@@ -229,7 +286,7 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
           selectedForms,
           questionCount,
           groupFilter,
-          levelFilter,
+          selectedLevels,
           selectedPatterns
         );
       if (nextQuestions.length === 0) return;
@@ -237,10 +294,22 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
       setCurrentIdx(0);
       setAnswers({});
       setStreak(0);
+      setMaxStreak(0);
       setIsRetryWrongMode(retryWrong);
+      quizStartedAtRef.current = Date.now();
+      savedCurrentRunRef.current = false;
       setPhase("quiz");
     },
-    [groupFilter, levelFilter, questionCount, selectedForms, selectedPatterns]
+    [groupFilter, selectedLevels, questionCount, selectedForms, selectedPatterns]
+  );
+
+  const handleRetryWrongIdsFromHistory = useCallback(
+    (ids: string[]) => {
+      const hydrated = hydrateQuestionsByIds(ids);
+      if (hydrated.length === 0) return;
+      startQuiz(hydrated, true);
+    },
+    [startQuiz]
   );
 
   const currentQ = questions[currentIdx];
@@ -262,6 +331,69 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
     (latestAnswers?: Record<number, AnsweredRecord>) => {
       const map = latestAnswers ?? answers;
       const right = Object.values(map).filter((a) => a.isCorrect).length;
+      const totalAnswered = Object.keys(map).length;
+
+      // Persist finished attempt once into user-scoped history
+      if (!savedCurrentRunRef.current && questions.length > 0 && totalAnswered > 0) {
+        savedCurrentRunRef.current = true;
+        const formMap = new Map<VerbFormKey, { total: number; correct: number }>();
+        const levelsInRun = new Set<JlptLevel>();
+        const formsInRun = new Set<VerbFormKey>();
+
+        const snapshotItems = questions.map((q, idx) => {
+          levelsInRun.add(q.level);
+          formsInRun.add(q.form);
+          const rec = map[idx];
+          const fb = formMap.get(q.form) ?? { total: 0, correct: 0 };
+          fb.total += 1;
+          if (rec?.isCorrect) fb.correct += 1;
+          formMap.set(q.form, fb);
+
+          return {
+            id: q.id,
+            form: q.form,
+            level: q.level,
+            pattern: q.pattern,
+            beforeJp: q.beforeJp,
+            afterJp: q.afterJp,
+            answerJp: q.answerJp,
+            answerHira: q.answerHira,
+            fullHira: q.fullHira,
+            translationVi: q.translationVi,
+            explanation: q.explanation,
+            selectedJp: rec ? q.options[rec.selectedIndex]?.jp ?? null : null,
+            isCorrect: Boolean(rec?.isCorrect),
+          };
+        });
+
+        const entry: ConjugationQuizHistoryEntry = {
+          id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          completedAt: new Date().toISOString(),
+          levels: ALL_JLPT_LEVELS.filter((lv) => levelsInRun.has(lv)),
+          forms: FORM_KEYS.filter((fk) => formsInRun.has(fk)),
+          groupFilter,
+          isRetryWrongMode,
+          totalQuestions: questions.length,
+          answeredCount: totalAnswered,
+          correctCount: right,
+          scorePct: Math.round((right / questions.length) * 100),
+          maxStreak,
+          durationSeconds: Math.max(
+            1,
+            Math.round((Date.now() - quizStartedAtRef.current) / 1000)
+          ),
+          formBreakdown: Array.from(formMap.entries()).map(([form, st]) => ({
+            form,
+            total: st.total,
+            correct: st.correct,
+          })),
+          items: snapshotItems,
+        };
+
+        const updated = saveConjugationHistoryEntry(userScope, entry);
+        setHistoryEntries(updated);
+      }
+
       setPhase("summary");
       if (questions.length > 0 && right / questions.length >= 0.8) {
         confetti({
@@ -271,7 +403,7 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
         });
       }
     },
-    [answers, questions.length]
+    [answers, groupFilter, isRetryWrongMode, maxStreak, questions, userScope]
   );
 
   const handleSelectOption = useCallback(
@@ -280,7 +412,11 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
       const isCorrect = optIdx === currentQ.correctIndex;
       if (isCorrect) {
         playSfx("correct");
-        setStreak((s) => s + 1);
+        setStreak((s) => {
+          const next = s + 1;
+          setMaxStreak((m) => Math.max(m, next));
+          return next;
+        });
         addXp(15);
       } else {
         playSfx("wrong");
@@ -352,55 +488,98 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
   }, [answers, questions]);
 
   // =========================================================================
-  // PHASE 1: SETUP SCREEN (01 JLPT Level -> 02 Forms & Patterns -> 03 Count)
+  // PHASE 4: QUIZ HISTORY SCREEN
+  // =========================================================================
+  if (phase === "history") {
+    return (
+      <ConjugationHistoryPanel
+        entries={historyEntries}
+        shortLabels={SHORT_LABELS}
+        onBackToSetup={() => setPhase("setup")}
+        onRetryWrongIds={handleRetryWrongIdsFromHistory}
+        onDeleteEntry={(entryId) =>
+          setHistoryEntries(deleteConjugationHistoryEntry(userScope, entryId))
+        }
+        onClearAll={() => {
+          clearConjugationHistory(userScope);
+          setHistoryEntries([]);
+        }}
+      />
+    );
+  }
+
+  // =========================================================================
+  // PHASE 1: SETUP SCREEN (01 Multi-select JLPT -> 02 Forms & Patterns -> 03 Count)
   // =========================================================================
   if (phase === "setup") {
     return (
       <div className="card-3d space-y-5 rounded-2xl p-5 sm:p-6">
-        {/* Step 01: Strict JLPT Level Bank Selector */}
+        {/* Step 01: Multi-select JLPT Level Bank Selector */}
         <div className="space-y-3 border-b border-zinc-200/80 pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="sera-aurora-text font-mono text-xs font-extrabold">01</span>
               <h2 className="sera-aurora-text text-sm font-black">
-                Chọn cấp độ JLPT (Ngân hàng phân cấp tách biệt từng N)
+                Chọn cấp độ JLPT (Bấm để chọn nhiều cấp • bấm lại để bỏ chọn)
               </h2>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-white">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              {levelFilter === "ALL"
-                ? `Đang mở: Tất cả (${SENTENCE_QUIZ_BANK.length} câu)`
-                : `Khóa chuẩn ${levelFilter} (${countByLevel[levelFilter]} câu • không trộn cấp khác)`}
-            </span>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-white">
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                Đang chọn: {selectedLevelsLabel} ({selectedLevelBankTotal} câu)
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setPhase("history")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-950"
+              >
+                <History className="h-3.5 w-3.5 text-violet-600" />
+                Lịch sử làm bài
+                <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-black text-zinc-800">
+                  {historyEntries.length}
+                </span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {LEVEL_TIERS.map((tier) => {
-              const active = levelFilter === tier.id;
+              const checked = selectedLevels.includes(tier.id);
               return (
                 <button
                   key={tier.id}
                   type="button"
-                  onClick={() => handleSelectLevel(tier.id)}
+                  onClick={() => toggleLevel(tier.id)}
                   className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all ${
-                    active
-                      ? tier.activeClass
+                    checked
+                      ? "border-zinc-900 bg-zinc-900 text-white shadow-sm"
                       : "border-zinc-200/90 bg-white/90 text-zinc-700 hover:border-zinc-400 hover:bg-white"
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-1">
-                    <span className="text-sm font-black">{tier.label}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-black">{tier.label}</span>
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-bold ${
+                          checked ? "bg-white/15 text-white" : "bg-zinc-100 text-zinc-600"
+                        }`}
+                      >
+                        {countByLevel[tier.id]} câu
+                      </span>
+                    </div>
                     <span
-                      className={`rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-bold ${
-                        active ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600"
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                        checked ? tier.checkBgClass : "border-zinc-300 bg-white"
                       }`}
                     >
-                      {countByLevel[tier.id]} câu
+                      {checked && <Check className="h-3 w-3 stroke-[3]" />}
                     </span>
                   </div>
                   <p
-                    className={`mt-0.5 text-[10.5px] font-semibold ${
-                      active ? "text-white/90" : "text-zinc-400"
+                    className={`mt-1 text-[10.5px] font-semibold ${
+                      checked ? "text-zinc-300" : "text-zinc-400"
                     }`}
                   >
                     {tier.desc}
@@ -408,16 +587,56 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
                 </button>
               );
             })}
+
+            {/* Select All 4 Levels Toggle Card */}
+            <button
+              type="button"
+              onClick={toggleAllLevels}
+              className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all ${
+                isAllLevelsSelected
+                  ? "border-zinc-900 bg-zinc-900 text-white shadow-sm"
+                  : "border-zinc-200/90 bg-white/90 text-zinc-700 hover:border-zinc-400 hover:bg-white"
+              }`}
+            >
+              <div className="flex w-full items-center justify-between gap-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm font-black">Tất cả</span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-bold ${
+                      isAllLevelsSelected ? "bg-white/15 text-white" : "bg-zinc-100 text-zinc-600"
+                    }`}
+                  >
+                    {countByLevel.ALL} câu
+                  </span>
+                </div>
+                <span
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                    isAllLevelsSelected
+                      ? "border-amber-400 bg-amber-400 text-zinc-950"
+                      : "border-zinc-300 bg-white"
+                  }`}
+                >
+                  {isAllLevelsSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                </span>
+              </div>
+              <p
+                className={`mt-1 text-[10.5px] font-semibold ${
+                  isAllLevelsSelected ? "text-zinc-300" : "text-zinc-400"
+                }`}
+              >
+                Chọn cả 4 cấp độ
+              </p>
+            </button>
           </div>
         </div>
 
-        {/* Step 02: Multi-select Verb Forms & Exact Patterns for Selected Level */}
+        {/* Step 02: Multi-select Verb Forms & Exact Patterns for Selected Levels */}
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="sera-aurora-text font-mono text-xs font-extrabold">02</span>
               <h2 className="sera-aurora-text text-sm font-black">
-                Chọn thể động từ thuộc {levelFilter === "ALL" ? "tất cả cấp" : `cấp ${levelFilter}`} (
+                Chọn thể động từ thuộc {selectedLevelsLabel} (
                 {selectedForms.length}/{availableFormsForLevel.length} thể)
               </h2>
             </div>
@@ -436,19 +655,19 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
                     : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 hover:text-zinc-950"
                 }`}
               >
-                Chọn đủ {availableFormsForLevel.length} thể{" "}
-                {levelFilter === "ALL" ? "" : levelFilter}
+                Chọn đủ {availableFormsForLevel.length} thể
               </button>
 
               <button
                 type="button"
                 onClick={() => {
-                  setLevelFilter("N5");
+                  setSelectedLevels(["N5"]);
                   setSelectedPatterns([]);
                   setSelectedForms([...N5_CORE_FORMS]);
                 }}
                 className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                  levelFilter === "N5" &&
+                  selectedLevels.length === 1 &&
+                  selectedLevels[0] === "N5" &&
                   selectedForms.length === N5_CORE_FORMS.length &&
                   N5_CORE_FORMS.every((f) => selectedForms.includes(f))
                     ? "border-emerald-600 bg-emerald-600 text-white"
@@ -461,12 +680,13 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
               <button
                 type="button"
                 onClick={() => {
-                  setLevelFilter("N4");
+                  setSelectedLevels(["N4"]);
                   setSelectedPatterns([]);
                   setSelectedForms([...N4_ADVANCED_FORMS]);
                 }}
                 className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                  levelFilter === "N4" &&
+                  selectedLevels.length === 1 &&
+                  selectedLevels[0] === "N4" &&
                   selectedForms.length === N4_ADVANCED_FORMS.length &&
                   N4_ADVANCED_FORMS.every((f) => selectedForms.includes(f))
                     ? "border-sky-600 bg-sky-600 text-white"
@@ -544,9 +764,7 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11.5px] font-bold text-zinc-700">
                   Các mẫu câu thuộc{" "}
-                  <span className="font-black text-zinc-950">
-                    {levelFilter === "ALL" ? "Tất cả cấp" : `cấp ${levelFilter}`}
-                  </span>{" "}
+                  <span className="font-black text-zinc-950">{selectedLevelsLabel}</span>{" "}
                   trong đề ({availablePatterns.length} mẫu
                   {selectedPatterns.length > 0
                     ? ` • đang lọc ${selectedPatterns.length} mẫu`
@@ -566,7 +784,7 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
 
               <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto pr-1">
                 {availablePatterns.map((item) => {
-                  const key = `${item.form}::${item.pattern}`;
+                  const key = `${item.form}::${item.level}::${item.pattern}`;
                   const picked = selectedPatterns.includes(key);
                   return (
                     <button
@@ -777,6 +995,13 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
             </button>
             <button
               type="button"
+              onClick={() => setPhase("history")}
+              className="btn-3d-white px-4 py-2 text-xs sm:text-sm"
+            >
+              <History className="h-4 w-4 text-violet-600" /> Lịch sử ({historyEntries.length})
+            </button>
+            <button
+              type="button"
               onClick={() => setPhase("setup")}
               className="btn-3d-sky px-4 py-2 text-xs sm:text-sm"
             >
@@ -952,12 +1177,12 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
           </span>
           <span
             className={`rounded-lg border px-2.5 py-1 text-xs font-black ${
-              levelFilter === "ALL"
-                ? "border-zinc-200 bg-zinc-100 text-zinc-700"
-                : getLevelBadgeClass(levelFilter)
+              selectedLevels.length === 1
+                ? getLevelBadgeClass(selectedLevels[0])
+                : "border-zinc-200 bg-zinc-100 text-zinc-800"
             }`}
           >
-            {levelFilter === "ALL" ? "Tất cả cấp" : `Chỉ cấp ${levelFilter}`}
+            {selectedLevelsLabel}
           </span>
           <span className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-bold text-zinc-700">
             Đúng: {correctCount}/{questions.length}

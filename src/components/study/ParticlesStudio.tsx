@@ -233,19 +233,11 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
       <div className="card-3d space-y-4 rounded-2xl p-4 sm:p-5">
         {/* Header + Sub-tabs */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/80 pb-3.5">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="sera-aurora-text font-mono text-xs font-extrabold">01</span>
-              <h2 className="sera-aurora-text text-sm font-black sm:text-base">
-                Tổng hợp Trợ từ tiếng Nhật đa cấp độ ({PARTICLE_ENTRIES.length} trợ từ •{" "}
-                {totalUsagesCount} cách dùng)
-              </h2>
-            </div>
-            <p className="mt-0.5 text-[11.5px] font-medium text-zinc-500">
-              Chọn 1 hoặc nhiều cấp JLPT — trợ từ dùng chung nhiều cấp (như{" "}
-              <span className="font-jp font-bold text-zinc-800">に・で・を・が・は・と・の・も</span>)
-              tự động hiển thị đúng cách dùng của cấp bạn chọn và cho phép mở rộng cấp cao hơn khi cần.
-            </p>
+          <div className="flex items-center gap-2">
+            <span className="sera-aurora-text font-mono text-xs font-extrabold">01</span>
+            <h2 className="sera-aurora-text text-sm font-black sm:text-base">
+              Tổng hợp Trợ từ tiếng Nhật đa cấp độ
+            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-1 rounded-xl border border-zinc-200/90 bg-zinc-100/80 p-1 text-xs font-bold">

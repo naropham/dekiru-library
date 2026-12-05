@@ -15,7 +15,6 @@ import {
   RotateCcw,
   Shuffle,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   Trophy,
   Volume2,
@@ -421,7 +420,7 @@ export function TopicQuizRunner({
           <div className="flex items-center gap-2.5">
             <span className="sera-aurora-text font-mono text-xs font-extrabold">01</span>
             <h2 className="sera-aurora-text text-sm font-black">
-              Chọn cấp độ luyện trắc nghiệm — {topicLabel} (bấm nhiều cấp • bấm lại để bỏ)
+              Chọn cấp độ luyện trắc nghiệm — {topicLabel}
             </h2>
           </div>
 
@@ -557,12 +556,6 @@ export function TopicQuizRunner({
                 />
                 Hiện Romaji
               </label>
-              <span className="inline-flex items-center gap-1 text-zinc-500">
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                Ngân hàng đang chọn:{" "}
-                <strong className="text-zinc-900">{selectedLevels.join(" + ")}</strong> (
-                {filteredBank.length} câu)
-              </span>
             </div>
 
             <button

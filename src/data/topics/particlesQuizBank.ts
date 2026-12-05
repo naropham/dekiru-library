@@ -1,13 +1,14 @@
 import type { TopicQuizItem } from "./types";
+import { PARTICLE_QUIZ_BANK_PLUS } from "./particlesQuizBankPlus";
 
 /**
- * Ngân hàng 64 câu hỏi trắc nghiệm Trợ từ tiếng Nhật phân cấp rõ ràng:
- * - N5: 20 câu (trợ từ cốt lõi sơ cấp & phân biệt に/で/を/は/が/へ/と/の/も/から/まで/や/より/ね/よ)
- * - N4: 20 câu (までに, しか, のに, ので, で nguyên nhân/chất liệu, から chất liệu/tổ chức, に mục đích/tần suất/bị động, も nhấn mạnh, でも, し, ながら, とか, ばかり, と điều kiện)
- * - N3: 12 câu (こそ, さえ, さえ～ば, ばかり, ほど～ない, ば～ほど, くせに, きり, について, にとって, っけ, なんか)
- * - N2: 12 câu (に対して, をめぐって, にて, のみ, どころか, ものの, ばかりか, ですら, やら～やら, つつ, もん, とも)
+ * Ngân hàng 114 câu hỏi trắc nghiệm Trợ từ tiếng Nhật phân cấp rõ ràng:
+ * - N5: 35 câu
+ * - N4: 35 câu
+ * - N3: 22 câu
+ * - N2: 22 câu
  */
-export const PARTICLE_QUIZ_BANK: TopicQuizItem[] = [
+const PARTICLE_QUIZ_BANK_BASE: TopicQuizItem[] = [
   // =========================================================================
   // N5 (20 CÂU)
   // =========================================================================
@@ -1239,4 +1240,9 @@ export const PARTICLE_QUIZ_BANK: TopicQuizItem[] = [
     translationVi: "\"Tôi giao việc này cho bạn được không?\" \"Vâng, ổn ạ. Tôi chắc chắn sẽ làm thật tốt!\"",
     explanation: "Trợ từ cuối câu とも thể hiện sự khẳng định tự tin, chắc nịch ('chắc chắn chứ!').",
   },
+];
+
+export const PARTICLE_QUIZ_BANK: TopicQuizItem[] = [
+  ...PARTICLE_QUIZ_BANK_BASE,
+  ...PARTICLE_QUIZ_BANK_PLUS,
 ];

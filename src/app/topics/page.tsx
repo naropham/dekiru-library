@@ -14,17 +14,14 @@ import {
 } from "lucide-react";
 import type { JlptLevel } from "@/data/conjugation";
 import { TOPIC_METAS, type TopicId } from "@/data/topics/types";
-import {
-  PARTICLE_ENTRIES,
-  PARTICLE_QUIZ_BANK,
-  PARTICLE_VS_CARDS,
-} from "@/data/topics/particlesData";
+import { PARTICLE_QUIZ_BANK } from "@/data/topics/particlesData";
 import {
   TRANSITIVITY_PAIRS,
   TRANSITIVITY_QUIZ_BANK,
 } from "@/data/topics/transitivityData";
 import { KEIGO_ENTRIES, KEIGO_QUIZ_BANK } from "@/data/topics/keigoData";
 import { CONFUSABLE_ITEMS, CONFUSABLE_QUIZ_BANK } from "@/data/topics/confusablesData";
+import { ParticlesStudio } from "@/components/study/ParticlesStudio";
 import { TopicQuizRunner } from "@/components/study/TopicQuizRunner";
 import { speakJapanese } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
@@ -75,26 +72,6 @@ export default function TopicsPage() {
   };
 
   const normQuery = searchQuery.trim().toLowerCase();
-
-  const filteredParticles = useMemo(
-    () =>
-      PARTICLE_ENTRIES.filter((item) => {
-        if (!selectedLevels.includes(item.level)) return false;
-        if (!normQuery) return true;
-        return (
-          item.particle.toLowerCase().includes(normQuery) ||
-          item.reading.toLowerCase().includes(normQuery) ||
-          item.roleTitle.toLowerCase().includes(normQuery) ||
-          item.usage.toLowerCase().includes(normQuery)
-        );
-      }),
-    [selectedLevels, normQuery]
-  );
-
-  const filteredParticleVs = useMemo(
-    () => PARTICLE_VS_CARDS.filter((c) => selectedLevels.includes(c.level)),
-    [selectedLevels]
-  );
 
   const filteredTransitivity = useMemo(
     () =>
@@ -258,190 +235,48 @@ export default function TopicsPage() {
       ) : (
         /* MODE 2: REFERENCE & STUDY GUIDE */
         <div className="space-y-4">
-          {/* Shared Multi-Select Level & Search Filter Bar */}
-          <div className="card-3d flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-xs font-bold text-zinc-500">Cấp độ (chọn nhiều):</span>
-              {ALL_LEVELS.map((lv) => {
-                const supported = activeMeta.supportedLevels.includes(lv);
-                const checked = supported && selectedLevels.includes(lv);
-                return (
-                  <button
-                    key={lv}
-                    type="button"
-                    disabled={!supported}
-                    onClick={() => toggleLevel(lv)}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition-all ${
-                      !supported
-                        ? "cursor-not-allowed border-dashed border-zinc-200 bg-zinc-50 text-zinc-300"
-                        : checked
-                          ? "border-zinc-900 bg-zinc-900 text-white"
-                          : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
-                    }`}
-                  >
-                    {checked && <Check className="h-3 w-3 stroke-[3] text-emerald-400" />}
-                    {lv}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Tìm nhanh trong ${activeMeta.label}...`}
-                className="w-full rounded-xl border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs font-semibold text-zinc-800 outline-none focus:border-zinc-900"
-              />
-            </div>
-          </div>
-
-          {/* ===================================================== */}
-          {/* PILLAR 1: TRỢ TỪ (PARTICLES)                          */}
-          {/* ===================================================== */}
-          {activeTopic === "particles" && (
-            <div className="space-y-5">
-              <section className="card-3d space-y-3.5 rounded-2xl p-5">
-                <div className="flex items-center gap-2.5">
-                  <span className="sera-aurora-text font-mono text-xs font-extrabold">01</span>
-                  <h2 className="sera-aurora-text text-sm font-black">
-                    Hệ thống trợ từ cốt lõi ({filteredParticles.length} mục)
-                  </h2>
-                </div>
-
-                <div className="grid gap-3 md:grid-cols-2">
-                  {filteredParticles.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex flex-col justify-between space-y-2.5 rounded-xl border border-zinc-200/80 bg-white/90 p-4"
+          {/* PILLAR 1: DEDICATED MULTI-LEVEL PARTICLES STUDIO */}
+          {activeTopic === "particles" ? (
+            <ParticlesStudio showKana={showKana} />
+          ) : (
+            /* Shared Multi-Select Level & Search Filter Bar for Pillars 2, 3, 4 */
+            <div className="card-3d flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-xs font-bold text-zinc-500">Cấp độ (chọn nhiều):</span>
+                {ALL_LEVELS.map((lv) => {
+                  const supported = activeMeta.supportedLevels.includes(lv);
+                  const checked = supported && selectedLevels.includes(lv);
+                  return (
+                    <button
+                      key={lv}
+                      type="button"
+                      disabled={!supported}
+                      onClick={() => toggleLevel(lv)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition-all ${
+                        !supported
+                          ? "cursor-not-allowed border-dashed border-zinc-200 bg-zinc-50 text-zinc-300"
+                          : checked
+                            ? "border-zinc-900 bg-zinc-900 text-white"
+                            : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                      }`}
                     >
-                      <div className="space-y-1.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-jp rounded-lg bg-zinc-900 px-2.5 py-0.5 text-sm font-black text-white">
-                              {item.particle}
-                            </span>
-                            <span className="text-xs font-bold text-zinc-400">
-                              ({item.reading})
-                            </span>
-                            <span
-                              className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${getLevelBadgeClass(item.level)}`}
-                            >
-                              {item.level}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              speakJapanese(item.exampleHira, { rate: speechRate })
-                            }
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-900"
-                            title="Nghe ví dụ"
-                          >
-                            <Volume2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                      {checked && <Check className="h-3 w-3 stroke-[3] text-emerald-400" />}
+                      {lv}
+                    </button>
+                  );
+                })}
+              </div>
 
-                        <p className="text-xs font-black text-zinc-900">{item.roleTitle}</p>
-                        <p className="text-xs leading-relaxed text-zinc-600">{item.usage}</p>
-                        {item.tip && (
-                          <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900">
-                            💡 {item.tip}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="rounded-lg border border-zinc-100 bg-zinc-50/80 p-2.5">
-                        <p className="font-jp text-sm font-black text-zinc-900">
-                          {item.exampleJp}
-                        </p>
-                        {showKana && (
-                          <p className="font-jp mt-0.5 text-[11.5px] font-semibold text-sky-700">
-                            {item.exampleHira}
-                          </p>
-                        )}
-                        <p className="mt-0.5 text-xs font-medium text-zinc-600">
-                          {item.exampleVi}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              {filteredParticleVs.length > 0 && (
-                <section className="card-3d space-y-3.5 rounded-2xl p-5">
-                  <div className="flex items-center gap-2.5">
-                    <span className="sera-aurora-text font-mono text-xs font-extrabold">02</span>
-                    <h2 className="sera-aurora-text text-sm font-black">
-                      Đấu cặp trợ từ cực dễ nhầm ({filteredParticleVs.length} cặp)
-                    </h2>
-                  </div>
-
-                  <div className="grid gap-3 lg:grid-cols-2">
-                    {filteredParticleVs.map((card) => (
-                      <div
-                        key={card.id}
-                        className="space-y-3 rounded-xl border border-zinc-200/80 bg-white/95 p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-jp text-sm font-black text-zinc-950">
-                            {card.pair}
-                          </span>
-                          <span
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${getLevelBadgeClass(card.level)}`}
-                          >
-                            {card.level}
-                          </span>
-                        </div>
-                        <p className="text-xs font-semibold text-zinc-500">{card.summary}</p>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {[
-                            { side: card.left, tone: "border-emerald-200 bg-emerald-50/50" },
-                            { side: card.right, tone: "border-sky-200 bg-sky-50/50" },
-                          ].map(({ side, tone }) => (
-                            <div
-                              key={side.label}
-                              className={`space-y-1.5 rounded-xl border p-3 ${tone}`}
-                            >
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-[11.5px] font-black text-zinc-900">
-                                  {side.label}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    speakJapanese(side.exampleHira, { rate: speechRate })
-                                  }
-                                  className="rounded p-1 text-zinc-600 hover:bg-white"
-                                >
-                                  <Volume2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                              <p className="text-[11px] leading-relaxed text-zinc-600">
-                                {side.rule}
-                              </p>
-                              <p className="font-jp text-xs font-black text-zinc-900">
-                                {side.exampleJp}
-                              </p>
-                              {showKana && (
-                                <p className="font-jp text-[10.5px] font-medium text-sky-700">
-                                  {side.exampleHira}
-                                </p>
-                              )}
-                              <p className="text-[11px] font-medium text-zinc-600">
-                                {side.exampleVi}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
+              <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={`Tìm nhanh trong ${activeMeta.label}...`}
+                  className="w-full rounded-xl border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs font-semibold text-zinc-800 outline-none focus:border-zinc-900"
+                />
+              </div>
             </div>
           )}
 

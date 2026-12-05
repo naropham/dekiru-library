@@ -12,14 +12,86 @@ export interface TopicMeta {
   supportedLevels: JlptLevel[];
 }
 
+export type ParticleCategoryId =
+  | "case"
+  | "binding"
+  | "adverbial"
+  | "listing"
+  | "conjunctive"
+  | "sentence-end";
+
+export interface ParticleCategoryMeta {
+  id: ParticleCategoryId;
+  label: string;
+  jpLabel: string;
+  shortDesc: string;
+}
+
+export const PARTICLE_CATEGORIES: ParticleCategoryMeta[] = [
+  {
+    id: "case",
+    label: "Chỉ cách",
+    jpLabel: "格助詞",
+    shortDesc: "Xác định vai trò danh từ trong câu (chủ ngữ, tân ngữ, nơi chốn, thời gian…)",
+  },
+  {
+    id: "binding",
+    label: "Ràng buộc & Nhấn mạnh",
+    jpLabel: "係助詞",
+    shortDesc: "Chủ đề, tương phản, nhấn mạnh hay ràng buộc với phủ định cuối câu",
+  },
+  {
+    id: "adverbial",
+    label: "Mức độ & Giới hạn",
+    jpLabel: "副助詞",
+    shortDesc: "Chỉ phạm vi, mức độ, ước lượng, lặp lại thiên lệch",
+  },
+  {
+    id: "listing",
+    label: "Liệt kê & Lựa chọn",
+    jpLabel: "並立助詞",
+    shortDesc: "Nối song song các danh từ, hành động hoặc phương án chọn lựa",
+  },
+  {
+    id: "conjunctive",
+    label: "Nối mệnh đề & Trợ từ ghép",
+    jpLabel: "接続助詞・複合",
+    shortDesc: "Liên kết nguyên nhân, nghịch lý, điều kiện và mẫu ngữ pháp ghép",
+  },
+  {
+    id: "sentence-end",
+    label: "Cuối câu & Cảm thán",
+    jpLabel: "終助詞",
+    shortDesc: "Thể hiện thái độ, xác nhận, tự hỏi và sắc thái giao tiếp tự nhiên",
+  },
+];
+
+export interface ParticleUsage {
+  id: string;
+  level: JlptLevel;
+  title: string;
+  formula?: string;
+  explanation: string;
+  tip?: string;
+  exampleJp: string;
+  exampleHira: string;
+  exampleVi: string;
+}
+
 export interface ParticleEntry {
   id: string;
   particle: string;
   reading: string;
-  level: JlptLevel;
-  roleTitle: string;
-  usage: string;
-  tip?: string;
+  category: ParticleCategoryId;
+  coreSummary: string;
+  levels: JlptLevel[];
+  isCrossLevel: boolean;
+  usages: ParticleUsage[];
+}
+
+export interface ParticleVsSide {
+  label: string;
+  rule: string;
   exampleJp: string;
   exampleHira: string;
   exampleVi: string;
@@ -28,10 +100,10 @@ export interface ParticleEntry {
 export interface ParticleVsCard {
   id: string;
   pair: string;
-  level: JlptLevel;
+  levels: JlptLevel[];
   summary: string;
-  left: { label: string; rule: string; exampleJp: string; exampleHira: string; exampleVi: string };
-  right: { label: string; rule: string; exampleJp: string; exampleHira: string; exampleVi: string };
+  quickRule: string;
+  sides: ParticleVsSide[];
 }
 
 export interface TransitivityPair {

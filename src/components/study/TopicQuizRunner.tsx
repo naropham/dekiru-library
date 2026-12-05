@@ -140,6 +140,7 @@ export function TopicQuizRunner({
   );
 
   const [selectedLevels, setSelectedLevels] = useState<JlptLevel[]>([...supportedLevels]);
+  const [questionLimit, setQuestionLimit] = useState<number>(15);
   const [phase, setPhase] = useState<"setup" | "quiz" | "summary" | "history">("setup");
   const [showHiragana, setShowHiragana] = useState(true);
   const [showRomaji, setShowRomaji] = useState(false);
@@ -191,11 +192,20 @@ export function TopicQuizRunner({
     }
   };
 
+  const effectiveQuestionCount = useMemo(() => {
+    if (filteredBank.length === 0) return 0;
+    if (questionLimit <= 0) return filteredBank.length;
+    return Math.min(questionLimit, filteredBank.length);
+  }, [filteredBank.length, questionLimit]);
+
   const startQuiz = useCallback(
     (customItems?: TopicQuizItem[]) => {
       const source = customItems ?? filteredBank;
       if (source.length === 0) return;
-      const hydrated = shuffleArray(source).map(hydrateItem);
+      const shuffled = shuffleArray(source);
+      const sliced =
+        customItems || questionLimit <= 0 ? shuffled : shuffled.slice(0, questionLimit);
+      const hydrated = sliced.map(hydrateItem);
       setQuestions(hydrated);
       setCurrentIdx(0);
       setAnswers({});
@@ -204,7 +214,7 @@ export function TopicQuizRunner({
       savedRunRef.current = false;
       setPhase("quiz");
     },
-    [filteredBank]
+    [filteredBank, questionLimit]
   );
 
   const currentQ = questions[currentIdx];
@@ -499,42 +509,72 @@ export function TopicQuizRunner({
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/75 p-4">
-          <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-zinc-700">
-            <label className="inline-flex cursor-pointer items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={showHiragana}
-                onChange={(e) => setShowHiragana(e.target.checked)}
-                className="h-4 w-4 accent-zinc-900"
-              />
-              Hiện Hiragana
-            </label>
-            <label className="inline-flex cursor-pointer items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={showRomaji}
-                onChange={(e) => setShowRomaji(e.target.checked)}
-                className="h-4 w-4 accent-zinc-900"
-              />
-              Hiện Romaji
-            </label>
-            <span className="inline-flex items-center gap-1 text-zinc-500">
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-              Đang chọn: <strong className="text-zinc-900">{selectedLevels.join(" + ")}</strong> (
-              {filteredBank.length} câu)
-            </span>
-          </div>
+        <div className="space-y-3 rounded-xl border border-zinc-200/80 bg-zinc-50/75 p-4">
+          {filteredBank.length > 10 && (
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-zinc-200/70 pb-3">
+              <span className="mr-1 text-xs font-bold text-zinc-500">Số câu mỗi lượt:</span>
+              {[10, 15, 20, 30, 0].map((limit) => {
+                if (limit > 0 && limit >= filteredBank.length) return null;
+                const active =
+                  limit === 0
+                    ? questionLimit === 0 || questionLimit >= filteredBank.length
+                    : questionLimit === limit;
+                return (
+                  <button
+                    key={limit}
+                    type="button"
+                    onClick={() => setQuestionLimit(limit)}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition-all ${
+                      active
+                        ? "border-zinc-900 bg-zinc-900 text-white"
+                        : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                    }`}
+                  >
+                    {limit === 0 ? `Tất cả (${filteredBank.length} câu)` : `${limit} câu`}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-          <button
-            type="button"
-            disabled={filteredBank.length === 0}
-            onClick={() => startQuiz()}
-            className="btn-3d-meadow px-5 py-2.5 text-xs font-black sm:text-sm disabled:opacity-40"
-          >
-            <Shuffle className="h-4 w-4" />
-            Bắt đầu làm bài ({filteredBank.length} câu)
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-zinc-700">
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={showHiragana}
+                  onChange={(e) => setShowHiragana(e.target.checked)}
+                  className="h-4 w-4 accent-zinc-900"
+                />
+                Hiện Hiragana
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={showRomaji}
+                  onChange={(e) => setShowRomaji(e.target.checked)}
+                  className="h-4 w-4 accent-zinc-900"
+                />
+                Hiện Romaji
+              </label>
+              <span className="inline-flex items-center gap-1 text-zinc-500">
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                Ngân hàng đang chọn:{" "}
+                <strong className="text-zinc-900">{selectedLevels.join(" + ")}</strong> (
+                {filteredBank.length} câu)
+              </span>
+            </div>
+
+            <button
+              type="button"
+              disabled={effectiveQuestionCount === 0}
+              onClick={() => startQuiz()}
+              className="btn-3d-meadow px-5 py-2.5 text-xs font-black sm:text-sm disabled:opacity-40"
+            >
+              <Shuffle className="h-4 w-4" />
+              Bắt đầu làm bài ({effectiveQuestionCount} câu)
+            </button>
+          </div>
         </div>
       </div>
     );

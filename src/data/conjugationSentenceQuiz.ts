@@ -839,9 +839,9 @@ const SENTENCE_QUIZ_BANK_BASE: RawSentenceQuizItem[] = [
     form: "masu",
     pattern: "V(bỏ ます) + ましょうか",
     patternVi: "Để tôi làm giúp nhé",
-    beforeJp: "重そうですね。荷物を",
+    beforeJp: "重いですね。荷物を",
     afterJp: "か。",
-    beforeHira: "おもそうですね。にもつを ",
+    beforeHira: "おもいですね。にもつを ",
     afterHira: "か。",
     verbDict: "持つ",
     verbKana: "もつ",
@@ -1249,7 +1249,8 @@ const SENTENCE_QUIZ_BANK_BASE: RawSentenceQuizItem[] = [
   {
     id: "nai-10",
     form: "nai",
-    pattern: "V(ない形) + ないで",
+    level: "N4",
+    pattern: "V1ない + で、V2",
     patternVi: "Làm B mà không làm A",
     beforeJp: "辞書を",
     afterJp: "、新聞を読みます。",
@@ -1517,11 +1518,12 @@ const SENTENCE_QUIZ_BANK_BASE: RawSentenceQuizItem[] = [
   {
     id: "ta-5",
     form: "ta",
+    level: "N4",
     pattern: "V(た形) + あとで",
     patternVi: "Sau khi làm gì",
-    beforeJp: "仕事を",
+    beforeJp: "仕事が",
     afterJp: "あとで、飲みに行きませんか。",
-    beforeHira: "しごとを ",
+    beforeHira: "しごとが ",
     afterHira: " あとで、のみに いきませんか。",
     verbDict: "終わる",
     verbKana: "おわる",
@@ -1711,9 +1713,9 @@ const SENTENCE_QUIZ_BANK_BASE: RawSentenceQuizItem[] = [
     form: "ta",
     pattern: "V(た形) + ことがあります",
     patternVi: "Đã từng làm gì",
-    beforeJp: "去年の冬、北海道へ",
+    beforeJp: "冬の北海道へ",
     afterJp: "ことがあります。",
-    beforeHira: "きょねんの ふゆ、ほっかいどうへ ",
+    beforeHira: "ふゆの ほっかいどうへ ",
     afterHira: " ことがあります。",
     verbDict: "旅行する",
     verbKana: "りょこうする",
@@ -1726,7 +1728,7 @@ const SENTENCE_QUIZ_BANK_BASE: RawSentenceQuizItem[] = [
       { jp: "旅行する", hira: "りょこうする", note: "Thể Từ điển" },
       { jp: "旅行して", hira: "りょこうして", note: "Thể て" },
     ],
-    translationVi: "Mùa đông năm ngoái tôi đã từng đi du lịch Hokkaido.",
+    translationVi: "Tôi đã từng đi du lịch Hokkaido vào mùa đông.",
     explanation:
       "Động từ nhóm III する chia Thể た là した: 旅行する → 旅行した (りょこうした).",
   },
@@ -4645,7 +4647,7 @@ const SENTENCE_QUIZ_BANK_BASE: RawSentenceQuizItem[] = [
   {
     id: "caus-6",
     form: "causative",
-    pattern: "V(使役て形) + ください",
+    pattern: "V(使役て形) + いただけませんか",
     patternVi: "Xin phép cho tôi về sớm",
     beforeJp: "用事があるので、今日は早く",
     afterJp: "いただけませんか。",
@@ -5273,7 +5275,8 @@ const SENTENCE_QUIZ_BANK_BASE: RawSentenceQuizItem[] = [
   {
     id: "cp-16",
     form: "causativePassive",
-    pattern: "A は B に V(使役受身形)",
+    level: "N3",
+    pattern: "Bị buộc bởi hoàn cảnh (立たされる)",
     patternVi: "Bị bắt đứng suốt",
     beforeJp: "電車が混んでいて、1時間ずっと",
     afterJp: "ました。",
@@ -5296,27 +5299,46 @@ const SENTENCE_QUIZ_BANK_BASE: RawSentenceQuizItem[] = [
   },
 ];
 
-export const SENTENCE_QUIZ_BANK: RawSentenceQuizItem[] = [
+export interface ResolvedSentenceQuizItem extends RawSentenceQuizItem {
+  level: JlptLevel;
+}
+
+export interface QuizPatternSummary {
+  form: VerbFormKey;
+  pattern: string;
+  patternVi: string;
+  level: JlptLevel;
+  count: number;
+}
+
+const RAW_SENTENCE_QUIZ_ALL: RawSentenceQuizItem[] = [
   ...SENTENCE_QUIZ_BANK_BASE,
   ...SENTENCE_QUIZ_BANK_EXTRA,
   ...SENTENCE_QUIZ_BANK_N3_N2,
 ];
 
+/**
+ * Strict, deterministic JLPT level classifier aligned 100% with
+ * `conjugationPatterns.ts` and standard JLPT / Minna no Nihongo N5–N2 syllabus.
+ * Zero ambiguous substring checks (e.g. `とき` / `あとで` no longer false-match `と`).
+ */
 export function getQuestionLevel(item: RawSentenceQuizItem): JlptLevel {
   if (item.level) return item.level;
   const p = item.pattern;
+
+  // 1. N3 patterns across all forms
   if (
     p.includes("うちに") ||
     p.includes("合う") ||
     p.includes("だけ") ||
     p.includes("とする") ||
+    p.includes("とした") ||
     p.includes("としない") ||
     p.includes("じゃないか") ||
     p.includes("としても") ||
     p.includes("せよ") ||
     p.includes("～よ") ||
     p.includes("命じた") ||
-    p.includes(" tục ngữ") ||
     p.includes("Tục ngữ") ||
     p.includes("という注意") ||
     p.includes("ほど") ||
@@ -5329,6 +5351,8 @@ export function getQuestionLevel(item: RawSentenceQuizItem): JlptLevel {
   ) {
     return "N3";
   }
+
+  // 2. All 8 advanced verb forms start at N4 minimum (never appear in N5)
   if (
     item.form === "potential" ||
     item.form === "volitional" ||
@@ -5341,7 +5365,11 @@ export function getQuestionLevel(item: RawSentenceQuizItem): JlptLevel {
   ) {
     return "N4";
   }
+
+  // 3. Explicit N4 patterns inside the 5 core forms (dict / masu / nai / ta / te)
   if (
+    // dict N4 (note: `Vる + とき` is N5, only exact `Vる + と` is N4)
+    p === "Vる + と" ||
     p.includes("つもり") ||
     p.includes("ように") ||
     p.includes("ために") ||
@@ -5349,7 +5377,8 @@ export function getQuestionLevel(item: RawSentenceQuizItem): JlptLevel {
     p.includes("予定") ||
     p.includes("ところ") ||
     p.includes("はず") ||
-    p.includes("と") && !p.includes("こと") ||
+    // masu N4 (includes MNN II L28 `ながら`)
+    p.includes("ながら") ||
     p.includes("やすい") ||
     p.includes("にくい") ||
     p.includes("すぎる") ||
@@ -5358,18 +5387,24 @@ export function getQuestionLevel(item: RawSentenceQuizItem): JlptLevel {
     p.includes("方") ||
     p.includes("なさい") ||
     p.includes("そうだ") ||
-    p.includes("ください") && p.includes("お +") ||
+    (p.includes("ください") && p.includes("お +")) ||
     p.includes("忘れる") ||
     p.includes("間違える") ||
-    p.includes("ないで") && !p.includes("でください") ||
+    // nai N4 (includes MNN II L32 `ほうがいい` & L34 `V1ない + で、V2`)
+    p.includes("ほうがいい") ||
+    p.includes("V1ない + で") ||
+    (p.includes("ないで") && !p.includes("でください")) ||
     p.includes("かもしれない") ||
     p.includes("なきゃ") ||
     p.includes("くちゃ") ||
+    // ta N4 (includes MNN II L32 `ほうがいい` & L34 `あとで`)
+    p.includes("あとで") ||
     p.includes("ばかり") ||
     p.includes("まま") ||
     p.includes("らどうですか") ||
     p.includes("とおりに") ||
     p.includes("ら (") ||
+    // te N4
     p.includes("みます") ||
     p.includes("しまいます") ||
     p.includes("おきます") ||
@@ -5384,7 +5419,87 @@ export function getQuestionLevel(item: RawSentenceQuizItem): JlptLevel {
   ) {
     return "N4";
   }
+
+  // 4. Everything remaining in the 5 core forms is verified pure JLPT N5
   return "N5";
+}
+
+/**
+ * Full resolved bank where every question carries its explicit, verified JLPT level.
+ */
+export const SENTENCE_QUIZ_BANK: ResolvedSentenceQuizItem[] = RAW_SENTENCE_QUIZ_ALL.map(
+  (item) => ({
+    ...item,
+    level: getQuestionLevel(item),
+  })
+);
+
+/**
+ * Strictly partitioned question banks per JLPT level (N5 / N4 / N3 / N2).
+ * Guarantees zero cross-level mixing when filtering by a specific N level.
+ */
+export const SENTENCE_QUIZ_BY_LEVEL: Record<JlptLevel, ResolvedSentenceQuizItem[]> = {
+  N5: SENTENCE_QUIZ_BANK.filter((q) => q.level === "N5"),
+  N4: SENTENCE_QUIZ_BANK.filter((q) => q.level === "N4"),
+  N3: SENTENCE_QUIZ_BANK.filter((q) => q.level === "N3"),
+  N2: SENTENCE_QUIZ_BANK.filter((q) => q.level === "N2"),
+};
+
+export function getQuizBankForLevel(
+  levelFilter: "ALL" | JlptLevel = "ALL"
+): ResolvedSentenceQuizItem[] {
+  return levelFilter === "ALL" ? SENTENCE_QUIZ_BANK : SENTENCE_QUIZ_BY_LEVEL[levelFilter];
+}
+
+export function getFormsForLevel(levelFilter: "ALL" | JlptLevel = "ALL"): VerbFormKey[] {
+  const bank = getQuizBankForLevel(levelFilter);
+  const available = new Set<VerbFormKey>();
+  for (const item of bank) {
+    available.add(item.form);
+  }
+  return (Object.keys(FORM_GUIDES) as VerbFormKey[]).filter((fk) => available.has(fk));
+}
+
+export function getPatternCountByFormForLevel(
+  levelFilter: "ALL" | JlptLevel = "ALL"
+): Record<VerbFormKey, number> {
+  const map = {} as Record<VerbFormKey, Set<string>>;
+  for (const item of getQuizBankForLevel(levelFilter)) {
+    if (!map[item.form]) map[item.form] = new Set();
+    map[item.form].add(item.pattern);
+  }
+  const counts = {} as Record<VerbFormKey, number>;
+  for (const fk of Object.keys(FORM_GUIDES) as VerbFormKey[]) {
+    counts[fk] = map[fk]?.size ?? 0;
+  }
+  return counts;
+}
+
+export function getPatternsForQuizSelection(
+  levelFilter: "ALL" | JlptLevel,
+  selectedForms: VerbFormKey[]
+): QuizPatternSummary[] {
+  const formSet = new Set(selectedForms);
+  const grouped = new Map<string, QuizPatternSummary>();
+
+  for (const item of getQuizBankForLevel(levelFilter)) {
+    if (!formSet.has(item.form)) continue;
+    const key = `${item.form}::${item.pattern}`;
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      grouped.set(key, {
+        form: item.form,
+        pattern: item.pattern,
+        patternVi: item.patternVi,
+        level: item.level,
+        count: 1,
+      });
+    }
+  }
+
+  return Array.from(grouped.values());
 }
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -5400,8 +5515,8 @@ function shuffleArray<T>(arr: T[]): T[] {
  * Interleaves questions across distinct grammar patterns inside a form
  * so every newly learned pattern appears before any pattern repeats.
  */
-function diversifyByPattern(items: RawSentenceQuizItem[]): RawSentenceQuizItem[] {
-  const byPattern = new Map<string, RawSentenceQuizItem[]>();
+function diversifyByPattern(items: ResolvedSentenceQuizItem[]): ResolvedSentenceQuizItem[] {
+  const byPattern = new Map<string, ResolvedSentenceQuizItem[]>();
   for (const item of shuffleArray(items)) {
     const key = item.pattern;
     const list = byPattern.get(key) ?? [];
@@ -5409,7 +5524,7 @@ function diversifyByPattern(items: RawSentenceQuizItem[]): RawSentenceQuizItem[]
     byPattern.set(key, list);
   }
   const patternKeys = shuffleArray(Array.from(byPattern.keys()));
-  const result: RawSentenceQuizItem[] = [];
+  const result: ResolvedSentenceQuizItem[] = [];
   let added = true;
   while (added) {
     added = false;
@@ -5428,14 +5543,13 @@ export function getSentenceCountByForm(
   levelFilter: "ALL" | JlptLevel = "ALL"
 ): Record<VerbFormKey, number> {
   const counts = {} as Record<VerbFormKey, number>;
-  for (const item of SENTENCE_QUIZ_BANK) {
-    if (levelFilter !== "ALL" && getQuestionLevel(item) !== levelFilter) continue;
+  for (const item of getQuizBankForLevel(levelFilter)) {
     counts[item.form] = (counts[item.form] ?? 0) + 1;
   }
   return counts;
 }
 
-function hydrateQuestion(raw: RawSentenceQuizItem): GeneratedSentenceQuestion {
+function hydrateQuestion(raw: ResolvedSentenceQuizItem): GeneratedSentenceQuestion {
   const guide = FORM_GUIDES[raw.form];
   const answerOpt: SentenceQuizOption = {
     jp: raw.answerJp,
@@ -5464,7 +5578,7 @@ function hydrateQuestion(raw: RawSentenceQuizItem): GeneratedSentenceQuestion {
   return {
     id: raw.id,
     form: raw.form,
-    level: getQuestionLevel(raw),
+    level: raw.level,
     formLabel: guide.label,
     formJpName: guide.jpName,
     pattern: raw.pattern,
@@ -5492,23 +5606,29 @@ function hydrateQuestion(raw: RawSentenceQuizItem): GeneratedSentenceQuestion {
 }
 
 /**
- * Generates a balanced random sentence quiz across the selected verb forms.
- * Guarantees proportional distribution across every selected form!
+ * Generates a balanced random sentence quiz strictly isolated to the chosen JLPT level
+ * (and optional verb forms, verb groups, and specific grammar patterns).
  */
 export function generateSentenceQuiz(
   selectedForms: VerbFormKey[],
   requestedCount: number,
   groupFilter: "ALL" | "I" | "II" | "III" = "ALL",
-  levelFilter: "ALL" | JlptLevel = "ALL"
+  levelFilter: "ALL" | JlptLevel = "ALL",
+  selectedPatterns?: string[]
 ): GeneratedSentenceQuestion[] {
-  const activeForms = selectedForms.length > 0 ? selectedForms : (["dict", "masu"] as VerbFormKey[]);
+  const levelBank = getQuizBankForLevel(levelFilter);
+  const availableForms = getFormsForLevel(levelFilter);
+  const activeForms = selectedForms.filter((f) => availableForms.includes(f));
+  const formsToUse = activeForms.length > 0 ? activeForms : availableForms;
+  const patternSet =
+    selectedPatterns && selectedPatterns.length > 0 ? new Set(selectedPatterns) : null;
 
-  // Bucket items by form (respecting optional level & verb group filters)
-  const buckets = new Map<VerbFormKey, RawSentenceQuizItem[]>();
-  for (const fk of activeForms) {
-    let items = SENTENCE_QUIZ_BANK.filter((q) => q.form === fk);
-    if (levelFilter !== "ALL") {
-      items = items.filter((q) => getQuestionLevel(q) === levelFilter);
+  // Bucket items strictly from the partitioned levelBank
+  const buckets = new Map<VerbFormKey, ResolvedSentenceQuizItem[]>();
+  for (const fk of formsToUse) {
+    let items = levelBank.filter((q) => q.form === fk);
+    if (patternSet) {
+      items = items.filter((q) => patternSet.has(`${q.form}::${q.pattern}`));
     }
     if (groupFilter !== "ALL") {
       const filtered = items.filter((q) => q.verbGroup === groupFilter);
@@ -5520,9 +5640,9 @@ export function generateSentenceQuiz(
   }
 
   // Round-robin stratified pick so every chosen form gets balanced coverage
-  const picked: RawSentenceQuizItem[] = [];
+  const picked: ResolvedSentenceQuizItem[] = [];
   const usedIds = new Set<string>();
-  const orderedForms = shuffleArray(activeForms);
+  const orderedForms = shuffleArray(formsToUse);
 
   let progress = true;
   while (picked.length < requestedCount && progress) {

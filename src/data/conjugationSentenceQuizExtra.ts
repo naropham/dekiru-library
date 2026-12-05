@@ -11,6 +11,7 @@ export const SENTENCE_QUIZ_BANK_EXTRA: RawSentenceQuizItem[] = [
   {
     id: "dict-19",
     form: "dict",
+    level: "N5",
     pattern: "Vる + とき",
     patternVi: "Khi / Lúc sắp làm gì",
     beforeJp: "日本へ",
@@ -739,6 +740,7 @@ export const SENTENCE_QUIZ_BANK_EXTRA: RawSentenceQuizItem[] = [
   {
     id: "nai-23",
     form: "nai",
+    level: "N4",
     pattern: "V1ない + で、V2",
     patternVi: "Làm V2 mà không làm V1",
     beforeJp: "今朝は朝ごはんを",
@@ -887,6 +889,7 @@ export const SENTENCE_QUIZ_BANK_EXTRA: RawSentenceQuizItem[] = [
   {
     id: "ta-19",
     form: "ta",
+    level: "N5",
     pattern: "Vた + とき",
     patternVi: "Khi đã làm xong A",
     beforeJp: "家に",
@@ -1691,6 +1694,7 @@ export const SENTENCE_QUIZ_BANK_EXTRA: RawSentenceQuizItem[] = [
   {
     id: "vol-21",
     form: "volitional",
+    level: "N3",
     pattern: "V(意向形) + としたとき",
     patternVi: "Đúng lúc sắp sửa làm thì...",
     beforeJp: "ドアを",
@@ -3059,7 +3063,8 @@ export const SENTENCE_QUIZ_BANK_EXTRA: RawSentenceQuizItem[] = [
   {
     id: "cp-23",
     form: "causativePassive",
-    pattern: "A は B に V(使役受身形) — Nhóm I rút gọn",
+    level: "N3",
+    pattern: "Bị buộc bởi hoàn cảnh (歩かされる)",
     patternVi: "Bị bắt đi bộ rất xa",
     beforeJp: "バスが止まってしまって、家まで1時間も",
     afterJp: "ました。",

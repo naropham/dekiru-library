@@ -195,7 +195,7 @@ const FORM_PATTERNS_CORE: Record<VerbFormKey, VerbFormPattern[]> = {
     {
       pattern: "V(bỏ ます) + ながら",
       meaning: "Vừa làm A vừa làm B",
-      level: "N5",
+      level: "N4",
       explanation:
         "Diễn tả hai hành động do cùng một người thực hiện đồng thời. Hành động đứng SAU ながら là hành động chính, hành động đứng TRƯỚC ながら là hành động phụ đi kèm.",
       exampleJp: "音楽を聞きながら、勉強します。",
@@ -351,7 +351,7 @@ const FORM_PATTERNS_CORE: Record<VerbFormKey, VerbFormPattern[]> = {
     {
       pattern: "Vない + ほうがいいです",
       meaning: "Không nên làm gì (lời khuyên)",
-      level: "N5",
+      level: "N4",
       explanation:
         "Đưa ra lời khuyên tránh làm việc gì đó vì có hại hoặc không tốt. Đối lập với Vた + ほうがいいです (nên làm gì).",
       exampleJp: "夜遅くにコーヒーを飲まないほうがいいです。",
@@ -467,7 +467,7 @@ const FORM_PATTERNS_CORE: Record<VerbFormKey, VerbFormPattern[]> = {
     {
       pattern: "Vた + ほうがいいです",
       meaning: "Nên làm gì (lời khuyên mạnh)",
-      level: "N5",
+      level: "N4",
       explanation:
         "Khuyên đối phương nên làm việc gì đó vì tốt hơn. Chú ý: Trong khẳng định phải dùng Thể た (KHÔNG dùng Thể Từ điển) để câu tự nhiên đúng chuẩn ngữ pháp.",
       exampleJp: "風邪をひいていますから、早く寝たほうがいいですよ。",
@@ -477,7 +477,7 @@ const FORM_PATTERNS_CORE: Record<VerbFormKey, VerbFormPattern[]> = {
     {
       pattern: "Vた + あとで",
       meaning: "Sau khi làm gì",
-      level: "N5",
+      level: "N4",
       explanation:
         "Diễn tả hành động vế sau xảy ra sau khi hành động vế trước đã hoàn tất. Đối lập với Vる + 前に (trước khi) — luôn dùng Thể た kể cả khi cả câu ở tương lai.",
       exampleJp: "仕事が終わったあとで、飲みに行きませんか。",

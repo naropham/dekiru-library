@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Info,
   Layers,
   ListChecks,
   RotateCcw,
@@ -26,6 +27,10 @@ import {
   type N3VocabEntry,
   type N3VocabGroupId,
 } from "@/data/jlpt/n3VocabData";
+import {
+  N3_SYNONYM_DETAILS,
+  type N3SynonymDetail,
+} from "@/data/jlpt/n3VocabSynonymDetails";
 import {
   N3_VOCAB_MONDAI3_CONTEXT,
   N3_VOCAB_MONDAI4_SYNONYM,
@@ -141,6 +146,13 @@ export function N3VocabModule() {
   const [search, setSearch] = useState("");
   const [hideAnswers, setHideAnswers] = useState(false);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [hoveredSynonym, setHoveredSynonym] = useState<{
+    entry: N3VocabEntry;
+    detail: N3SynonymDetail;
+    x: number;
+    y: number;
+    placeAbove: boolean;
+  } | null>(null);
 
   // Quizlet state
   const [deck, setDeck] = useState<N3VocabEntry[]>(N3_VOCAB_ENTRIES);
@@ -176,15 +188,48 @@ export function N3VocabModule() {
 
   const visibleTableEntries = useMemo(() => {
     if (!normSearch) return groupFilteredEntries;
-    return groupFilteredEntries.filter(
-      (e) =>
+    return groupFilteredEntries.filter((e) => {
+      const synReading = N3_SYNONYM_DETAILS[e.id]?.reading ?? "";
+      return (
         e.word.includes(normSearch) ||
         e.reading.includes(normSearch) ||
         (e.synonymJp?.includes(normSearch) ?? false) ||
+        synReading.includes(normSearch) ||
         e.meaningVi.toLowerCase().includes(normSearch) ||
         e.exampleJp.includes(normSearch)
-    );
+      );
+    });
   }, [groupFilteredEntries, normSearch]);
+
+  // Dismiss floating synonym breakdown popover on scroll or view change
+  useEffect(() => {
+    if (!hoveredSynonym) return;
+    const onScroll = () => setHoveredSynonym(null);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [hoveredSynonym]);
+
+  useEffect(() => {
+    setHoveredSynonym(null);
+  }, [tab, groupFilter, search]);
+
+  const openSynonymPopover = (
+    entry: N3VocabEntry,
+    detail: N3SynonymDetail,
+    targetEl: HTMLElement
+  ) => {
+    const rect = targetEl.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const placeAbove = spaceBelow < 270 && rect.top > 270;
+    const clampedX = Math.min(Math.max(rect.left, 16), Math.max(16, window.innerWidth - 384));
+    setHoveredSynonym({
+      entry,
+      detail,
+      x: clampedX,
+      y: placeAbove ? rect.top - 10 : rect.bottom + 10,
+      placeAbove,
+    });
+  };
 
   // Sync Quizlet deck when group filter changes
   useEffect(() => {
@@ -425,11 +470,16 @@ export function N3VocabModule() {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-zinc-200/80 bg-white">
-            <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[800px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-zinc-200 bg-zinc-50/90 text-[11px] font-black uppercase text-zinc-500">
                   <th className="w-44 px-3 py-2.5">Từ vựng N3</th>
-                  <th className="w-48 px-3 py-2.5">Đồng nghĩa (＝)</th>
+                  <th className="w-60 px-3 py-2.5">
+                    Đồng nghĩa (＝)
+                    <span className="ml-1 font-semibold normal-case text-zinc-400">
+                      (di chuột xem cấu tạo)
+                    </span>
+                  </th>
                   <th className="w-44 px-3 py-2.5">Nghĩa tiếng Việt</th>
                   <th className="px-3 py-2.5">Ví dụ sát đề thi</th>
                 </tr>
@@ -437,6 +487,7 @@ export function N3VocabModule() {
               <tbody className="divide-y divide-zinc-100">
                 {visibleTableEntries.map((item) => {
                   const isHidden = hideAnswers && !revealedIds[item.id];
+                  const synDetail = N3_SYNONYM_DETAILS[item.id];
                   return (
                     <tr
                       key={item.id}
@@ -482,9 +533,59 @@ export function N3VocabModule() {
                             Bấm mở
                           </span>
                         ) : item.synonymJp ? (
-                          <span className="font-jp inline-block rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-black text-rose-800">
-                            ＝ {item.synonymJp}
-                          </span>
+                          <div className="flex items-start justify-between gap-1.5">
+                            <div
+                              tabIndex={synDetail ? 0 : undefined}
+                              onMouseEnter={(e) => {
+                                if (synDetail) openSynonymPopover(item, synDetail, e.currentTarget);
+                              }}
+                              onMouseLeave={() => setHoveredSynonym(null)}
+                              onFocus={(e) => {
+                                if (synDetail) openSynonymPopover(item, synDetail, e.currentTarget);
+                              }}
+                              onBlur={() => setHoveredSynonym(null)}
+                              onClick={(e) => {
+                                if (!hideAnswers && synDetail) {
+                                  e.stopPropagation();
+                                  if (hoveredSynonym?.entry.id === item.id) {
+                                    setHoveredSynonym(null);
+                                  } else {
+                                    openSynonymPopover(item, synDetail, e.currentTarget);
+                                  }
+                                }
+                              }}
+                              className={`group inline-block outline-none ${
+                                synDetail ? "cursor-help" : ""
+                              }`}
+                            >
+                              <span className="font-jp inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-black text-rose-800 transition-colors group-hover:border-rose-400 group-hover:bg-rose-100">
+                                <span>＝ {item.synonymJp}</span>
+                                {synDetail && (
+                                  <Info className="h-3 w-3 shrink-0 text-rose-500 opacity-75 group-hover:opacity-100" />
+                                )}
+                              </span>
+                              {synDetail && (
+                                <p className="font-jp mt-1 text-[11px] font-semibold leading-snug text-sky-700">
+                                  {synDetail.reading}
+                                </p>
+                              )}
+                            </div>
+                            {synDetail && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  speakJapanese(synDetail.reading.replace(/[（）・〜]/g, " "), {
+                                    rate: speechRate,
+                                  });
+                                }}
+                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-500 hover:border-rose-400 hover:text-rose-700"
+                                title="Nghe cụm đồng nghĩa"
+                              >
+                                <Volume2 className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-[11px] text-zinc-400">—</span>
                         )}
@@ -661,17 +762,57 @@ export function N3VocabModule() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200/80 pb-3">
-                      <span className="font-jp text-2xl font-black text-zinc-950">
-                        {currentCard.word}
-                      </span>
-                      {currentCard.synonymJp && (
-                        <span className="font-jp rounded-xl border border-rose-200 bg-rose-100 px-3 py-1 text-base font-black text-rose-900">
-                          ＝ {currentCard.synonymJp}
+                    <div className="flex flex-wrap items-start gap-2 border-b border-zinc-200/80 pb-3">
+                      <div>
+                        <span className="font-jp text-2xl font-black text-zinc-950">
+                          {currentCard.word}
                         </span>
+                        {currentCard.word !== currentCard.reading && (
+                          <p className="font-jp text-xs font-semibold text-zinc-500">
+                            {currentCard.reading}
+                          </p>
+                        )}
+                      </div>
+                      {currentCard.synonymJp && (
+                        <div>
+                          <span className="font-jp inline-block rounded-xl border border-rose-200 bg-rose-100 px-3 py-1 text-base font-black text-rose-900">
+                            ＝ {currentCard.synonymJp}
+                          </span>
+                          {N3_SYNONYM_DETAILS[currentCard.id] && (
+                            <p className="font-jp mt-0.5 px-1 text-xs font-bold text-sky-700">
+                              {N3_SYNONYM_DETAILS[currentCard.id].reading}
+                            </p>
+                          )}
+                        </div>
                       )}
                     </div>
                     <p className="text-base font-black text-zinc-950">{currentCard.meaningVi}</p>
+                    {N3_SYNONYM_DETAILS[currentCard.id] && (
+                      <div className="space-y-1.5 rounded-xl border border-rose-200/70 bg-rose-50/50 p-2.5 text-xs">
+                        <p className="text-[10.5px] font-black uppercase tracking-wide text-rose-800">
+                          Cấu tạo cụm đồng nghĩa & sắc thái
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {N3_SYNONYM_DETAILS[currentCard.id].parts.map((part, idx) => (
+                            <span
+                              key={`${currentCard.id}-part-${idx}`}
+                              className="inline-flex items-baseline gap-1 rounded-md border border-rose-200/80 bg-white px-2 py-0.5 text-[11px]"
+                            >
+                              <span className="font-jp font-black text-zinc-950">{part.part}</span>
+                              {part.reading && (
+                                <span className="font-jp font-semibold text-sky-700">
+                                  ({part.reading})
+                                </span>
+                              )}
+                              <span className="text-zinc-600">: {part.meaning}</span>
+                            </span>
+                          ))}
+                        </div>
+                        <p className="text-[11px] font-medium leading-relaxed text-zinc-700">
+                          {N3_SYNONYM_DETAILS[currentCard.id].meaningDetail}
+                        </p>
+                      </div>
+                    )}
                     {currentCard.tip && (
                       <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-950">
                         💡 {currentCard.tip}
@@ -883,6 +1024,76 @@ export function N3VocabModule() {
               )}
             </div>
           ) : null}
+        </div>
+      )}
+
+      {/* Floating Fixed Popover: Cấu tạo cụm đồng nghĩa & Nghĩa cụ thể */}
+      {hoveredSynonym && (
+        <div
+          style={{
+            left: `${hoveredSynonym.x}px`,
+            top: `${hoveredSynonym.y}px`,
+            transform: hoveredSynonym.placeAbove ? "translateY(-100%)" : "none",
+          }}
+          className="pointer-events-none fixed z-50 w-[368px] max-w-[calc(100vw-32px)] rounded-2xl border-2 border-zinc-900 bg-white/95 p-3.5 shadow-2xl backdrop-blur-md"
+        >
+          <div className="mb-2.5 flex items-start justify-between gap-2 border-b border-zinc-100 pb-2">
+            <div className="min-w-0">
+              <p className="font-jp text-base font-black text-rose-800">
+                ＝ {hoveredSynonym.entry.synonymJp}
+              </p>
+              <p className="font-jp text-xs font-bold text-sky-700">
+                {hoveredSynonym.detail.reading}
+              </p>
+            </div>
+            <span className="font-jp shrink-0 rounded-md bg-zinc-900 px-2 py-0.5 text-[11px] font-black text-white">
+              {hoveredSynonym.entry.word}
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            <div>
+              <p className="mb-1.5 text-[10px] font-black uppercase tracking-wider text-zinc-500">
+                Cấu tạo cụm từ
+              </p>
+              <div className="space-y-1.5">
+                {hoveredSynonym.detail.parts.map((part, idx) => (
+                  <div
+                    key={`${hoveredSynonym.entry.id}-pop-${idx}`}
+                    className="flex items-start gap-2 text-xs"
+                  >
+                    <span className="font-jp shrink-0 rounded-md bg-zinc-900 px-2 py-0.5 text-[11px] font-black text-white">
+                      {part.part}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {part.reading && (
+                          <span className="font-jp text-[11px] font-bold text-sky-700">
+                            {part.reading}
+                          </span>
+                        )}
+                        {part.hanViet && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-black uppercase text-amber-900">
+                            {part.hanViet}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] leading-snug text-zinc-700">{part.meaning}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-amber-200/80 bg-amber-50/90 p-2.5">
+              <p className="mb-0.5 text-[10px] font-black uppercase tracking-wider text-amber-900">
+                Nghĩa cụ thể & sắc thái
+              </p>
+              <p className="text-[11.5px] font-medium leading-relaxed text-zinc-800">
+                {hoveredSynonym.detail.meaningDetail}
+              </p>
+            </div>
+          </div>
         </div>
       )}
     </div>

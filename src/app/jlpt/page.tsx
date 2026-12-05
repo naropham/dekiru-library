@@ -9,16 +9,18 @@ import {
   EyeOff,
   FileText,
   GraduationCap,
+  Languages,
   Lock,
   Sparkles,
 } from "lucide-react";
 import type { JlptExamRoomLevel } from "@/data/jlpt/types";
 import { N3KanjiModule } from "@/components/jlpt/N3KanjiModule";
+import { N3VocabModule } from "@/components/jlpt/N3VocabModule";
 import { N3GrammarModule } from "@/components/jlpt/N3GrammarModule";
 import { N3ReadingModule } from "@/components/jlpt/N3ReadingModule";
 import { N3MockExamRunner } from "@/components/jlpt/N3MockExamRunner";
 
-type N3SectionId = "kanji" | "grammar" | "reading" | "mock";
+type N3SectionId = "kanji" | "vocab" | "grammar" | "reading" | "mock";
 
 const N3_SECTIONS: Array<{
   id: N3SectionId;
@@ -31,28 +33,35 @@ const N3_SECTIONS: Array<{
     id: "kanji",
     order: "01",
     label: "Kanji N3",
-    sub: "282 từ • Quizlet & 84 câu JLPT",
+    sub: "282 từ • Quizlet & 84 câu",
     icon: BookOpen,
   },
   {
-    id: "grammar",
+    id: "vocab",
     order: "02",
+    label: "Từ vựng N3",
+    sub: "92 từ tủ • Đồng nghĩa & Quizlet",
+    icon: Languages,
+  },
+  {
+    id: "grammar",
+    order: "03",
     label: "Ngữ pháp N3",
-    sub: "36 mẫu cốt lõi • ★ & Đục lỗ",
+    sub: "36 mẫu • ★ & Đục lỗ",
     icon: Sparkles,
   },
   {
     id: "reading",
-    order: "03",
+    order: "04",
     label: "Đọc hiểu N3",
     sub: "6 chiến thuật • 7 bài 4 dạng",
     icon: FileText,
   },
   {
     id: "mock",
-    order: "04",
+    order: "05",
     label: "Thi thử tổng hợp",
-    sub: "3 đề • 102 câu • 140p • 180 điểm",
+    sub: "3 đề • 102 câu • 140p • 180đ",
     icon: ClipboardCheck,
   },
 ];
@@ -114,9 +123,9 @@ export default function JlptExamRoomPage() {
           )}
         </div>
 
-        {/* 4 Stage Tabs inside N3 Exam Room */}
+        {/* 5 Stage Tabs inside N3 Exam Room */}
         {selectedLevel === "N3" && (
-          <div className="card-3d grid grid-cols-2 gap-1.5 rounded-xl p-1.5 lg:grid-cols-4">
+          <div className="card-3d grid grid-cols-2 gap-1.5 rounded-xl p-1.5 sm:grid-cols-3 lg:grid-cols-5">
             {N3_SECTIONS.map((sec) => {
               const Icon = sec.icon;
               const active = activeSection === sec.id;
@@ -191,6 +200,7 @@ export default function JlptExamRoomPage() {
       ) : (
         <>
           {activeSection === "kanji" && <N3KanjiModule />}
+          {activeSection === "vocab" && <N3VocabModule />}
           {activeSection === "grammar" && <N3GrammarModule showKana={showKana} />}
           {activeSection === "reading" && <N3ReadingModule showKana={showKana} />}
           {activeSection === "mock" && <N3MockExamRunner />}

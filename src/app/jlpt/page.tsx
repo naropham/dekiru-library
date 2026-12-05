@@ -31,7 +31,7 @@ const N3_SECTIONS: Array<{
     id: "kanji",
     order: "01",
     label: "Kanji N3",
-    sub: "282 từ trúng tủ • 30 câu JLPT",
+    sub: "282 từ • Quizlet & 84 câu JLPT",
     icon: BookOpen,
   },
   {

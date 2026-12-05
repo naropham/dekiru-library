@@ -10,9 +10,13 @@ export interface N3KanjiEntry {
   tip?: string;
 }
 
+export type N3KanjiTier = "top" | "mid" | "ext";
+
 export interface N3KanjiSentenceQuestion {
   id: string;
-  mondai: 1 | 2; // 1 = Đọc Kanji (漢字読み), 2 = Viết Kanji (表記)
+  mondai: 1 | 2; // 1 = Đọc Kanji (漢字読み), 2 = Viết/Chọn Kanji (表記)
+  tier?: N3KanjiTier;
+  sourceTag?: string;
   before: string;
   target: string; // Underlined word in sentence
   after: string;

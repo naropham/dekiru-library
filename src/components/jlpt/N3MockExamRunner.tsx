@@ -19,7 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { N3MockExamAttempt, N3ReadingPassage } from "@/data/jlpt/types";
-import { N3_KANJI_SENTENCE_QUESTIONS } from "@/data/jlpt/n3KanjiData";
+import { N3_KANJI_TIERED_EXAM_BANK } from "@/data/jlpt/n3KanjiExamBank";
 import {
   N3_CLOZE_PASSAGES,
   N3_GRAMMAR_MCQS,
@@ -70,8 +70,8 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 function buildExamPaper(mode: "standard" | "random"): UnifiedExamQuestion[] {
-  const m1Pool = N3_KANJI_SENTENCE_QUESTIONS.filter((q) => q.mondai === 1);
-  const m2Pool = N3_KANJI_SENTENCE_QUESTIONS.filter((q) => q.mondai === 2);
+  const m1Pool = N3_KANJI_TIERED_EXAM_BANK.filter((q) => q.mondai === 1);
+  const m2Pool = N3_KANJI_TIERED_EXAM_BANK.filter((q) => q.mondai === 2);
 
   const pickM1 = (mode === "random" ? shuffle(m1Pool) : m1Pool).slice(0, 6);
   const pickM2 = (mode === "random" ? shuffle(m2Pool) : m2Pool).slice(0, 4);

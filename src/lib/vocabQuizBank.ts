@@ -61,8 +61,8 @@ export const VOCAB_QUESTION_TYPE_META: Record<
     color: "bg-emerald-100 text-emerald-900 border-emerald-200",
   },
   same_category: {
-    label: "Phân loại & Lạc nhóm",
-    shortLabel: "Phân loại",
+    label: "Từ loại, Trường nghĩa & Trái nghĩa",
+    shortLabel: "Từ loại & Nghĩa",
     color: "bg-violet-100 text-violet-900 border-violet-200",
   },
 };
@@ -89,47 +89,342 @@ function cleanSurface(raw: string): string {
     .trim();
 }
 
-function detectWordKind(v: VocabItem): "verb" | "adj" | "noun" {
-  const k = v.kanji.trim();
+type WordClassId =
+  | "verb"
+  | "i_adj"
+  | "na_adj"
+  | "noun"
+  | "adverb"
+  | "time_counter"
+  | "greeting";
+
+type SemanticFieldId =
+  | "country"
+  | "food_drink"
+  | "place"
+  | "people"
+  | "body_health"
+  | "nature_weather"
+  | "transport"
+  | "hobby_sport"
+  | "item_clothing"
+  | "time_calendar"
+  | "color_taste"
+  | "animal";
+
+const WORD_CLASS_LABELS: Record<WordClassId, string> = {
+  verb: "Động từ",
+  i_adj: "Tính từ đuôi -i (い形容詞)",
+  na_adj: "Tính từ đuôi -na (な形容詞)",
+  noun: "Danh từ",
+  adverb: "Phó từ / Từ hỏi",
+  time_counter: "Thời gian / Lượng từ",
+  greeting: "Câu chào & Biểu đạt giao tiếp",
+};
+
+const SEMANTIC_FIELD_LABELS: Record<SemanticFieldId, string> = {
+  country: "Quốc gia & Ngôn ngữ",
+  food_drink: "Đồ ăn & Thức uống",
+  place: "Địa điểm & Cơ sở công cộng",
+  people: "Con người, Gia đình & Nghề nghiệp",
+  body_health: "Cơ thể & Sức khỏe",
+  nature_weather: "Thiên nhiên, Thời tiết & Mùa",
+  transport: "Phương tiện & Giao thông",
+  hobby_sport: "Sở thích, Thể thao & Giải trí",
+  item_clothing: "Trang phục & Đồ dùng",
+  time_calendar: "Thời gian & Lịch biểu",
+  color_taste: "Màu sắc & Hương vị",
+  animal: "Động vật",
+};
+
+const KNOWN_NA_ADJECTIVES = new Set([
+  "きれい", "綺麗", "有名", "元気", "静か", "にぎやか", "親切", "便利", "不便",
+  "好き", "大好き", "嫌い", "上手", "下手", "得意", "苦手", "大切", "大変",
+  "簡単", "複雑", "大丈夫", "丈夫", "丁寧", "素敵", "暇", "残念", "無理",
+  "特別", "新鮮", "安全", "危険", "自由", "同じ", "いろいろ", "まじめ", "変",
+  "必要", "重要", "豊富", "豊か", "立派", "快適", "不安", "得意", "熱心",
+]);
+
+const KNOWN_GREETINGS = [
+  "はじめまして", "よろしく", "すみません", "ありがとう", "こんにちは", "おはよう",
+  "こんばんは", "さようなら", "おやすみ", "こちらこそ", "そうですか", "はい", "いいえ",
+  "あのう", "失礼", "いらっしゃい", "ごちそうさま", "いただきます", "おつかれ",
+  "おめでとう", "ただいま", "おかえり", "いってき", "いってらっしゃい", "ごめん",
+  "わあ", "あ（っ）", "そうですね", "おねがいします", "お願いします",
+];
+
+const KNOWN_ADVERBS = new Set([
+  "いつ", "どこ", "どちら", "だれ", "誰", "何", "なに", "なん", "なぜ", "どうして",
+  "どう", "いかが", "どの", "どれ", "いくら", "いくつ", "とても", "あまり",
+  "ぜんぜん", "全然", "よく", "ときどき", "時々", "いつも", "もう", "まだ",
+  "すぐ", "すぐに", "ゆっくり", "だんだん", "たぶん", "きっと", "ぜひ", "もちろん",
+  "やっぱり", "やはり", "せっかく", "わざわざ", "絶対", "絶対に", "特に", "最近",
+  "少し", "ちょっと", "たくさん", "大勢", "ずいぶん", "かなり", "もっと", "一番",
+  "まず", "それから", "そして", "しかし", "でも", "だから", "それで", "ところが",
+  "たまに", "めったに", "ちょうど", "ほとんど", "はっきり", "うっかり", "そっと",
+  "たっぷり", "すっきり", "さっぱり", "しっかり", "だいたい", "およそ", "急に",
+]);
+
+const NON_I_ADJ_ENDINGS = [
+  "かい", "さい", "だい", "せい", "けい", "てい", "れい", "めい", "たい", "がい",
+  "まい", "はい", "ばい", "ない", "らい", "ざい", "しゃい", "じゅう", "いん",
+];
+
+function detectWordClass(v: VocabItem): WordClassId {
+  const raw = v.kanji.trim();
+  const surf = cleanSurface(raw);
+  const kana = cleanReadingBase(v.kana);
   const m = v.meaning.toLowerCase();
+
   if (
-    k.includes("［") ||
-    k.endsWith("ます") ||
-    k.endsWith("・する") ||
-    k.endsWith("する") ||
+    KNOWN_GREETINGS.some((g) => raw.includes(g) || kana.includes(g)) ||
+    m.includes("câu chào") ||
+    m.includes("thán phục") ||
+    m.includes("ngạc nhiên")
+  ) {
+    return "greeting";
+  }
+
+  if (
+    raw.includes("［") ||
+    raw.endsWith("ます") ||
+    raw.endsWith("・する") ||
+    raw.endsWith("する") ||
     m.includes("(nhóm 1)") ||
     m.includes("(nhóm 2)") ||
-    m.includes("(nhóm 3)")
+    m.includes("(nhóm 3)") ||
+    m.includes("động từ")
   ) {
     return "verb";
   }
-  if (k.includes("（な）") || k.includes("(な)")) {
-    return "adj";
-  }
+
   if (
-    k.endsWith("い") &&
-    v.kana.endsWith("い") &&
-    k.length <= 5 &&
-    !k.endsWith("かい") &&
-    !k.endsWith("さい") &&
-    !k.endsWith("だい") &&
-    !k.endsWith("せい") &&
-    !k.endsWith("けい") &&
-    !k.endsWith("てい") &&
-    !k.endsWith("れい") &&
-    !k.endsWith("めい") &&
-    !k.endsWith("たい") &&
-    !k.endsWith("がい")
+    raw.includes("（な）") ||
+    raw.includes("(な)") ||
+    KNOWN_NA_ADJECTIVES.has(surf) ||
+    KNOWN_NA_ADJECTIVES.has(kana)
   ) {
-    return "adj";
+    return "na_adj";
   }
+
+  if (
+    raw.startsWith("～") ||
+    raw.startsWith("〜") ||
+    /^(毎日|毎週|毎月|毎年|昨日|今日|明日|朝|昼|晩|夜|午前|午後|週末|半年|今朝|今晩|去年|今年|来年|先週|今週|来週|先月|今月|来月|季節|一昨日|明後日)$/.test(
+      surf
+    )
+  ) {
+    return "time_counter";
+  }
+
+  if (KNOWN_ADVERBS.has(surf) || KNOWN_ADVERBS.has(kana)) {
+    return "adverb";
+  }
+
+  if (
+    surf.endsWith("い") &&
+    kana.endsWith("い") &&
+    surf.length >= 2 &&
+    surf.length <= 6 &&
+    !NON_I_ADJ_ENDINGS.some((end) => kana.endsWith(end)) &&
+    !KNOWN_NA_ADJECTIVES.has(surf) &&
+    !KNOWN_NA_ADJECTIVES.has(kana)
+  ) {
+    return "i_adj";
+  }
+
   return "noun";
 }
+
+function detectWordKind(v: VocabItem): "verb" | "adj" | "noun" {
+  const cls = detectWordClass(v);
+  if (cls === "verb") return "verb";
+  if (cls === "i_adj" || cls === "na_adj") return "adj";
+  return "noun";
+}
+
+function detectSemanticField(v: VocabItem): SemanticFieldId | null {
+  const surf = cleanSurface(v.kanji);
+  const m = v.meaning.toLowerCase();
+
+  if (
+    /^(日本|アメリカ|イタリア|オーストラリア|韓国|タイ|中国|ロシア|ブラジル|ベトナム|フランス|イギリス|ドイツ|インド|英語|日本語|中国語|韓国語)$/.test(
+      surf
+    ) ||
+    /(quốc tịch|tiếng |nước (nhật|mỹ|ý|úc|hàn|thái|trung|nga|brazil|việt|pháp|anh|đức))/.test(m)
+  ) {
+    return "country";
+  }
+  if (
+    /(料理|魚|肉|茶|酒|米|卵|野菜|果物|弁当|牛乳|菓|牛肉|豚肉|鶏肉|紅茶|砂糖|塩|コーヒー|パン|ラーメン|刺身|親子丼|餃子|水|湯|ビール|ジュース|飯|味噌|醤油|豆腐|寿司|うどん|そば|ケーキ|りんご|みかん|カレー)/.test(
+      surf
+    ) ||
+    /(món ăn|thức ăn|đồ ăn|đồ uống|trà|rượu|thịt|cá |rau|trái cây|cơm|bánh|sữa|trứng|muối|đường cát|sủi cảo)/.test(
+      m
+    )
+  ) {
+    return "food_drink";
+  }
+  if (
+    /(高校|大学|学校|駅|店|銀行|郵便局|図書館|公園|病院|空港|市役所|役所|美術館|博物館|温泉|城|神社|寺|交番|寮|美容院|ホテル|スーパー|コンビニ|デパート|レストラン|部屋|玄関|教室|事務所|食堂|売場|喫煙所|駐輪場|会場|喫茶店|本屋|花屋|パン屋)/.test(
+      surf
+    ) ||
+    /(trường|nhà ga|ngân hàng|bưu điện|thư viện|công viên|bệnh viện|sân bay|bảo tàng|chùa|đền|ký túc xá|văn phòng|cửa hàng|khách sạn|siêu thị|nhà hàng|căn phòng)/.test(
+      m
+    )
+  ) {
+    return "place";
+  }
+  if (
+    /(学生|先生|教師|会社員|社員|家族|父|母|兄|姉|弟|妹|両親|夫|妻|息子|娘|友達|先輩|後輩|医者|警官|駅員|店員|客|祖父|祖母|奥さん|主人|男|女|子供|赤ちゃん|泥棒)/.test(
+      surf
+    ) ||
+    /(học sinh|sinh viên|giáo viên|nhân viên|gia đình|bố|mẹ|anh trai|chị gái|em trai|em gái|vợ|chồng|con trai|con gái|bạn bè|bác sĩ|cảnh sát|đàn anh|đàn em|khách hàng)/.test(
+      m
+    )
+  ) {
+    return "people";
+  }
+  if (
+    /(頭|体|目|口|耳|手|足|顔|髪|鼻|背|歯|肩|首|腕|指|胃|腹|腰|熱|風邪|薬|健康|栄養|睡眠|湿布|処方箋|体温|脂肪|歯医者|歯科|痛)/.test(
+      surf
+    ) ||
+    /(đau |sốt|cảm cúm|thuốc|sức khỏe|dinh dưỡng|dạ dày|cơ thể|khuôn mặt|mái tóc|cái răng|bàn tay|bàn chân|đôi vai|cánh tay|ngón tay)/.test(
+      m
+    )
+  ) {
+    return "body_health";
+  }
+  if (
+    /(花|山|川|海|空|天気|雨|雪|春|夏|秋|冬|桜|星|池|湖|林|森|風|地震|曇|晴|暑|寒|暖|涼|台風|温度|季節|景色|南極)/.test(
+      surf
+    ) ||
+    /(thời tiết|mùa (xuân|hè|thu|đông)|mưa|tuyết|nắng|nhiều mây|gió|động đất|núi|sông|biển|bầu trời|hoa anh đào|ngôi sao)/.test(
+      m
+    )
+  ) {
+    return "nature_weather";
+  }
+  if (
+    /(電車|バス|タクシー|新幹線|飛行機|自転車|船|地下鉄|車|切符|改札|信号|橋|道|交差点|横断|踏切|道路|線路|駐車場)/.test(
+      surf
+    ) ||
+    /(tàu điện|xe buýt|taxi|shinkansen|máy bay|xe đạp|tàu thủy|ô tô|vé tàu|cổng soát vé|đèn giao thông|ngã tư|cây cầu)/.test(
+      m
+    )
+  ) {
+    return "transport";
+  }
+  if (
+    /(スポーツ|サッカー|テニス|水泳|映画|音楽|読書|旅行|歌|漫画|釣り|相撲|将棋|野球|ギター|ピアノ|カラオケ|ゲーム|写真|絵|趣味|観覧車|観光|登山|祭り|楽器|試合)/.test(
+      surf
+    ) ||
+    /(thể thao|bóng đá|quần vợt|bơi lội|phim|âm nhạc|đọc sách|du lịch|truyện tranh|câu cá|sumo|bóng chày|sở thích|leo núi|lễ hội|nhạc cụ)/.test(
+      m
+    )
+  ) {
+    return "hobby_sport";
+  }
+  if (
+    /(服|靴|財布|傘|眼鏡|帽子|浴衣|洋服|腕時計|指輪|携帯|辞書|かばん|鍵|鉛筆|紙|袋|洗剤|鍋|皿|茶碗|花瓶|机|棚|鏡|毛糸|切手|地図|名刺|学生証|履歴書|パスポート|スーツケース)/.test(
+      surf
+    ) ||
+    /(quần áo|giày|chiếc ví|cái ô|kính mắt|mũ|đồng hồ|nhẫn|điện thoại|từ điển|chìa khóa|bút chì|túi|chất tẩy|cái nồi|cái đĩa|bát|bình hoa|cái bàn|cái kệ)/.test(
+      m
+    )
+  ) {
+    return "item_clothing";
+  }
+  if (
+    /(朝|昼|晩|夜|午前|午後|毎日|毎週|毎月|毎年|昨日|今日|明日|週末|半年|誕生日|大晦日|冬至|お盆|期間|期限|時間|～月|～日|～時|～分|～年|～週|～歳)/.test(
+      surf
+    ) ||
+    /(buổi (sáng|trưa|tối)|hôm qua|hôm nay|ngày mai|cuối tuần|sinh nhật|thời hạn|thời gian|hàng ngày|hàng tuần|hàng tháng)/.test(
+      m
+    )
+  ) {
+    return "time_calendar";
+  }
+  if (
+    /(白|黒|赤|青|緑|黄|茶色|甘い|辛い|苦い|酸っぱい|しょっぱい|濃い|薄い|おいしい|まずい)/.test(
+      surf
+    ) ||
+    /(màu (trắng|đen|đỏ|xanh|vàng|nâu)|vị |ngọt|cay|đắng|chua|mặn|đậm vị|nhạt|ngon)/.test(m)
+  ) {
+    return "color_taste";
+  }
+  if (/(犬|猫|鳥|虫|蚊|馬|牛|豚|鶏|ペット)/.test(surf) || /(con (chó|mèo|chim|muỗi|ngựa|bò|lợn|gà)|côn trùng)/.test(m)) {
+    return "animal";
+  }
+
+  return null;
+}
+
+const ANTONYM_PAIRS: Array<[string, string, string]> = [
+  ["大きい", "小さい", "to lớn ↔ nhỏ bé"],
+  ["高い", "安い", "đắt tiền ↔ rẻ tiền"],
+  ["高い", "低い", "cao ↔ thấp"],
+  ["新しい", "古い", "mới ↔ cũ"],
+  ["早い", "遅い", "sớm / nhanh ↔ muộn / chậm"],
+  ["速い", "遅い", "nhanh tốc độ ↔ chậm"],
+  ["多い", "少ない", "nhiều ↔ ít"],
+  ["広い", "狭い", "rộng ↔ hẹp / chật"],
+  ["明るい", "暗い", "sáng sủa ↔ tối tăm"],
+  ["暑い", "寒い", "nóng (thời tiết) ↔ lạnh (thời tiết)"],
+  ["熱い", "冷たい", "nóng (vật/nước) ↔ lạnh (vật/nước)"],
+  ["暖かい", "涼しい", "ấm áp ↔ mát mẻ"],
+  ["重い", "軽い", "nặng ↔ nhẹ"],
+  ["長い", "短い", "dài ↔ ngắn"],
+  ["近い", "遠い", "gần ↔ xa"],
+  ["強い", "弱い", "mạnh ↔ yếu"],
+  ["厚い", "薄い", "dày ↔ mỏng"],
+  ["濃い", "薄い", "đậm ↔ nhạt"],
+  ["固い", "柔らかい", "cứng ↔ mềm"],
+  ["上手", "下手", "giỏi ↔ kém"],
+  ["得意", "苦手", "sở trường ↔ sở đoản"],
+  ["好き", "嫌い", "thích ↔ ghét"],
+  ["便利", "不便", "tiện lợi ↔ bất tiện"],
+  ["安全", "危険", "an toàn ↔ nguy hiểm"],
+  ["簡単", "複雑", "đơn giản ↔ phức tạp"],
+  ["簡単", "難しい", "đơn giản ↔ khó"],
+  ["開ける", "閉める", "mở ra ↔ đóng lại"],
+  ["開きます", "閉まります", "mở ↔ đóng"],
+  ["入る", "出る", "đi vào ↔ đi ra"],
+  ["入ります", "出ます", "vào ↔ ra"],
+  ["乗る", "降りる", "lên xe ↔ xuống xe"],
+  ["乗ります", "降ります", "lên xe ↔ xuống xe"],
+  ["買う", "売る", "mua ↔ bán"],
+  ["買います", "売ります", "mua ↔ bán"],
+  ["貸す", "借りる", "cho mượn ↔ vay mượn"],
+  ["貸します", "借ります", "cho mượn ↔ vay mượn"],
+  ["始まる", "終わる", "bắt đầu ↔ kết thúc"],
+  ["増える", "減る", "tăng lên ↔ giảm đi"],
+  ["勝つ", "負ける", "thắng ↔ thua"],
+  ["起きる", "寝る", "thức dậy ↔ đi ngủ"],
+  ["起きます", "寝ます", "thức dậy ↔ đi ngủ"],
+  ["着る", "脱ぐ", "mặc vào ↔ cởi ra"],
+  ["着ます", "脱ぎます", "mặc vào ↔ cởi ra"],
+  ["押す", "引く", "đẩy / ấn ↔ kéo"],
+  ["上", "下", "bên trên ↔ bên dưới"],
+  ["右", "左", "bên phải ↔ bên trái"],
+  ["前", "後", "phía trước ↔ phía sau"],
+  ["中", "外", "bên trong ↔ bên ngoài"],
+  ["東", "西", "hướng Đông ↔ hướng Tây"],
+  ["南", "北", "hướng Nam ↔ hướng Bắc"],
+  ["男", "女", "nam ↔ nữ"],
+  ["朝", "夜", "buổi sáng ↔ ban đêm"],
+  ["昼", "夜", "ban ngày ↔ ban đêm"],
+  ["夏", "冬", "mùa hè ↔ mùa đông"],
+  ["春", "秋", "mùa xuân ↔ mùa thu"],
+  ["先輩", "後輩", "đàn anh/chị ↔ đàn em"],
+  ["出席", "欠席", "có mặt ↔ vắng mặt"],
+  ["輸入", "輸出", "nhập khẩu ↔ xuất khẩu"],
+];
 
 function kindLabelVi(kind: "verb" | "adj" | "noun"): string {
   if (kind === "verb") return "Động từ";
   if (kind === "adj") return "Tính từ";
-  return "Danh từ / Cụm từ";
+  return "Danh từ";
 }
 
 function displayWord(v: VocabItem): string {
@@ -140,12 +435,12 @@ function displayWord(v: VocabItem): string {
   return v.kanji;
 }
 
-const CONTEXT_TEMPLATES: Record<"verb" | "adj" | "noun", Array<(topic: string) => string>> = {
+const CONTEXT_TEMPLATES: Record<"verb" | "adj" | "noun", Array<() => string>> = {
   verb: [
     () => `毎日、忘れないように（　　　）のが大事です。`,
     () => `次の休みに友達と一緒に（　　　）つもりです。`,
     () => `先生に「気をつけて（　　　）」と言われました。`,
-    (t) => `【${t}】この場面では、まず（　　　）ことが必要です。`,
+    () => `この場面では、まず（　　　）ことが必要です。`,
     () => `時間がなかったので、急いで（　　　）ことにしました。`,
     () => `日本へ来てから、よく（　　　）ようになりました。`,
   ],
@@ -153,14 +448,14 @@ const CONTEXT_TEMPLATES: Record<"verb" | "adj" | "noun", Array<(topic: string) =
     () => `この町はとても（　　　）ので、みんなに人気があります。`,
     () => `思ったより（　　　）から、少し驚きました。`,
     () => `ここは少し（　　　）ですが、慣れれば大丈夫です。`,
-    (t) => `【${t}】実際に見てみたら、とても（　　　）と感じました。`,
+    () => `実際に見てみたら、とても（　　　）と感じました。`,
     () => `昨日はずいぶん（　　　）一日でした。`,
   ],
   noun: [
     () => `この（　　　）について、もう少し詳しく教えてください。`,
     () => `旅行の前に、必要な（　　　）を全部確認しておきました。`,
     () => `駅の前で友達と（　　　）の話をしました。`,
-    (t) => `【${t}】日本の生活では、この（　　　）をよく見かけます。`,
+    () => `日本の生活では、この（　　　）をよく見かけます。`,
     () => `明日の授業で使う（　　　）を忘れないでください。`,
     () => `初めての体験でしたが、（　　　）がとても印象に残りました。`,
   ],
@@ -180,7 +475,7 @@ const BANK_CACHE = new Map<string, VocabQuizQuestion[]>();
  * 5. Phân loại từ & Tìm từ lạc nhóm (40)
  */
 export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-v200`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-v201`;
   const cached = BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -215,22 +510,30 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
     return seededShuffle(out, rng);
   };
 
-  // Helper: same-POS + same-topic distractors for tricky questions
+  // Helper: same linguistic word-class + same real semantic field distractors for tricky questions
   const getSameKindDistractors = (target: VocabItem, useSurface = true): string[] => {
+    const tCls = detectWordClass(target);
     const tKind = detectWordKind(target);
-    const sameTopicSameKind = vocab.filter(
-      (v) => v.id !== target.id && v.pos === target.pos && detectWordKind(v) === tKind
+    const tField = detectSemanticField(target);
+    const sameField = tField
+      ? allBookVocab.filter(
+          (v) => v.kanji !== target.kanji && detectSemanticField(v) === tField
+        )
+      : [];
+    const sameExactClassLesson = vocab.filter(
+      (v) => v.id !== target.id && detectWordClass(v) === tCls
     );
     const sameKindLesson = vocab.filter(
-      (v) => v.id !== target.id && v.pos !== target.pos && detectWordKind(v) === tKind
+      (v) => v.id !== target.id && detectWordKind(v) === tKind
     );
     const sameKindBook = siblingVocab.filter(
-      (v) => v.kanji !== target.kanji && detectWordKind(v) === tKind
+      (v) => v.kanji !== target.kanji && detectWordClass(v) === tCls
     );
     const ordered = [
-      ...seededShuffle(sameTopicSameKind, rng),
+      ...seededShuffle(sameField, rng).slice(0, 12),
+      ...seededShuffle(sameExactClassLesson, rng),
       ...seededShuffle(sameKindLesson, rng),
-      ...seededShuffle(sameKindBook, rng).slice(0, 20),
+      ...seededShuffle(sameKindBook, rng).slice(0, 16),
       ...seededShuffle(vocab.filter((v) => v.id !== target.id), rng),
     ];
     return ordered.map((v) => (useSurface ? cleanSurface(v.kanji) : displayWord(v)));
@@ -295,7 +598,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
     const templates = CONTEXT_TEMPLATES[kind];
     const passageJp = realItem
       ? realItem.passageJp
-      : templates[(i + v.id.length) % templates.length](v.pos || lesson.titleVi);
+      : templates[(i + v.id.length) % templates.length]();
 
     const distractorList = isTricky
       ? getSameKindDistractors(v, true)
@@ -519,8 +822,22 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
     } else {
       const v = vocabForMeaning[i % vocabForMeaning.length];
       const surf = cleanSurface(v.kanji);
-      const sameTopicPeers = vocab.filter((o) => o.id !== v.id && o.pos === v.pos);
-      const peerMeanings = sameTopicPeers.map((o) => o.meaning);
+      const vField = detectSemanticField(v);
+      const vClass = detectWordClass(v);
+      const semanticPeers = vField
+        ? allBookVocab.filter(
+            (o) =>
+              o.kanji !== v.kanji &&
+              o.meaning !== v.meaning &&
+              detectSemanticField(o) === vField
+          )
+        : allBookVocab.filter(
+            (o) =>
+              o.kanji !== v.kanji &&
+              o.meaning !== v.meaning &&
+              detectWordClass(o) === vClass
+          );
+      const peerMeanings = semanticPeers.map((o) => o.meaning);
       const otherMeanings = seededShuffle(
         allBookVocab.filter((o) => o.id !== v.id && o.meaning !== v.meaning),
         rng
@@ -529,22 +846,23 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
         .map((o) => o.meaning);
 
       if (isTricky) {
-        // Tricky: 3 distractors from the EXACT SAME topic group so meanings look dangerously close!
+        // Tricky: 3 distractors from the SAME real semantic field or word class!
         const distractors = [...seededShuffle(peerMeanings, rng), ...otherMeanings];
         const { options, correctIndex } = buildShuffledOptions(v.meaning, distractors, rng);
+        const groupDesc = vField ? SEMANTIC_FIELD_LABELS[vField] : WORD_CLASS_LABELS[vClass];
         bank.push({
           id: `${cacheKey}-syn-${i + 1}`,
           type: "jlpt_synonym",
           typeLabel: VOCAB_QUESTION_TYPE_META.jlpt_synonym.label,
-          badge: "問題4 • Bẫy nghĩa cận chủ đề",
+          badge: "問題4 • Bẫy nghĩa cận trường nghĩa",
           isTricky: true,
-          trapNote: "4 nghĩa đều nằm trong cùng chủ đề của bài — rất dễ nhầm cặp từ đi cạnh nhau!",
-          prompt: `Trong ngữ cảnh chủ đề「${v.pos}」, từ gạch chân「${surf}」có nghĩa CHÍNH XÁC nào?`,
+          trapNote: `Cả 4 nghĩa đều thuộc cùng nhóm 「${groupDesc}」 — rất dễ nhầm sắc thái!`,
+          prompt: `Trong ngữ cảnh giao tiếp, từ gạch chân「${surf}」có nghĩa CHÍNH XÁC nhất là gì?`,
           passageJp: v.exampleJp || `この場面では【${surf}】という言葉を使います。`,
           audioText: v.exampleJp || v.kana,
           options,
           correctIndex,
-          explanation: `「${v.kanji}」(${v.kana}) mang nghĩa "${v.meaning}". Hãy phân biệt rõ với các từ cùng nhóm「${v.pos}」trong bài.`,
+          explanation: `「${v.kanji}」(${v.kana}) mang nghĩa "${v.meaning}" (${groupDesc}). Đừng nhầm với các từ cùng trường nghĩa trong 3 đáp án nhiễu.`,
         });
       } else {
         const distractors = otherMeanings;
@@ -649,114 +967,290 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
   }
 
   // =========================================================================
-  // 5. PHÂN LOẠI TỪ & TÌM TỪ LẠC NHÓM (40 CÂU = 20 CHUẨN + 20 BẪY)
+  // 5. PHÂN LOẠI THEO TỪ LOẠI, TRƯỜNG NGHĨA TỰ NHIÊN & TRÁI NGHĨA (40 CÂU = 20 CHUẨN + 20 BẪY)
+  // Không bao giờ phân loại theo mục/tiêu đề chia bài trong sách giáo khoa!
   // =========================================================================
-  const topicGroups = new Map<string, VocabItem[]>();
+  const wordClassMap = new Map<WordClassId, VocabItem[]>();
+  const bookWordClassMap = new Map<WordClassId, VocabItem[]>();
   for (const v of vocab) {
-    const key = v.pos?.trim() || "Chung";
-    const arr = topicGroups.get(key) ?? [];
+    const cls = detectWordClass(v);
+    const arr = wordClassMap.get(cls) ?? [];
     arr.push(v);
-    topicGroups.set(key, arr);
+    wordClassMap.set(cls, arr);
   }
-  const validTopics = Array.from(topicGroups.entries()).filter(([, items]) => items.length >= 2);
-  const richTopics = validTopics.filter(([, items]) => items.length >= 3);
+  for (const v of allBookVocab) {
+    const cls = detectWordClass(v);
+    const arr = bookWordClassMap.get(cls) ?? [];
+    arr.push(v);
+    bookWordClassMap.set(cls, arr);
+  }
 
-  const kindGroups = new Map<"verb" | "adj" | "noun", VocabItem[]>();
+  const semanticMap = new Map<SemanticFieldId, VocabItem[]>();
+  const bookSemanticMap = new Map<SemanticFieldId, VocabItem[]>();
   for (const v of vocab) {
-    const k = detectWordKind(v);
-    const arr = kindGroups.get(k) ?? [];
+    const f = detectSemanticField(v);
+    if (!f) continue;
+    const arr = semanticMap.get(f) ?? [];
     arr.push(v);
-    kindGroups.set(k, arr);
+    semanticMap.set(f, arr);
   }
-  const validKinds = Array.from(kindGroups.entries()).filter(([, items]) => items.length >= 2);
+  for (const v of allBookVocab) {
+    const f = detectSemanticField(v);
+    if (!f) continue;
+    const arr = bookSemanticMap.get(f) ?? [];
+    arr.push(v);
+    bookSemanticMap.set(f, arr);
+  }
+
+  const dedupBySurface = (list: VocabItem[]) =>
+    Array.from(new Map(list.map((x) => [cleanSurface(x.kanji), x])).values());
+
+  const validBookClasses = Array.from(bookWordClassMap.entries())
+    .map(([k, items]): [WordClassId, VocabItem[]] => [k, dedupBySurface(items)])
+    .filter(([, items]) => items.length >= 3);
+  const validLessonFields = Array.from(semanticMap.entries())
+    .map(([k, items]): [SemanticFieldId, VocabItem[]] => [k, dedupBySurface(items)])
+    .filter(([, items]) => items.length >= 2);
+  const validBookFields = Array.from(bookSemanticMap.entries())
+    .map(([k, items]): [SemanticFieldId, VocabItem[]] => [k, dedupBySurface(items)])
+    .filter(([, items]) => items.length >= 3);
+
+  // Build real antonym questions anchored to words from this lesson or book
+  const lessonSurfaceSet = new Set(vocab.map((v) => cleanSurface(v.kanji)));
+  const matchedAntonyms = ANTONYM_PAIRS.filter(
+    ([a, b]) => lessonSurfaceSet.has(a) || lessonSurfaceSet.has(b)
+  );
+  const antonymPool =
+    matchedAntonyms.length >= 4
+      ? matchedAntonyms
+      : [...matchedAntonyms, ...seededShuffle(ANTONYM_PAIRS, rng).slice(0, 12)];
+  const shuffledAntonyms = seededShuffle(antonymPool, rng);
+
+  const allClassLabels = Object.values(WORD_CLASS_LABELS);
+  const vocabForClassify = rotatedVocab(7);
 
   for (let i = 0; i < 40; i += 1) {
     const isTricky = i >= 20;
 
-    if (!isTricky && validTopics.length >= 2) {
-      const [topicName, members] = validTopics[i % validTopics.length];
-      const sh = seededShuffle(members, rng);
-      const anchor = sh[0];
-      const partner = sh[1];
-      const outsiders = seededShuffle(
-        vocab.filter((v) => (v.pos?.trim() || "Chung") !== topicName),
-        rng
-      ).map((v) => displayWord(v));
+    if (!isTricky) {
+      // STANDARD (20 questions):
+      // Even -> Identify real Japanese Word Class (Động từ / Tính từ -i / Tính từ -na / Danh từ / Phó từ...)
+      // Odd  -> Match word in SAME REAL SEMANTIC FIELD (Quốc gia / Đồ ăn / Địa điểm / Cơ thể / Giao thông...)
+      if (i % 2 === 0 || (validLessonFields.length === 0 && validBookFields.length === 0)) {
+        const v = vocabForClassify[i % vocabForClassify.length];
+        const cls = detectWordClass(v);
+        const correctLabel = WORD_CLASS_LABELS[cls];
+        const otherLabels = seededShuffle(
+          allClassLabels.filter((l) => l !== correctLabel),
+          rng
+        );
+        const { options, correctIndex } = buildShuffledOptions(correctLabel, otherLabels, rng);
+        bank.push({
+          id: `${cacheKey}-cat-${i + 1}`,
+          type: "same_category",
+          typeLabel: VOCAB_QUESTION_TYPE_META.same_category.label,
+          badge: "Nhận diện từ loại",
+          isTricky: false,
+          prompt: `Từ 「${displayWord(v)}」 (${v.meaning}) thuộc loại từ nào trong tiếng Nhật?`,
+          audioText: v.kana,
+          options,
+          correctIndex,
+          explanation: `「${v.kanji}」(${v.kana} — ${v.meaning}) là ${correctLabel}.`,
+        });
+      } else {
+        const fieldPool = validLessonFields.length > 0 ? validLessonFields : validBookFields;
+        const [fieldId, members] = fieldPool[i % fieldPool.length];
+        const fieldLabel = SEMANTIC_FIELD_LABELS[fieldId];
+        const sh = seededShuffle(members, rng);
+        const anchor = sh[0];
+        const partnerPool = [
+          ...sh.slice(1),
+          ...seededShuffle(bookSemanticMap.get(fieldId) ?? [], rng),
+        ].filter((x) => cleanSurface(x.kanji) !== cleanSurface(anchor.kanji));
+        const partner = partnerPool[0] ?? sh[0];
+        const outsiders = seededShuffle(
+          allBookVocab.filter(
+            (o) =>
+              cleanSurface(o.kanji) !== cleanSurface(anchor.kanji) &&
+              cleanSurface(o.kanji) !== cleanSurface(partner.kanji) &&
+              detectSemanticField(o) !== fieldId
+          ),
+          rng
+        )
+          .slice(0, 15)
+          .map((o) => displayWord(o));
 
-      const { options, correctIndex } = buildShuffledOptions(displayWord(partner), outsiders, rng);
-      bank.push({
-        id: `${cacheKey}-cat-${i + 1}`,
-        type: "same_category",
-        typeLabel: VOCAB_QUESTION_TYPE_META.same_category.label,
-        badge: "Từ cùng nhóm chủ đề",
-        isTricky: false,
-        prompt: `Chọn từ CÙNG nhóm「${topicName}」với「${displayWord(anchor)}」(${anchor.meaning}):`,
-        audioText: anchor.kana,
-        options,
-        correctIndex,
-        explanation: `Cả 「${anchor.kanji}」(${anchor.meaning}) và 「${partner.kanji}」(${partner.meaning}) đều thuộc nhóm「${topicName}」.`,
-      });
-    } else if (isTricky && richTopics.length >= 1) {
-      // Tricky: Odd-one-out without furigana/meaning hint, mixing 3 same-topic words + 1 outsider of SAME word kind!
-      const [topicName, members] = richTopics[i % richTopics.length];
-      const threeSame = seededShuffle(members, rng).slice(0, 3);
-      const targetKind = detectWordKind(threeSame[0]);
-      const sameKindOutsiders = vocab.filter(
-        (v) => (v.pos?.trim() || "Chung") !== topicName && detectWordKind(v) === targetKind
-      );
-      const otherOutsiders = vocab.filter((v) => (v.pos?.trim() || "Chung") !== topicName);
-      const oddPool = sameKindOutsiders.length > 0 ? sameKindOutsiders : otherOutsiders;
-      const oddOne = seededShuffle(oddPool, rng)[0] ?? siblingVocab[i % Math.max(1, siblingVocab.length)];
+        const { options, correctIndex } = buildShuffledOptions(displayWord(partner), outsiders, rng);
+        bank.push({
+          id: `${cacheKey}-cat-${i + 1}`,
+          type: "same_category",
+          typeLabel: VOCAB_QUESTION_TYPE_META.same_category.label,
+          badge: "Cùng trường nghĩa",
+          isTricky: false,
+          prompt: `Chọn từ CÙNG trường nghĩa 「${fieldLabel}」 với 「${displayWord(anchor)}」 (${anchor.meaning}):`,
+          audioText: anchor.kana,
+          options,
+          correctIndex,
+          explanation: `Cả 「${anchor.kanji}」(${anchor.meaning}) và 「${partner.kanji}」(${partner.meaning}) đều thuộc trường nghĩa 「${fieldLabel}」.`,
+        });
+      }
+    } else {
+      // TRICKY (20 questions): Real JLPT linguistic traps (NO textbook section labels!)
+      const trapVariant = (i - 20) % 3;
 
-      if (oddOne) {
+      if (trapVariant === 0 && shuffledAntonyms.length > 0) {
+        // Trap A: Antonym (Trái nghĩa — 対義語) with deceptive same-class distractors!
+        const pair = shuffledAntonyms[(i - 20) % shuffledAntonyms.length];
+        const flip = i % 2 === 1;
+        const targetWord = flip ? pair[1] : pair[0];
+        const antonymWord = flip ? pair[0] : pair[1];
+        const pairDesc = pair[2];
+
+        const distractorWords = seededShuffle(
+          allBookVocab
+            .map((o) => cleanSurface(o.kanji))
+            .filter((w) => w && w !== targetWord && w !== antonymWord),
+          rng
+        );
+        const { options, correctIndex } = buildShuffledOptions(antonymWord, distractorWords, rng);
+        bank.push({
+          id: `${cacheKey}-cat-${i + 1}`,
+          type: "same_category",
+          typeLabel: VOCAB_QUESTION_TYPE_META.same_category.label,
+          badge: "⚡ Bẫy từ trái nghĩa (対義語)",
+          isTricky: true,
+          trapNote: "Đề hỏi từ TRÁI NGHĨA (không phải gần nghĩa) — đọc kỹ yêu cầu trước khi khoanh!",
+          prompt: `Chọn từ có nghĩa TRÁI NGƯỢC (対義語) với 「${targetWord}」:`,
+          audioText: targetWord,
+          options,
+          correctIndex,
+          explanation: `Cặp từ trái nghĩa chuẩn tiếng Nhật: 「${pair[0]}」 ↔ 「${pair[1]}」 (${pairDesc}).`,
+        });
+        continue;
+      }
+
+      if (trapVariant === 1 && validBookFields.length >= 2) {
+        // Trap B: Semantic Odd-One-Out (3 words in same real semantic field + 1 noun from a different field, no hints!)
+        const [fieldId, fieldMembers] = validBookFields[i % validBookFields.length];
+        const fieldLabel = SEMANTIC_FIELD_LABELS[fieldId];
+        const lessonInField = semanticMap.get(fieldId) ?? [];
+        const combinedPool = dedupBySurface([...lessonInField, ...fieldMembers]);
+        const threeSame = seededShuffle(combinedPool, rng).slice(0, 3);
+        const sameSurfs = new Set(threeSame.map((t) => cleanSurface(t.kanji)));
+
+        const targetCls = detectWordClass(threeSame[0]);
+        const otherFieldCandidates = allBookVocab.filter((o) => {
+          const ofield = detectSemanticField(o);
+          return (
+            ofield !== null &&
+            ofield !== fieldId &&
+            !sameSurfs.has(cleanSurface(o.kanji)) &&
+            detectWordClass(o) === targetCls
+          );
+        });
+        const oddOne =
+          seededShuffle(otherFieldCandidates, rng)[0] ??
+          seededShuffle(
+            allBookVocab.filter(
+              (o) => detectSemanticField(o) !== fieldId && !sameSurfs.has(cleanSurface(o.kanji))
+            ),
+            rng
+          )[0];
+
+        if (oddOne && threeSame.length === 3) {
+          const oddField = detectSemanticField(oddOne);
+          const oddDesc = oddField
+            ? SEMANTIC_FIELD_LABELS[oddField]
+            : WORD_CLASS_LABELS[detectWordClass(oddOne)];
+          const { options, correctIndex } = buildShuffledOptions(
+            cleanSurface(oddOne.kanji),
+            threeSame.map((t) => cleanSurface(t.kanji)),
+            rng
+          );
+          bank.push({
+            id: `${cacheKey}-cat-${i + 1}`,
+            type: "same_category",
+            typeLabel: VOCAB_QUESTION_TYPE_META.same_category.label,
+            badge: "⚡ Bẫy từ khác trường nghĩa",
+            isTricky: true,
+            trapNote: "4 từ đều cùng loại từ & không hiện nghĩa — bắt buộc hiểu đúng nghĩa từng từ!",
+            prompt: "Trong 4 từ sau, từ nào KHÁC TRƯỜNG NGHĨA với 3 từ còn lại?",
+            options,
+            correctIndex,
+            explanation: `「${oddOne.kanji}」(${oddOne.kana} = ${oddOne.meaning}) thuộc nhóm 「${oddDesc}」, còn 3 từ kia (${threeSame
+              .map((t) => `${t.kanji}: ${t.meaning}`)
+              .join(", ")}) đều thuộc trường nghĩa 「${fieldLabel}」.`,
+          });
+          continue;
+        }
+      }
+
+      // Trap C (and clean fallback): Grammatical Word-Class Odd-One-Out (e.g., 3 い-adjectives + 1 な-adjective trap like きれい/有名, or 3 Verbs + 1 Noun!)
+      const iAdjs = dedupBySurface(bookWordClassMap.get("i_adj") ?? []);
+      const naAdjs = dedupBySurface(bookWordClassMap.get("na_adj") ?? []);
+
+      if (i % 2 === 0 && iAdjs.length >= 3 && naAdjs.length >= 1) {
+        const threeI = seededShuffle(iAdjs, rng).slice(0, 3);
+        const trickyNaFirst = naAdjs.filter((w) => {
+          const k = cleanReadingBase(w.kana);
+          return k.endsWith("い") || KNOWN_NA_ADJECTIVES.has(cleanSurface(w.kanji));
+        });
+        const oddNa = seededShuffle(trickyNaFirst.length > 0 ? trickyNaFirst : naAdjs, rng)[0];
+
         const { options, correctIndex } = buildShuffledOptions(
-          cleanSurface(oddOne.kanji),
-          threeSame.map((v) => cleanSurface(v.kanji)),
+          cleanSurface(oddNa.kanji),
+          threeI.map((t) => cleanSurface(t.kanji)),
           rng
         );
         bank.push({
           id: `${cacheKey}-cat-${i + 1}`,
           type: "same_category",
           typeLabel: VOCAB_QUESTION_TYPE_META.same_category.label,
-          badge: "Bẫy tìm từ lạc nhóm",
+          badge: "⚡ Bẫy Tính từ đuôi -i vs -na",
           isTricky: true,
-          trapNote: "Không hiện nghĩa gợi ý & chọn từ lạc nhóm cùng loại từ để tăng độ khó!",
-          prompt: "Trong 4 từ sau, từ nào KHÔNG thuộc cùng nhóm chủ đề với 3 từ còn lại?",
+          trapNote: "Bẫy kinh điển JLPT: phân biệt Tính từ đuôi -i và Tính từ đuôi -na (như きれい・嫌い・有名)!",
+          prompt: "Trong 4 tính từ sau, từ nào KHÁC LOẠI TÍNH TỪ (đuôi -i / đuôi -na) với 3 từ còn lại?",
           options,
           correctIndex,
-          explanation: `「${oddOne.kanji}」(${oddOne.kana} = ${oddOne.meaning}) thuộc nhóm「${oddOne.pos}」, còn 3 từ kia (${threeSame
+          explanation: `「${oddNa.kanji}」(${oddNa.kana} = ${oddNa.meaning}) là Tính từ đuôi -na (な形容詞), còn 3 từ kia (${threeI
             .map((t) => `${t.kanji}: ${t.meaning}`)
-            .join(", ")}) đều thuộc nhóm「${topicName}」.`,
+            .join(", ")}) đều là Tính từ đuôi -i (い形容詞)!`,
+        });
+      } else {
+        const [clsId, clsMembers] = validBookClasses[i % Math.max(1, validBookClasses.length)] ?? [
+          "noun",
+          vocab,
+        ];
+        const lessonInCls = wordClassMap.get(clsId) ?? [];
+        const mergedCls = dedupBySurface([...lessonInCls, ...clsMembers]);
+        const threeSame = seededShuffle(mergedCls, rng).slice(0, 3);
+        const sameSurfs = new Set(threeSame.map((t) => cleanSurface(t.kanji)));
+        const oddCandidates = allBookVocab.filter(
+          (o) => detectWordClass(o) !== clsId && !sameSurfs.has(cleanSurface(o.kanji))
+        );
+        const oddOne = seededShuffle(oddCandidates, rng)[0] ?? vocab[0];
+        const oddClsLabel = WORD_CLASS_LABELS[detectWordClass(oddOne)];
+
+        const { options, correctIndex } = buildShuffledOptions(
+          cleanSurface(oddOne.kanji),
+          threeSame.map((t) => cleanSurface(t.kanji)),
+          rng
+        );
+        bank.push({
+          id: `${cacheKey}-cat-${i + 1}`,
+          type: "same_category",
+          typeLabel: VOCAB_QUESTION_TYPE_META.same_category.label,
+          badge: "⚡ Bẫy tìm từ khác từ loại",
+          isTricky: true,
+          trapNote: "Nhìn kỹ đuôi từ và bản chất ngữ pháp (Danh từ / Động từ / Tính từ -i / Tính từ -na)!",
+          prompt: "Trong 4 từ sau, từ nào KHÁC TỪ LOẠI với 3 từ còn lại?",
+          options,
+          correctIndex,
+          explanation: `「${oddOne.kanji}」(${oddOne.kana} = ${oddOne.meaning}) là ${oddClsLabel}, còn 3 từ kia (${threeSame
+            .map((t) => `${t.kanji}: ${t.meaning}`)
+            .join(", ")}) đều là ${WORD_CLASS_LABELS[clsId]}.`,
         });
       }
-    } else {
-      // Fallback by grammatical kind
-      const [kindKey, members] = validKinds[i % Math.max(1, validKinds.length)] ?? ["noun", vocab];
-      const sh = seededShuffle(members, rng);
-      const anchor = sh[0];
-      const partner = sh[1] ?? sh[0];
-      const outsiders = seededShuffle(
-        allBookVocab.filter((v) => detectWordKind(v) !== kindKey),
-        rng
-      ).map((v) => (isTricky ? cleanSurface(v.kanji) : displayWord(v)));
-
-      const { options, correctIndex } = buildShuffledOptions(
-        isTricky ? cleanSurface(partner.kanji) : displayWord(partner),
-        outsiders,
-        rng
-      );
-      bank.push({
-        id: `${cacheKey}-cat-${i + 1}`,
-        type: "same_category",
-        typeLabel: VOCAB_QUESTION_TYPE_META.same_category.label,
-        badge: isTricky ? "Bẫy phân loại từ" : "Từ cùng loại từ",
-        isTricky,
-        prompt: `Chọn từ CÙNG từ loại (${kindLabelVi(kindKey)}) với「${cleanSurface(anchor.kanji)}」:`,
-        audioText: anchor.kana,
-        options,
-        correctIndex,
-        explanation: `Cả 「${anchor.kanji}」(${anchor.meaning}) và 「${partner.kanji}」(${partner.meaning}) đều là ${kindLabelVi(kindKey)}.`,
-      });
     }
   }
 

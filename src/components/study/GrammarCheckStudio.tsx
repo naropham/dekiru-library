@@ -40,6 +40,7 @@ import {
 } from "@/lib/lessonQuizHistory";
 import { LessonQuizHistoryPanel } from "@/components/study/LessonQuizHistoryPanel";
 import { KanjiTextWithHover } from "@/components/study/KanjiAnatomyHover";
+import { QuizExplanationCard } from "@/components/study/QuizExplanationCard";
 import { speakJapanese, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
 
@@ -997,55 +998,35 @@ export function GrammarCheckStudio({
                 })}
               </div>
 
-              {/* Feedback & Next */}
+              {/* Feedback & Detailed 4-Option Explanation Card */}
               {currentRec && (
-                <div
-                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${
-                    currentRec.isCorrect
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                      : "border-rose-200 bg-rose-50 text-rose-900"
-                  }`}
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="flex items-center gap-1.5 text-sm font-black">
-                      {currentRec.isCorrect ? (
+                <QuizExplanationCard
+                  isCorrect={currentRec.isCorrect}
+                  xpEarned={currentQ.isTricky ? 15 : 10}
+                  isTricky={currentQ.isTricky}
+                  trapNote={currentQ.trapNote}
+                  detail={currentQ.explanationDetail}
+                  fallbackExplanation={currentQ.explanation}
+                  pickedIndex={currentRec.selectedIndex}
+                  lessonKanji={lesson.kanji}
+                  actionButton={
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
+                    >
+                      {allAnswered ? (
                         <>
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> Chính xác!
-                          +{currentQ.isTricky ? 15 : 10} XP
+                          <Trophy className="h-4 w-4" /> Tổng kết & Lưu lịch sử
                         </>
                       ) : (
                         <>
-                          <XCircle className="h-4 w-4 shrink-0 text-rose-600" /> Chưa chính xác (Đã
-                          lưu vào Sổ lỗi sai)
+                          Câu tiếp theo <ArrowRight className="h-4 w-4" />
                         </>
                       )}
-                    </p>
-                    {currentQ.trapNote && (
-                      <p className="text-xs font-bold text-amber-900">
-                        ⚡ Phân tích bẫy: {currentQ.trapNote}
-                      </p>
-                    )}
-                    <p className="font-jp text-xs font-semibold opacity-90 sm:text-[13px]">
-                      <KanjiTextWithHover text={currentQ.explanation} lessonKanji={lesson.kanji} />
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    className="btn-3d-meadow shrink-0 px-5 py-2.5 text-xs sm:text-sm"
-                  >
-                    {allAnswered ? (
-                      <>
-                        <Trophy className="h-4 w-4" /> Tổng kết & Lưu lịch sử
-                      </>
-                    ) : (
-                      <>
-                        Câu tiếp theo <ArrowRight className="h-4 w-4" />
-                      </>
-                    )}
-                  </button>
-                </div>
+                    </button>
+                  }
+                />
               )}
             </div>
           ) : null}

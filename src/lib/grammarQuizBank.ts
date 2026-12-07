@@ -8,6 +8,10 @@ import {
   seededShuffle,
 } from "@/lib/jlptTrapEngine";
 import type { QuizDifficultyFilter } from "@/lib/vocabQuizBank";
+import {
+  type StructuredExplanation,
+  describeGrammarMarker,
+} from "@/lib/quizExplanation";
 
 export type GrammarQuestionType =
   | "jlpt_grammar_form"
@@ -35,6 +39,7 @@ export interface GrammarBankQuestion {
   options: string[];
   correctIndex: number;
   explanation: string;
+  explanationDetail?: StructuredExplanation;
 }
 
 export const GRAMMAR_QUESTION_TYPE_META: Record<
@@ -528,7 +533,7 @@ const GRAMMAR_BANK_CACHE = new Map<string, GrammarBankQuestion[]>();
  * 4. 問題3: Ngữ pháp trong hội thoại & Sắc thái câu (50 = 25 chuẩn + 25 bẫy sắc thái)
  */
 export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-g200`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-g201`;
   const cached = GRAMMAR_BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -539,6 +544,14 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
   const allBookGrammar: GrammarPoint[] = book
     ? book.lessons.flatMap((l) => l.grammar)
     : lessonGrammar;
+  const grammarByPattern = new Map<string, GrammarPoint>();
+  const grammarByFormation = new Map<string, GrammarPoint>();
+  const grammarByMeaning = new Map<string, GrammarPoint>();
+  for (const bg of allBookGrammar) {
+    if (bg.pattern && !grammarByPattern.has(bg.pattern)) grammarByPattern.set(bg.pattern, bg);
+    if (bg.formation && !grammarByFormation.has(bg.formation)) grammarByFormation.set(bg.formation, bg);
+    if (bg.meaning && !grammarByMeaning.has(bg.meaning)) grammarByMeaning.set(bg.meaning, bg);
+  }
   const siblingExamples = book
     ? book.lessons
         .filter((l) => l.lessonNumber !== lesson.lessonNumber)
@@ -555,6 +568,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
   // Collect all authentic sentences from this lesson (grammar examples + vocab examples + dialogues)
   const lessonSentencePool: Array<{
     jp: string;
+    kana?: string;
     vi: string;
     pattern: string;
     explanation: string;
@@ -565,6 +579,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       if (ex.jp && ex.vi) {
         lessonSentencePool.push({
           jp: ex.jp,
+          kana: ex.kana,
           vi: ex.vi,
           pattern: g.pattern,
           explanation: `${g.pattern} (${g.meaning}): ${g.explanation}`,
@@ -576,6 +591,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
     if (v.exampleJp && v.exampleVi) {
       lessonSentencePool.push({
         jp: v.exampleJp,
+        kana: v.exampleKana,
         vi: v.exampleVi,
         pattern: `${v.kanji} (${v.meaning})`,
         explanation: `Câu mẫu bài ${lesson.lessonNumber}: 「${v.exampleJp}」 = "${v.exampleVi}".`,
@@ -587,6 +603,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       if (l.jp && l.vi) {
         lessonSentencePool.push({
           jp: l.jp,
+          kana: l.kana,
           vi: l.vi,
           pattern: d.title,
           explanation: `Hội thoại「${d.title}」: 「${l.jp}」 = "${l.vi}".`,
@@ -601,11 +618,12 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
     marker: string;
     after: string;
     fullJp: string;
+    kana?: string;
     vi: string;
     explanation: string;
   }> = [];
 
-  const pushBlankable = (jp: string, vi: string, explanation: string) => {
+  const pushBlankable = (jp: string, vi: string, explanation: string, kana?: string) => {
     const marker = findGrammarMarkerInSentence(jp);
     if (!marker) return;
     const idx = jp.indexOf(marker, marker.length === 1 ? 1 : 0);
@@ -615,17 +633,18 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       marker,
       after: jp.slice(idx + marker.length),
       fullJp: jp,
+      kana,
       vi,
       explanation,
     });
   };
 
   for (const s of lessonSentencePool) {
-    pushBlankable(s.jp, s.vi, s.explanation);
+    pushBlankable(s.jp, s.vi, s.explanation, s.kana);
   }
   if (blankableSentences.length < 30) {
     for (const ex of seededShuffle(siblingExamples, rng).slice(0, 40)) {
-      pushBlankable(ex.jp, ex.vi, `${ex.g.pattern} (${ex.g.meaning}): ${ex.g.explanation}`);
+      pushBlankable(ex.jp, ex.vi, `${ex.g.pattern} (${ex.g.meaning}): ${ex.g.explanation}`, ex.kana);
     }
   }
 
@@ -657,6 +676,21 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
         options: p.options,
         correctIndex: p.correctIndex,
         explanation: p.explanation,
+        explanationDetail: {
+          fullSentenceJp: p.prompt.includes("（")
+            ? p.prompt.replace(/（[^）]*）/g, p.options[p.correctIndex])
+            : undefined,
+          readingGuide: p.promptKana || undefined,
+          coreReason: p.explanation,
+          optionAnalyses: p.options.map((opt, idx) => ({
+            option: opt,
+            isCorrect: idx === p.correctIndex,
+            reason:
+              idx === p.correctIndex
+                ? `Đúng chuẩn ngữ pháp: ${describeGrammarMarker(opt)}.`
+                : `Loại vì 「${opt}」 là ${describeGrammarMarker(opt)} — không khớp cấu trúc câu này.`,
+          })),
+        },
       });
       continue;
     }
@@ -690,6 +724,20 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       options,
       correctIndex,
       explanation: `Câu hoàn chỉnh: 「${item.fullJp}」 ("${item.vi}"). ${item.explanation}`,
+      explanationDetail: {
+        fullSentenceJp: item.fullJp,
+        readingGuide: item.kana || undefined,
+        sentenceMeaningVi: item.vi,
+        coreReason: `Cần dùng 「${item.marker}」 (${describeGrammarMarker(item.marker)}) để tạo câu hoàn chỉnh "${item.vi}". ${item.explanation}`,
+        optionAnalyses: options.map((opt, idx) => ({
+          option: opt,
+          isCorrect: idx === correctIndex,
+          reason:
+            idx === correctIndex
+              ? `Đúng — 「${opt}」: ${describeGrammarMarker(opt)}.`
+              : `Loại — 「${opt}」 dùng để ${describeGrammarMarker(opt)}, lắp vào câu sẽ sai ngữ pháp hoặc lệch nghĩa.`,
+        })),
+      },
     });
   }
 
@@ -701,6 +749,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
     chunks: [string, string, string, string];
     suffix: string;
     fullJp: string;
+    kana?: string;
     vi: string;
     explanation: string;
   }> = [];
@@ -708,7 +757,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
   for (const s of lessonSentencePool) {
     const split = splitSentenceIntoFourStarChunks(s.jp);
     if (split) {
-      starPool.push({ ...split, fullJp: s.jp, vi: s.vi, explanation: s.explanation });
+      starPool.push({ ...split, fullJp: s.jp, kana: s.kana, vi: s.vi, explanation: s.explanation });
     }
   }
   if (starPool.length < 28) {
@@ -718,6 +767,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
         starPool.push({
           ...split,
           fullJp: ex.jp,
+          kana: ex.kana,
           vi: ex.vi,
           explanation: `${ex.g.pattern} (${ex.g.meaning})`,
         });
@@ -732,11 +782,13 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
     const item = shuffledStars[i % Math.max(1, shuffledStars.length)];
     if (!item) break;
 
-    // Pick star position (0..3); on tricky questions, vary across 1 or 2 (tricky middle pivot!)
     const starSlot = isTricky ? (i % 2 === 0 ? 2 : 1) : (i % 4);
     const correctChunk = item.chunks[starSlot];
     const shuffledOptions = seededShuffle([...item.chunks], rng);
     const slots = [0, 1, 2, 3].map((idx) => (idx === starSlot ? " ★ " : "＿＿")).join("　");
+    const orderedSequence = item.chunks
+      .map((c, idx) => (idx === starSlot ? `【★ ${c}】` : c))
+      .join(" → ");
 
     bank.push({
       id: `${cacheKey}-star-${i + 1}`,
@@ -755,9 +807,24 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       audioText: item.fullJp,
       options: shuffledOptions,
       correctIndex: shuffledOptions.indexOf(correctChunk),
-      explanation: `Trật tự đúng: ${item.chunks
-        .map((c, idx) => (idx === starSlot ? `【★ ${c}】` : c))
-        .join(" → ")} (${item.fullJp} = "${item.vi}").`,
+      explanation: `Trật tự đúng: ${orderedSequence} (${item.fullJp} = "${item.vi}").`,
+      explanationDetail: {
+        fullSentenceJp: item.fullJp,
+        readingGuide: item.kana || `Thứ tự ghép: ${orderedSequence}`,
+        sentenceMeaningVi: item.vi,
+        coreReason: `Thứ tự cú pháp đúng là ${orderedSequence}, nên cụm nằm đúng ô ★ (vị trí số ${starSlot + 1}) là 「${correctChunk}」.`,
+        optionAnalyses: shuffledOptions.map((opt) => {
+          const realSlot = item.chunks.indexOf(opt);
+          const isStar = realSlot === starSlot;
+          return {
+            option: opt,
+            isCorrect: isStar,
+            reason: isStar
+              ? `Đứng đúng tại vị trí ★ (ô số ${realSlot + 1}/4) trong câu hoàn chỉnh.`
+              : `Loại — cụm này đứng ở vị trí số ${realSlot + 1}/4, không phải vị trí ★ (ô số ${starSlot + 1}).`,
+          };
+        }),
+      },
     });
   }
 
@@ -782,6 +849,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           rng
         );
         const { options, correctIndex } = buildShuffledOptions(g.formation, distractors, rng);
+        const sampleEx = g.examples[0];
         bank.push({
           id: `${cacheKey}-con-${i + 1}`,
           type: "jlpt_connection_trap",
@@ -792,6 +860,25 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           options,
           correctIndex,
           explanation: `Mẫu 「${g.pattern}」 (${g.meaning}) kết hợp chuẩn: ${g.formation}.`,
+          explanationDetail: {
+            fullSentenceJp: sampleEx?.jp,
+            readingGuide: sampleEx?.kana,
+            sentenceMeaningVi: sampleEx?.vi,
+            coreReason: `Mẫu 「${g.pattern}」 (${g.meaning}) có công thức kết hợp chuẩn: ${g.formation}.`,
+            optionAnalyses: options.map((opt, idx) => {
+              if (idx === correctIndex) {
+                return { option: opt, isCorrect: true, reason: `Công thức chuẩn của 「${g.pattern}」.` };
+              }
+              const otherG = grammarByFormation.get(opt);
+              return {
+                option: opt,
+                isCorrect: false,
+                reason: otherG
+                  ? `Đây là công thức của mẫu 「${otherG.pattern}」 (${otherG.meaning}), không phải 「${g.pattern}」.`
+                  : `Sai quy tắc chia thể / kết hợp của 「${g.pattern}」.`,
+              };
+            }),
+          },
         });
       } else {
         const distractors = seededShuffle(
@@ -799,6 +886,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           rng
         );
         const { options, correctIndex } = buildShuffledOptions(g.meaning, distractors, rng);
+        const sampleEx = g.examples[0];
         bank.push({
           id: `${cacheKey}-con-${i + 1}`,
           type: "jlpt_connection_trap",
@@ -809,18 +897,38 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           options,
           correctIndex,
           explanation: `「${g.pattern}」 = ${g.meaning}. ${g.explanation}`,
+          explanationDetail: {
+            fullSentenceJp: sampleEx?.jp,
+            readingGuide: sampleEx?.kana,
+            sentenceMeaningVi: sampleEx?.vi,
+            coreReason: `Mẫu 「${g.pattern}」 (${g.formation}) mang nghĩa "${g.meaning}". ${g.explanation}`,
+            optionAnalyses: options.map((opt, idx) => {
+              if (idx === correctIndex) {
+                return { option: opt, isCorrect: true, reason: `Ý nghĩa chính xác của 「${g.pattern}」.` };
+              }
+              const otherG = grammarByMeaning.get(opt);
+              return {
+                option: opt,
+                isCorrect: false,
+                reason: otherG
+                  ? `Là nghĩa của mẫu 「${otherG.pattern}」, không phải 「${g.pattern}」.`
+                  : `Không phải ý nghĩa của 「${g.pattern}」.`,
+              };
+            }),
+          },
         });
       }
     } else {
-      // Tricky (25): Mix curated JLPT conjugation/particle killer traps + mutated formation traps
       const trapIdx = i - 25;
       if (trapIdx < shuffledLevelTraps.length) {
         const t = shuffledLevelTraps[trapIdx];
+        const correctOpt = t.options[t.correctIndex];
         const { options, correctIndex } = buildShuffledOptions(
-          t.options[t.correctIndex],
+          correctOpt,
           t.options.filter((_, idx) => idx !== t.correctIndex),
           rng
         );
+        const fullJp = t.passageJp.replace("（　　　）", correctOpt);
         bank.push({
           id: `${cacheKey}-con-${i + 1}`,
           type: "jlpt_connection_trap",
@@ -830,10 +938,22 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           trapNote: "Bẫy chia thể / kết hợp (接続) cực hay xuất hiện trong đề thi thật JLPT!",
           prompt: t.prompt,
           passageJp: t.passageJp,
-          audioText: t.passageJp.replace("（　　　）", t.options[t.correctIndex]),
+          audioText: fullJp,
           options,
           correctIndex,
           explanation: t.explanation,
+          explanationDetail: {
+            fullSentenceJp: fullJp,
+            coreReason: t.explanation,
+            optionAnalyses: options.map((opt, idx) => ({
+              option: opt,
+              isCorrect: idx === correctIndex,
+              reason:
+                idx === correctIndex
+                  ? `Đúng quy tắc chia thể & kết hợp chuẩn trong câu 「${fullJp}」.`
+                  : `Loại — 「${opt}」 (${describeGrammarMarker(opt)}) vi phạm quy tắc chia thể / ngữ pháp của câu này.`,
+            })),
+          },
         });
       } else if (g) {
         const mutated = mutateFormationTraps(g.formation, rng);
@@ -846,6 +966,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           [...mutated, ...fallback],
           rng
         );
+        const sampleEx = g.examples[0];
         bank.push({
           id: `${cacheKey}-con-${i + 1}`,
           type: "jlpt_connection_trap",
@@ -857,6 +978,25 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           options,
           correctIndex,
           explanation: `Kết hợp chuẩn của 「${g.pattern}」: ${g.formation}.${g.note ? ` Lưu ý: ${g.note}` : ""}`,
+          explanationDetail: {
+            fullSentenceJp: sampleEx?.jp,
+            readingGuide: sampleEx?.kana,
+            sentenceMeaningVi: sampleEx?.vi,
+            coreReason: `Công thức chuẩn của 「${g.pattern}」 (${g.meaning}) là: ${g.formation}.${g.note ? ` Lưu ý: ${g.note}` : ""}`,
+            optionAnalyses: options.map((opt, idx) => {
+              if (idx === correctIndex) {
+                return { option: opt, isCorrect: true, reason: `Đúng chuẩn chia thể cho 「${g.pattern}」.` };
+              }
+              const otherG = grammarByFormation.get(opt);
+              return {
+                option: opt,
+                isCorrect: false,
+                reason: otherG
+                  ? `Là công thức của mẫu khác 「${otherG.pattern}」 (${otherG.meaning}).`
+                  : `Bị bẫy đảo sai thể chia động từ/tính từ so với chuẩn 「${g.formation}」.`,
+              };
+            }),
+          },
         });
       }
     }
@@ -871,6 +1011,12 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
     ...seededShuffle(siblingExamples, rng).slice(0, 30).map((s) => ({ ex: s, g: s.g })),
   ];
   const shuffledExG = seededShuffle(allExamplesWithGrammar, rng);
+  const exByVi = new Map<string, { jp: string; kana: string; pattern: string }>();
+  const exByJp = new Map<string, { vi: string; kana: string; pattern: string }>();
+  for (const row of allExamplesWithGrammar) {
+    if (!exByVi.has(row.ex.vi)) exByVi.set(row.ex.vi, { jp: row.ex.jp, kana: row.ex.kana, pattern: row.g.pattern });
+    if (!exByJp.has(row.ex.jp)) exByJp.set(row.ex.jp, { vi: row.ex.vi, kana: row.ex.kana, pattern: row.g.pattern });
+  }
   const allExampleVi = Array.from(new Set(allExamplesWithGrammar.map((item) => item.ex.vi)));
   const allExampleJp = Array.from(new Set(allExamplesWithGrammar.map((item) => item.ex.jp)));
 
@@ -881,7 +1027,6 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
 
     if (!isTricky) {
       if (i % 2 === 0) {
-        // JP sentence -> exact Vietnamese meaning
         const distractors = seededShuffle(
           allExampleVi.filter((v) => v !== item.ex.vi),
           rng
@@ -899,9 +1044,27 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           options,
           correctIndex,
           explanation: `「${item.ex.jp}」 = "${item.ex.vi}" (Mẫu: ${item.g.pattern} — ${item.g.meaning}).`,
+          explanationDetail: {
+            fullSentenceJp: item.ex.jp,
+            readingGuide: item.ex.kana || undefined,
+            sentenceMeaningVi: item.ex.vi,
+            coreReason: `Câu sử dụng mẫu 「${item.g.pattern}」 (${item.g.meaning}), dịch chính xác là "${item.ex.vi}".`,
+            optionAnalyses: options.map((opt, idx) => {
+              if (idx === correctIndex) {
+                return { option: opt, isCorrect: true, reason: `Dịch sát sắc thái mẫu 「${item.g.pattern}」.` };
+              }
+              const other = exByVi.get(opt);
+              return {
+                option: opt,
+                isCorrect: false,
+                reason: other
+                  ? `Là nghĩa của câu khác 「${other.jp}」 (mẫu ${other.pattern}).`
+                  : `Lệch nghĩa so với câu tiếng Nhật đã cho.`,
+              };
+            }),
+          },
         });
       } else {
-        // VI situation -> choose matching Japanese sentence
         const distractors = seededShuffle(
           allExampleJp.filter((j) => j !== item.ex.jp),
           rng
@@ -918,10 +1081,34 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           options,
           correctIndex,
           explanation: `Câu đúng là 「${item.ex.jp}」 sử dụng mẫu 「${item.g.pattern}」 (${item.g.meaning}).`,
+          explanationDetail: {
+            fullSentenceJp: item.ex.jp,
+            readingGuide: item.ex.kana || undefined,
+            sentenceMeaningVi: item.ex.vi,
+            coreReason: `Câu 「${item.ex.jp}」 vận dụng đúng mẫu 「${item.g.pattern}」 (${item.g.meaning}) để diễn đạt "${item.ex.vi}".`,
+            optionAnalyses: options.map((opt, idx) => {
+              if (idx === correctIndex) {
+                return {
+                  option: opt,
+                  isCorrect: true,
+                  reading: item.ex.kana,
+                  reason: `Khớp hoàn toàn ý "${item.ex.vi}".`,
+                };
+              }
+              const other = exByJp.get(opt);
+              return {
+                option: opt,
+                isCorrect: false,
+                reading: other?.kana,
+                reason: other
+                  ? `Câu này có nghĩa là "${other.vi}" (mẫu ${other.pattern}), khác với ý cần diễn đạt.`
+                  : `Không khớp ý nghĩa đề bài yêu cầu.`,
+              };
+            }),
+          },
         });
       }
     } else {
-      // Tricky (25): Identify exact grammar pattern used / nuance trap among sibling lesson patterns
       if (i % 2 === 0) {
         const sameLessonPatterns = lessonGrammar
           .filter((og) => og.pattern !== item.g.pattern)
@@ -951,9 +1138,22 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           options,
           correctIndex,
           explanation: `Câu 「${item.ex.jp}」 ("${item.ex.vi}") dùng mẫu 「${item.g.pattern}」 (${item.g.meaning}). ${item.g.explanation}`,
+          explanationDetail: {
+            fullSentenceJp: item.ex.jp,
+            readingGuide: item.ex.kana || undefined,
+            sentenceMeaningVi: item.ex.vi,
+            coreReason: `Trong câu 「${item.ex.jp}」 ("${item.ex.vi}"), cấu trúc chính được dùng là 「${item.g.pattern}」 (${item.g.meaning}).`,
+            optionAnalyses: options.map((opt, idx) => ({
+              option: opt,
+              isCorrect: idx === correctIndex,
+              reason:
+                idx === correctIndex
+                  ? `Đúng — khớp chính xác mẫu câu và sắc thái "${item.ex.vi}".`
+                  : `Loại — đây là mẫu ngữ pháp khác, không xuất hiện trong câu 「${item.ex.jp}」.`,
+            })),
+          },
         });
       } else {
-        // Choose which pattern fits a contextual explanation/note without seeing the JP pattern directly
         const distractors = getConfusableGrammarDistractors(item.g.pattern, allPatternPool, rng);
         const { options, correctIndex } = buildShuffledOptions(item.g.pattern, distractors, rng);
         bank.push({
@@ -969,6 +1169,25 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
           options,
           correctIndex,
           explanation: `Mẫu phù hợp chính xác là 「${item.g.pattern}」. Ví dụ chuẩn: 「${item.ex.jp}」 ("${item.ex.vi}").`,
+          explanationDetail: {
+            fullSentenceJp: item.ex.jp,
+            readingGuide: item.ex.kana || undefined,
+            sentenceMeaningVi: item.ex.vi,
+            coreReason: `Tình huống "${item.g.meaning}" khớp đúng công dụng của mẫu 「${item.g.pattern}」 (${item.g.formation}).`,
+            optionAnalyses: options.map((opt, idx) => {
+              if (idx === correctIndex) {
+                return { option: opt, isCorrect: true, reason: `Đúng — 「${opt}」 dùng để diễn đạt "${item.g.meaning}".` };
+              }
+              const otherG = grammarByPattern.get(opt);
+              return {
+                option: opt,
+                isCorrect: false,
+                reason: otherG
+                  ? `Loại — 「${opt}」 mang nghĩa "${otherG.meaning}", khác với tình huống đang hỏi.`
+                  : `Loại — 「${opt}」 dùng để ${describeGrammarMarker(opt)}, không khớp tình huống này.`,
+              };
+            }),
+          },
         });
       }
     }

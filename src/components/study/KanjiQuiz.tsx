@@ -35,6 +35,7 @@ import {
 } from "@/lib/lessonQuizHistory";
 import { LessonQuizHistoryPanel } from "@/components/study/LessonQuizHistoryPanel";
 import { KanjiAnatomyHover, KanjiTextWithHover } from "@/components/study/KanjiAnatomyHover";
+import { QuizExplanationCard } from "@/components/study/QuizExplanationCard";
 import { getBookWordKanjiAnatomy } from "@/data/kanjiAnatomy";
 import { playSfx, speakJapanese } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
@@ -724,62 +725,44 @@ export function KanjiQuiz({
                 })}
               </div>
 
-              {/* Feedback + Inline Kanji Anatomy Breakdown */}
+              {/* Feedback + Detailed 4-Option Explanation + Inline Kanji Anatomy Breakdown */}
               {currentRec && (
-                <div className="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-xs">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p
-                        className={`flex items-center gap-1.5 text-sm font-black ${
-                          currentRec.isCorrect ? "text-emerald-800" : "text-rose-800"
-                        }`}
+                <div className="space-y-3">
+                  <QuizExplanationCard
+                    isCorrect={currentRec.isCorrect}
+                    xpEarned={currentQ.isTricky ? 15 : 10}
+                    isTricky={currentQ.isTricky}
+                    trapNote={currentQ.trapNote}
+                    detail={currentQ.explanationDetail}
+                    fallbackExplanation={currentQ.explanation}
+                    pickedIndex={currentRec.selectedIndex}
+                    lessonKanji={items}
+                    actionButton={
+                      <button
+                        type="button"
+                        onClick={handleNext}
+                        className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
                       >
-                        {currentRec.isCorrect ? (
+                        {allAnswered ? (
                           <>
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Chính xác! +
-                            {currentQ.isTricky ? 15 : 10} XP
+                            <Trophy className="h-4 w-4" /> Tổng kết & Lưu lịch sử
                           </>
                         ) : (
                           <>
-                            <XCircle className="h-4 w-4 text-rose-600" /> Dính bẫy rồi! (Đã lưu vào
-                            Sổ lỗi sai)
+                            Câu tiếp theo <ArrowRight className="h-4 w-4" />
                           </>
                         )}
-                      </p>
-                      {currentQ.trapNote && (
-                        <p className="font-bold text-amber-900">
-                          ⚡ Phân tích bẫy: {currentQ.trapNote}
-                        </p>
-                      )}
-                      <p className="font-jp leading-relaxed text-zinc-700">
-                        <KanjiTextWithHover text={currentQ.explanation} lessonKanji={items} />
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleNext}
-                      className="btn-3d-meadow shrink-0 px-5 py-2.5 text-xs sm:text-sm"
-                    >
-                      {allAnswered ? (
-                        <>
-                          <Trophy className="h-4 w-4" /> Tổng kết & Lưu lịch sử
-                        </>
-                      ) : (
-                        <>
-                          Câu tiếp theo <ArrowRight className="h-4 w-4" />
-                        </>
-                      )}
-                    </button>
-                  </div>
+                      </button>
+                    }
+                  />
 
                   {/* Anatomy Breakdown Strip right below feedback */}
                   {currentAnatomyBreakdown.length > 0 && (
-                    <div className="grid gap-2 border-t border-zinc-200/80 pt-3 sm:grid-cols-2">
+                    <div className="grid gap-2 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-3 sm:grid-cols-2">
                       {currentAnatomyBreakdown.map((part) => (
                         <div
                           key={part.char}
-                          className="flex items-start gap-2 rounded-xl border border-zinc-200/80 bg-white p-2.5"
+                          className="flex items-start gap-2 rounded-xl border border-zinc-200/80 bg-white p-2.5 text-xs"
                         >
                           <span className="font-jp flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-base font-black text-white">
                             {part.char}

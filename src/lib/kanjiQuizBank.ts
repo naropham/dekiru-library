@@ -127,7 +127,7 @@ const KANJI_BANK_CACHE = new Map<string, KanjiBankQuestion[]>();
  * - Chỉ ghép câu chuẩn viết tay nếu từ Kanji đó THỰC SỰ CÓ MẶT trong bài học hiện tại.
  */
 export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-k300`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-k301`;
   const cached = KANJI_BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -342,7 +342,6 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
       sentenceTarget: hasRealSent ? item.word : undefined,
       sentenceAfter: hasRealSent ? item.sentenceAfter : undefined,
       heroMain: hasRealSent ? undefined : item.word,
-      heroSub: hasRealSent ? undefined : `Nghĩa: ${item.meaning}`,
       speakText: item.reading,
       options,
       correctIndex,
@@ -440,17 +439,12 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         ? "3 đáp án nhiễu đã bị tráo 1 chữ Kanji anh em gần giống nét — soi kỹ bộ thủ!"
         : undefined,
       prompt: hasRealSent
-        ? isTricky
-          ? `Chọn chữ Kanji viết ĐÚNG cho phần gạch chân 「${item.reading}」 (bẫy mặt chữ cực giống nhau):`
-          : `Chọn chữ Kanji đúng tương ứng với phần gạch chân 「${item.reading}」:`
-        : isTricky
-          ? `Chọn chữ Kanji viết ĐÚNG cho từ trong bài dưới đây (bẫy mặt chữ gần nét):`
-          : `Chọn chữ Kanji đúng tương ứng với từ trong bài dưới đây:`,
+        ? `Chọn chữ Kanji đúng tương ứng với phần gạch chân 「${item.reading}」:`
+        : "Chọn chữ Kanji đúng tương ứng với cách đọc sau:",
       sentenceBefore: hasRealSent ? item.sentenceBefore : undefined,
       sentenceTarget: hasRealSent ? item.reading : undefined,
       sentenceAfter: hasRealSent ? item.sentenceAfter : undefined,
       heroMain: hasRealSent ? undefined : item.reading,
-      heroSub: hasRealSent ? undefined : `Nghĩa: ${item.meaning}`,
       speakText: item.reading,
       options,
       correctIndex,
@@ -621,9 +615,8 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
       badge: "⚡ Bẫy 4 chữ giống nét",
       isTricky: true,
       trapNote: "4 chữ Kanji nhìn gần giống hệt nhau — phân biệt qua bộ thủ bên trái/phải!",
-      prompt: "Chọn ĐÚNG chữ Kanji trong bài (cẩn thận 3 chữ anh em sinh đôi cực giống nhau):",
+      prompt: "Chọn ĐÚNG chữ Kanji trong bài:",
       heroMain: anatomy.hanViet,
-      heroSub: kItem ? `Nghĩa: ${kItem.meaning}` : anatomy.mnemonic,
       options,
       correctIndex,
       focusKanjiWord: ch,
@@ -744,9 +737,8 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
       typeLabel: KANJI_QUESTION_TYPE_META.onyomi_meaning.label,
       badge: "Kanji → Hán Việt & Nghĩa",
       isTricky: false,
-      prompt: "Chọn âm Hán Việt và nghĩa tiếng Việt đúng của chữ Kanji trong bài sau:",
+      prompt: "Chọn âm Hán Việt và nghĩa tiếng Việt đúng của chữ Kanji sau:",
       heroMain: k.char,
-      heroSub: `${k.strokes} nét`,
       speakText: k.compounds[0]?.reading || k.kunyomi[0]?.replace(/[()]/g, ""),
       options,
       correctIndex,
@@ -801,9 +793,8 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         badge: "⚡ Bẫy âm On (Onyomi)",
         isTricky: true,
         trapNote: "Các âm On nhiễu chỉ lệch trường âm hoặc dấu đục — cực dễ nhầm!",
-        prompt: `Chọn âm ON (Onyomi) ĐÚNG của chữ Kanji 「${k.char}」 (${k.hanViet} — ${k.meaning}):`,
+        prompt: "Chọn âm ON (Onyomi) ĐÚNG của chữ Kanji sau:",
         heroMain: k.char,
-        heroSub: `${k.hanViet} • ${k.meaning}`,
         options,
         correctIndex,
         focusKanjiWord: k.char,
@@ -854,9 +845,8 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         badge: "⚡ Bẫy âm Kun (Kunyomi)",
         isTricky: true,
         trapNote: "Cẩn thận bẫy biến âm và âm đọc thuần Nhật gần giống!",
-        prompt: `Chọn âm KUN (thuần Nhật) ĐÚNG của chữ 「${k.char}」 (${k.hanViet} — ${k.meaning}):`,
+        prompt: "Chọn âm KUN (thuần Nhật) ĐÚNG của chữ Kanji sau:",
         heroMain: k.char,
-        heroSub: `${k.hanViet} • ${k.meaning}`,
         speakText: cleanKun,
         options,
         correctIndex,
@@ -904,9 +894,8 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         badge: "⚡ Bẫy Hán Việt chữ na ná",
         isTricky: true,
         trapNote: "Đáp án nhiễu lấy từ các chữ Kanji có mặt chữ gần giống!",
-        prompt: "Chọn đúng Hán Việt & Nghĩa của chữ Kanji sau (cẩn thận nhầm với chữ giống nét):",
+        prompt: "Chọn đúng Hán Việt & Nghĩa của chữ Kanji sau:",
         heroMain: k.char,
-        heroSub: `${k.strokes} nét`,
         options,
         correctIndex,
         focusKanjiWord: k.char,

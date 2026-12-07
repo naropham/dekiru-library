@@ -525,7 +525,7 @@ const BANK_CACHE = new Map<string, VocabQuizQuestion[]>();
  * - Tỷ lệ cân bằng ~50% Chuẩn + ~50% Bẫy lắt léo, chống trùng lặp, không ghép câu giả.
  */
 export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-v300`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-v301`;
   const cached = BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -1319,7 +1319,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
         badge: "⚡ Bẫy nghĩa cận trường nghĩa",
         isTricky: true,
         trapNote: `4 đáp án nghĩa đều lấy từ các từ cùng nhóm 「${groupDesc}」 ngay trong bài!`,
-        prompt: `Từ 「${surf}」 (không hiện phiên âm) có nghĩa CHÍNH XÁC nhất là gì?`,
+        prompt: `Từ 「${surf}」 có nghĩa CHÍNH XÁC nhất là gì?`,
         passageJp: v.exampleJp || undefined,
         audioText: v.kana,
         options,
@@ -1437,7 +1437,8 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
       typeLabel: VOCAB_QUESTION_TYPE_META.same_category.label,
       badge: "Nhận diện từ loại",
       isTricky: false,
-      prompt: `Từ 「${displayWord(v)}」 (${v.meaning}) trong bài thuộc loại từ nào?`,
+      prompt: `Từ 「${cleanSurface(v.kanji)}」 thuộc loại từ nào?`,
+      passageHint: `Cách đọc: ${v.kana} — Nghĩa: ${v.meaning}`,
       audioText: v.kana,
       options,
       correctIndex,
@@ -1491,7 +1492,8 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
         typeLabel: VOCAB_QUESTION_TYPE_META.same_category.label,
         badge: "Cùng trường nghĩa",
         isTricky: false,
-        prompt: `Chọn từ trong bài CÙNG trường nghĩa 「${fieldLabel}」 với 「${displayWord(anchor)}」 (${anchor.meaning}):`,
+        prompt: `Chọn từ CÙNG trường nghĩa 「${fieldLabel}」 với 「${cleanSurface(anchor.kanji)}」:`,
+        passageHint: `${anchor.kanji}（${anchor.kana}）= ${anchor.meaning}`,
         audioText: anchor.kana,
         options,
         correctIndex,

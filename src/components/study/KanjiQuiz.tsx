@@ -1,440 +1,810 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useSession } from "next-auth/react";
 import confetti from "canvas-confetti";
 import {
+  ArrowRight,
   CheckCircle2,
-  XCircle,
-  Trophy,
+  ClipboardCheck,
+  History,
   RotateCcw,
-  Volume2,
+  ShieldAlert,
+  Shuffle,
   Sparkles,
+  Trophy,
+  Volume2,
+  XCircle,
 } from "lucide-react";
-import { BookSlug, KanjiItem } from "@/types/dekiru";
+import type { BookSlug, KanjiItem, LessonData } from "@/types/dekiru";
+import {
+  ALL_KANJI_QUESTION_TYPES,
+  KANJI_QUESTION_TYPE_META,
+  KanjiBankQuestion,
+  KanjiQuestionType,
+  drawBalancedKanjiPack,
+  getKanjiQuestionBank,
+} from "@/lib/kanjiQuizBank";
+import type { QuizDifficultyFilter } from "@/lib/vocabQuizBank";
+import {
+  LessonQuizAttemptRecord,
+  clearLessonQuizCategoryHistory,
+  deleteLessonQuizAttempt,
+  loadLessonQuizHistory,
+  saveLessonQuizAttempt,
+} from "@/lib/lessonQuizHistory";
+import { LessonQuizHistoryPanel } from "@/components/study/LessonQuizHistoryPanel";
+import { KanjiAnatomyHover, KanjiTextWithHover } from "@/components/study/KanjiAnatomyHover";
+import { getBookWordKanjiAnatomy } from "@/data/kanjiAnatomy";
 import { playSfx, speakJapanese } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
 
-type KanjiQuizMode = "mixed" | "kanji-to-meaning" | "meaning-to-kanji" | "reading";
-
-interface GeneratedKanjiQuestion {
-  kanji: KanjiItem;
-  kind: "kanji-to-meaning" | "meaning-to-kanji" | "reading";
-  promptLabel: string;
-  promptMain: string;
-  promptSub?: string;
-  options: string[];
-  correctIndex: number;
-  speakText?: string;
-}
-
 interface KanjiQuizProps {
   items: KanjiItem[];
+  lesson: LessonData;
   bookSlug: BookSlug;
   lessonNumber: number;
   onCompleteQuiz?: (scorePct: number) => void;
 }
 
-function shuffleArray<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
+const PACK_SIZES = [10, 15, 20, 30, 50] as const;
 
-function buildQuestions(
-  targetItems: KanjiItem[],
-  poolItems: KanjiItem[],
-  mode: KanjiQuizMode
-): GeneratedKanjiQuestion[] {
-  const ordered = shuffleArray(targetItems);
-
-  return ordered.map((kanji, idx) => {
-    let kind: "kanji-to-meaning" | "meaning-to-kanji" | "reading";
-    if (mode === "mixed") {
-      const cycle: ("kanji-to-meaning" | "meaning-to-kanji" | "reading")[] = [
-        "kanji-to-meaning",
-        "meaning-to-kanji",
-        "reading",
-      ];
-      kind = cycle[idx % 3];
-    } else {
-      kind = mode;
-    }
-
-    // Fallback if kanji has no compound word for reading mode
-    if (kind === "reading" && (!kanji.compounds || kanji.compounds.length === 0)) {
-      kind = "kanji-to-meaning";
-    }
-
-    const distractorsPool = shuffleArray(poolItems.filter((k) => k.id !== kanji.id));
-
-    if (kind === "kanji-to-meaning") {
-      const correctStr = `${kanji.hanViet} — ${kanji.meaning}`;
-      const distractors = distractorsPool
-        .map((d) => `${d.hanViet} — ${d.meaning}`)
-        .filter((s, i, a) => s !== correctStr && a.indexOf(s) === i)
-        .slice(0, 3);
-      const options = shuffleArray([correctStr, ...distractors]);
-      return {
-        kanji,
-        kind,
-        promptLabel: "Chọn Hán Việt & Nghĩa đúng của chữ Kanji sau:",
-        promptMain: kanji.char,
-        promptSub: `${kanji.strokes} nét`,
-        options,
-        correctIndex: options.indexOf(correctStr),
-        speakText: kanji.compounds[0]?.reading || kanji.kunyomi[0]?.replace(/[()]/g, ""),
-      };
-    }
-
-    if (kind === "meaning-to-kanji") {
-      const correctStr = kanji.char;
-      const distractors = distractorsPool
-        .map((d) => d.char)
-        .filter((s, i, a) => s !== correctStr && a.indexOf(s) === i)
-        .slice(0, 3);
-      const options = shuffleArray([correctStr, ...distractors]);
-      return {
-        kanji,
-        kind,
-        promptLabel: "Chọn chữ Kanji tương ứng với Hán Việt & Nghĩa sau:",
-        promptMain: kanji.hanViet,
-        promptSub: kanji.meaning,
-        options,
-        correctIndex: options.indexOf(correctStr),
-        speakText: kanji.compounds[0]?.reading || kanji.kunyomi[0]?.replace(/[()]/g, ""),
-      };
-    }
-
-    // reading mode (compound reading)
-    const comp = kanji.compounds[0];
-    const correctStr = comp.reading;
-    const distractorReadings: string[] = [];
-    for (const d of distractorsPool) {
-      const r = d.compounds[0]?.reading || d.kunyomi[0]?.replace(/[()]/g, "") || d.onyomi[0];
-      if (r && r !== correctStr && !distractorReadings.includes(r)) {
-        distractorReadings.push(r);
-      }
-      if (distractorReadings.length >= 3) break;
-    }
-    const options = shuffleArray([correctStr, ...distractorReadings]);
-    return {
-      kanji,
-      kind: "reading",
-      promptLabel: "Chọn cách đọc Hiragana đúng của từ ghép sau:",
-      promptMain: comp.word,
-      promptSub: `Nghĩa: ${comp.meaning}`,
-      options,
-      correctIndex: options.indexOf(correctStr),
-      speakText: comp.reading,
-    };
-  });
+interface AnswerRecord {
+  selectedIndex: number;
+  isCorrect: boolean;
 }
 
 export function KanjiQuiz({
   items,
+  lesson,
   bookSlug,
   lessonNumber,
   onCompleteQuiz,
 }: KanjiQuizProps) {
-  const { speechRate, addMistake } = useApp();
-  const [mode, setMode] = useState<KanjiQuizMode>("mixed");
-  const [questions, setQuestions] = useState<GeneratedKanjiQuestion[]>(() =>
-    buildQuestions(items, items, "mixed")
+  const { speechRate, addXp, addMistake } = useApp();
+  const { data: session, status: authStatus } = useSession();
+  const userScope = useMemo(
+    () => (authStatus === "authenticated" && session?.user?.id ? `user:${session.user.id}` : "guest"),
+    [authStatus, session?.user?.id]
+  );
+
+  const fullBank = useMemo(() => getKanjiQuestionBank(lesson), [lesson]);
+  const bankTrickyCount = useMemo(() => fullBank.filter((q) => q.isTricky).length, [fullBank]);
+
+  const [viewMode, setViewMode] = useState<"quiz" | "history">("quiz");
+  const [packSize, setPackSize] = useState<number>(20);
+  const [filterType, setFilterType] = useState<KanjiQuestionType | "all">("all");
+  const [difficulty, setDifficulty] = useState<QuizDifficultyFilter>("balanced");
+  const [questions, setQuestions] = useState<KanjiBankQuestion[]>(() =>
+    fullBank.slice(0, Math.min(20, fullBank.length))
   );
   const [qIdx, setQIdx] = useState(0);
-  const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
-  const [correctCount, setCorrectCount] = useState(0);
-  const [wrongKanji, setWrongKanji] = useState<KanjiItem[]>([]);
-  const [finished, setFinished] = useState(false);
+  const [answers, setAnswers] = useState<Record<number, AnswerRecord>>({});
+  const [showSummary, setShowSummary] = useState(false);
+  const [isRetryWrongMode, setIsRetryWrongMode] = useState(false);
+  const [history, setHistory] = useState<LessonQuizAttemptRecord[]>([]);
+
+  const startedAtRef = useRef<number>(Date.now());
+  const savedPackRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (authStatus === "loading") return;
+    setHistory(loadLessonQuizHistory(userScope, bookSlug, lessonNumber, "kanji"));
+  }, [authStatus, userScope, bookSlug, lessonNumber]);
 
   const startRound = useCallback(
-    (targetList: KanjiItem[], nextMode: KanjiQuizMode) => {
-      setQuestions(buildQuestions(targetList, items, nextMode));
+    (
+      size: number,
+      type: KanjiQuestionType | "all",
+      diff: QuizDifficultyFilter,
+      customQuestions?: KanjiBankQuestion[]
+    ) => {
+      const drawn = customQuestions ?? drawBalancedKanjiPack(fullBank, size, type, diff);
+      setQuestions(drawn);
       setQIdx(0);
-      setSelectedOpt(null);
-      setCorrectCount(0);
-      setWrongKanji([]);
-      setFinished(false);
+      setAnswers({});
+      setShowSummary(false);
+      setIsRetryWrongMode(Boolean(customQuestions));
+      setViewMode("quiz");
+      startedAtRef.current = Date.now();
+      savedPackRef.current = false;
     },
-    [items]
+    [fullBank]
   );
 
   useEffect(() => {
-    startRound(items, mode);
-  }, [items, mode, startRound]);
+    startRound(packSize, filterType, difficulty);
+  }, [packSize, filterType, difficulty, startRound]);
 
   const currentQ = questions[qIdx];
+  const currentRec = answers[qIdx];
+  const answeredCount = Object.keys(answers).length;
+  const correctCount = useMemo(
+    () => Object.values(answers).filter((a) => a.isCorrect).length,
+    [answers]
+  );
+  const allAnswered = questions.length > 0 && answeredCount >= questions.length;
+  const scorePct =
+    questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
+
+  const packTrickyStats = useMemo(() => {
+    let total = 0;
+    let right = 0;
+    questions.forEach((q, idx) => {
+      if (q.isTricky) {
+        total += 1;
+        if (answers[idx]?.isCorrect) right += 1;
+      }
+    });
+    return { total, right };
+  }, [questions, answers]);
+
+  const wrongQuestions = useMemo(
+    () => questions.filter((_, idx) => answers[idx] && !answers[idx].isCorrect),
+    [questions, answers]
+  );
+
+  const finishAndShowSummary = useCallback(
+    (latestAnswers: Record<number, AnswerRecord>) => {
+      const totalRight = Object.values(latestAnswers).filter((a) => a.isCorrect).length;
+      const pct = questions.length > 0 ? Math.round((totalRight / questions.length) * 100) : 0;
+      setShowSummary(true);
+      onCompleteQuiz?.(pct);
+
+      if (!savedPackRef.current && questions.length > 0) {
+        savedPackRef.current = true;
+        let trickyTotal = 0;
+        let trickyCorrect = 0;
+        const wrongItems = questions
+          .map((q, idx) => ({ q, rec: latestAnswers[idx] }))
+          .filter(({ q, rec }) => {
+            if (q.isTricky) {
+              trickyTotal += 1;
+              if (rec?.isCorrect) trickyCorrect += 1;
+            }
+            return Boolean(rec && !rec.isCorrect);
+          })
+          .map(({ q, rec }) => ({
+            prompt: q.sentenceTarget
+              ? `${q.sentenceBefore ?? ""}【${q.sentenceTarget}】${q.sentenceAfter ?? ""}`
+              : q.heroMain
+                ? `${q.prompt} (${q.heroMain})`
+                : q.prompt,
+            userAnswer: q.options[rec!.selectedIndex],
+            correctAnswer: q.options[q.correctIndex],
+            explanation: q.explanation,
+            isTricky: q.isTricky,
+            badge: q.badge,
+          }));
+
+        const modeLabel = isRetryWrongMode
+          ? "Ôn lại câu sai"
+          : `${
+              filterType === "all" ? "Đủ 4 dạng Kanji JLPT" : KANJI_QUESTION_TYPE_META[filterType].shortLabel
+            } • ${
+              difficulty === "tricky"
+                ? "100% Bẫy cực lừa"
+                : difficulty === "standard"
+                  ? "Chuẩn JLPT"
+                  : "50/50 Bẫy"
+            }`;
+
+        const saved = saveLessonQuizAttempt(userScope, {
+          bookSlug,
+          lessonNumber,
+          category: "kanji",
+          durationSeconds: Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000)),
+          totalQuestions: questions.length,
+          correctCount: totalRight,
+          scorePct: pct,
+          trickyTotal,
+          trickyCorrect,
+          modeLabel,
+          wrongItems,
+        });
+        setHistory((prev) => [saved, ...prev]);
+      }
+
+      playSfx(pct >= 70 ? "celebrate" : "wrong");
+      if (pct >= 70) {
+        confetti({ particleCount: 75, spread: 75, origin: { y: 0.65 } });
+      }
+    },
+    [
+      onCompleteQuiz,
+      questions,
+      isRetryWrongMode,
+      filterType,
+      difficulty,
+      userScope,
+      bookSlug,
+      lessonNumber,
+    ]
+  );
 
   const handleSelect = useCallback(
     (optIdx: number) => {
-      if (selectedOpt !== null || !currentQ) return;
-      setSelectedOpt(optIdx);
+      if (answers[qIdx] || !currentQ) return;
+      const isCorrect = optIdx === currentQ.correctIndex;
+      setAnswers((prev) => ({
+        ...prev,
+        [qIdx]: { selectedIndex: optIdx, isCorrect },
+      }));
 
-      if (optIdx === currentQ.correctIndex) {
+      if (isCorrect) {
         playSfx("correct");
-        setCorrectCount((c) => c + 1);
+        addXp(currentQ.isTricky ? 15 : 10);
       } else {
         playSfx("wrong");
-        setWrongKanji((prev) =>
-          prev.some((k) => k.id === currentQ.kanji.id) ? prev : [...prev, currentQ.kanji]
-        );
         addMistake({
           bookSlug,
           lessonNumber,
-          prompt: `Kanji ${currentQ.kanji.char}: ${currentQ.promptLabel} (${currentQ.promptMain})`,
+          prompt: currentQ.sentenceTarget
+            ? `Kanji: ${currentQ.sentenceBefore ?? ""}【${currentQ.sentenceTarget}】${currentQ.sentenceAfter ?? ""}`
+            : `Kanji ${currentQ.focusKanjiWord}: ${currentQ.prompt}`,
           correctAnswer: currentQ.options[currentQ.correctIndex],
           userAnswer: currentQ.options[optIdx],
-          explanation: `${currentQ.kanji.char} (${currentQ.kanji.hanViet} — ${currentQ.kanji.meaning}). On: ${currentQ.kanji.onyomi.join("・") || "—"} | Kun: ${currentQ.kanji.kunyomi.join("・") || "—"}`,
+          explanation: currentQ.explanation,
         });
       }
     },
-    [selectedOpt, currentQ, addMistake, bookSlug, lessonNumber]
+    [answers, qIdx, currentQ, addXp, addMistake, bookSlug, lessonNumber]
   );
 
   const handleNext = useCallback(() => {
-    if (qIdx + 1 >= questions.length) {
-      const scorePct = Math.round((correctCount / Math.max(1, questions.length)) * 100);
-      setFinished(true);
-      onCompleteQuiz?.(scorePct);
-      playSfx(scorePct >= 70 ? "celebrate" : "wrong");
-      if (scorePct >= 70) {
-        confetti({ particleCount: 75, spread: 75, origin: { y: 0.65 } });
-      }
-    } else {
-      setQIdx((i) => i + 1);
-      setSelectedOpt(null);
+    const nextUnanswered = questions.findIndex((_, i) => i > qIdx && !answers[i]);
+    if (nextUnanswered !== -1) {
+      setQIdx(nextUnanswered);
+      return;
     }
-  }, [qIdx, questions.length, correctCount, onCompleteQuiz]);
+    const firstUnanswered = questions.findIndex((_, i) => !answers[i]);
+    if (firstUnanswered !== -1) {
+      setQIdx(firstUnanswered);
+      return;
+    }
+    finishAndShowSummary(answers);
+  }, [qIdx, questions, answers, finishAndShowSummary]);
 
   // Keyboard shortcuts: 1-4 pick option, Enter / ArrowRight go next
   useEffect(() => {
-    if (finished || !currentQ) return;
+    if (viewMode !== "quiz" || showSummary || !currentQ) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
 
-      if (selectedOpt === null) {
+      if (!currentRec) {
         const num = Number(e.key);
         if (num >= 1 && num <= currentQ.options.length) {
           e.preventDefault();
           handleSelect(num - 1);
         }
-      } else if (e.key === "Enter" || e.key === "ArrowRight" || e.key === " ") {
+      } else if (e.key === "Enter" || e.key === "ArrowRight") {
         e.preventDefault();
         handleNext();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [finished, currentQ, selectedOpt, handleSelect, handleNext]);
+  }, [viewMode, showSummary, currentQ, currentRec, handleSelect, handleNext]);
 
-  if (!items.length) return null;
+  const currentAnatomyBreakdown = useMemo(() => {
+    if (!currentQ || !currentRec) return [];
+    return getBookWordKanjiAnatomy(currentQ.focusKanjiWord, undefined, items);
+  }, [currentQ, currentRec, items]);
+
+  if (!fullBank.length) {
+    return (
+      <div className="card-3d p-8 text-center text-sm font-semibold text-zinc-500">
+        Bài học này chưa có dữ liệu Kanji để tạo ngân hàng câu hỏi.
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      {/* Quiz Mode Selector */}
-      <div className="card-3d flex flex-wrap items-center justify-between gap-2 p-3.5">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600">
-          <Sparkles className="h-3.5 w-3.5 text-rose-500" /> Dạng kiểm tra ({items.length} chữ Kanji):
-        </span>
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { id: "mixed" as KanjiQuizMode, label: "Hỗn hợp" },
-            { id: "kanji-to-meaning" as KanjiQuizMode, label: "Kanji → Nghĩa" },
-            { id: "meaning-to-kanji" as KanjiQuizMode, label: "Nghĩa → Kanji" },
-            { id: "reading" as KanjiQuizMode, label: "Cách đọc từ ghép" },
-          ].map((m) => (
+    <div className="space-y-4">
+      {/* Top Control Bar: 200-Q JLPT Kanji Bank + Difficulty + Pack Size + History */}
+      <div className="card-3d space-y-3 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
+              <Sparkles className="h-3.5 w-3.5 text-rose-400" />
+              Ngân hàng Kanji {fullBank.length} câu
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-black text-amber-900">
+              <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+              {bankTrickyCount} câu Bẫy cực lừa
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5">
+              <span className="px-2 text-[11px] font-bold text-zinc-400">Gói:</span>
+              {PACK_SIZES.map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => setPackSize(sz)}
+                  className={`rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                    packSize === sz && !isRetryWrongMode && viewMode === "quiz"
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-600 hover:bg-zinc-100"
+                  }`}
+                >
+                  {sz}
+                </button>
+              ))}
+            </div>
+
             <button
-              key={m.id}
               type="button"
-              onClick={() => setMode(m.id)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                mode === m.id
-                  ? "bg-zinc-900 text-white"
-                  : "bg-white/80 text-zinc-600 hover:bg-white"
+              onClick={() => startRound(packSize, filterType, difficulty)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-rose-700"
+            >
+              <Shuffle className="h-3.5 w-3.5" /> Trộn đề mới
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setViewMode((m) => (m === "history" ? "quiz" : "history"))}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
+                viewMode === "history"
+                  ? "border-zinc-900 bg-zinc-900 text-white"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-900"
               }`}
             >
-              {m.label}
+              <History className="h-3.5 w-3.5" /> Lịch sử ({history.length})
             </button>
-          ))}
+          </div>
+        </div>
+
+        {/* Difficulty + JLPT Format Filters */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "balanced", label: "50% Chuẩn + 50% Bẫy" },
+                { id: "tricky", label: "⚡ Chỉ Bẫy cực lừa (100)" },
+                { id: "standard", label: "Chỉ Chuẩn JLPT (100)" },
+              ] as const
+            ).map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => setDifficulty(d.id)}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition-colors ${
+                  difficulty === d.id
+                    ? d.id === "tricky"
+                      ? "border-amber-500 bg-amber-500 text-white"
+                      : "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                }`}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setFilterType("all")}
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                filterType === "all"
+                  ? "border-rose-700 bg-rose-700 text-white"
+                  : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+              }`}
+            >
+              Đủ 4 dạng JLPT ({questions.length})
+            </button>
+            {ALL_KANJI_QUESTION_TYPES.map((t) => {
+              const meta = KANJI_QUESTION_TYPE_META[t];
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setFilterType(t)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    filterType === t
+                      ? "border-rose-700 bg-rose-700 text-white"
+                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                  }`}
+                >
+                  {meta.shortLabel}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* Quiz Card */}
-      <div className="card-3d p-6 sm:p-7">
-        {finished ? (
-          <div className="space-y-4 py-4 text-center">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-amber-100 text-amber-500">
-              <Trophy className="h-11 w-11" />
-            </div>
-            <h2 className="text-2xl font-black text-slate-800">
-              Hoàn thành Kiểm tra Kanji Bài {lessonNumber}!
-            </h2>
-            <p className="text-lg font-extrabold text-emerald-600">
-              Đúng {correctCount} / {questions.length} chữ (
-              {Math.round((correctCount / Math.max(1, questions.length)) * 100)}%)
-            </p>
-
-            {wrongKanji.length > 0 && (
-              <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-left">
-                <p className="text-xs font-black uppercase text-rose-700">
-                  Các chữ Kanji cần ôn lại ({wrongKanji.length} chữ):
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {wrongKanji.map((wk) => (
-                    <span
-                      key={wk.id}
-                      className="rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800"
-                    >
-                      <strong className="font-jp text-base text-rose-600">{wk.char}</strong>{" "}
-                      ({wk.hanViet} — {wk.meaning})
-                    </span>
-                  ))}
-                </div>
+      {/* HISTORY VIEW */}
+      {viewMode === "history" ? (
+        <div className="card-3d rounded-2xl p-5 sm:p-6">
+          <LessonQuizHistoryPanel
+            title={`Kanji Bài ${lessonNumber}`}
+            history={history}
+            lessonKanji={items}
+            onDeleteAttempt={(id) => {
+              deleteLessonQuizAttempt(userScope, id);
+              setHistory((prev) => prev.filter((r) => r.id !== id));
+            }}
+            onClearAll={() => {
+              clearLessonQuizCategoryHistory(userScope, bookSlug, lessonNumber, "kanji");
+              setHistory([]);
+            }}
+          />
+        </div>
+      ) : (
+        <div className="card-3d rounded-2xl p-5 sm:p-6">
+          {/* Question Number Navigator */}
+          <div className="mb-5 space-y-2.5 border-b border-zinc-200/80 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+              <span className="text-zinc-500">
+                {isRetryWrongMode
+                  ? `Đang ôn lại ${questions.length} câu sai`
+                  : `Gói ${questions.length} câu (${packTrickyStats.total} câu Bẫy cực lừa) • Phím 1–4 chọn, Enter tiếp`}
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700">
+                  Đúng: {correctCount}/{questions.length}
+                </span>
+                {answeredCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!showSummary && allAnswered) {
+                        finishAndShowSummary(answers);
+                      } else {
+                        setShowSummary((s) => !s);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700 hover:border-zinc-900"
+                  >
+                    <ClipboardCheck className="h-3.5 w-3.5" />
+                    {showSummary ? "Quay lại bài" : "Xem tổng kết"}
+                  </button>
+                )}
               </div>
-            )}
-
-            <div className="flex flex-wrap justify-center gap-3 pt-2">
-              {wrongKanji.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => startRound(wrongKanji, mode)}
-                  className="btn-3d-torii text-sm"
-                >
-                  <RotateCcw className="h-4 w-4" /> Chỉ ôn lại {wrongKanji.length} chữ sai
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => startRound(items, mode)}
-                className="btn-3d-meadow text-sm"
-              >
-                <RotateCcw className="h-4 w-4" /> Làm lại tất cả {items.length} chữ
-              </button>
-            </div>
-          </div>
-        ) : currentQ ? (
-          <div className="space-y-5">
-            {/* Progress */}
-            <div className="flex items-center justify-between text-xs font-black text-slate-500">
-              <span>
-                Câu {qIdx + 1} / {questions.length}
-              </span>
-              <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-700">
-                Đúng: {correctCount}
-              </span>
             </div>
 
-            <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#FF5A4E] to-[#FFC800] transition-all"
-                style={{ width: `${((qIdx + 1) / questions.length) * 100}%` }}
-              />
-            </div>
-
-            {/* Prompt Box */}
-            <div className="rounded-2xl bg-rose-50/70 p-6 text-center">
-              <p className="text-xs font-bold text-rose-700">{currentQ.promptLabel}</p>
-              <p
-                className={`mt-2 font-black text-slate-900 ${
-                  currentQ.kind === "kanji-to-meaning"
-                    ? "font-jp text-7xl"
-                    : currentQ.kind === "reading"
-                    ? "font-jp text-4xl"
-                    : "text-3xl text-rose-600"
-                }`}
-              >
-                {currentQ.promptMain}
-              </p>
-              {currentQ.promptSub && (
-                <p className="mt-1.5 text-sm font-bold text-slate-600">{currentQ.promptSub}</p>
-              )}
-            </div>
-
-            {/* Options Grid */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {currentQ.options.map((opt, idx) => {
-                let style = "border-slate-200 bg-white text-slate-800 hover:border-rose-400";
-                if (selectedOpt !== null) {
-                  if (idx === currentQ.correctIndex) {
-                    style = "border-emerald-500 bg-emerald-50 text-emerald-900";
-                  } else if (idx === selectedOpt) {
-                    style = "border-rose-500 bg-rose-50 text-rose-900";
-                  }
-                }
+            <div className="flex flex-wrap items-center gap-1.5">
+              {questions.map((q, idx) => {
+                const rec = answers[idx];
+                const isActive = !showSummary && idx === qIdx;
+                let cls =
+                  "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 hover:text-zinc-900";
+                if (rec?.isCorrect) cls = "border-emerald-600 bg-emerald-600 text-white";
+                else if (rec && !rec.isCorrect) cls = "border-rose-500 bg-rose-500 text-white";
+                if (isActive) cls += " ring-2 ring-zinc-900 ring-offset-1";
                 return (
                   <button
-                    key={idx}
+                    key={`${q.id}-${idx}`}
                     type="button"
-                    onClick={() => handleSelect(idx)}
-                    className={`rounded-2xl border-2 p-4 text-left transition-all ${style} ${
-                      currentQ.kind === "meaning-to-kanji"
-                        ? "text-center font-jp text-4xl font-black"
-                        : "font-jp text-base font-bold"
-                    }`}
+                    title={`Câu ${idx + 1} (${q.badge})`}
+                    onClick={() => {
+                      setQIdx(idx);
+                      setShowSummary(false);
+                    }}
+                    className={`relative flex h-7 w-7 items-center justify-center rounded-lg border text-xs font-bold transition-all ${cls}`}
                   >
-                    <span className="mr-2 inline-block text-xs font-black opacity-60">
-                      [{idx + 1}]
-                    </span>
-                    {opt}
+                    {idx + 1}
+                    {q.isTricky && !rec && (
+                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400" />
+                    )}
                   </button>
                 );
               })}
             </div>
+          </div>
 
-            {/* Instant Feedback & Kanji Card Breakdown */}
-            {selectedOpt !== null && (
-              <div className="space-y-3 rounded-2xl border-2 border-slate-100 bg-slate-50/90 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {selectedOpt === currentQ.correctIndex ? (
-                    <span className="inline-flex items-center gap-1.5 font-black text-emerald-600">
-                      <CheckCircle2 className="h-5 w-5" /> Chính xác!
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 font-black text-rose-600">
-                      <XCircle className="h-5 w-5" /> Chưa chính xác (Đã lưu vào Sổ lỗi sai)
-                    </span>
-                  )}
+          {showSummary ? (
+            /* Summary & Wrong Review */
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-5">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900 text-amber-400">
+                    <Trophy className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                      Hoàn thành Kiểm tra Kanji Bài {lessonNumber}
+                    </p>
+                    <p className="mt-0.5 text-2xl font-black text-zinc-950">
+                      {correctCount} / {questions.length} câu đúng ({scorePct}%)
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-amber-800">
+                      Vượt Bẫy Kanji: {packTrickyStats.right}/{packTrickyStats.total} câu • Đã lưu
+                      vào Lịch sử!
+                    </p>
+                  </div>
+                </div>
 
-                  {currentQ.speakText && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {wrongQuestions.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => speakJapanese(currentQ.speakText!, { rate: speechRate })}
-                      className="inline-flex items-center gap-1 rounded-lg bg-sky-100 px-2.5 py-1 text-xs font-bold text-sky-700 hover:bg-sky-200"
+                      onClick={() => startRound(packSize, filterType, difficulty, wrongQuestions)}
+                      className="btn-3d-torii px-4 py-2.5 text-xs sm:text-sm"
                     >
-                      <Volume2 className="h-3.5 w-3.5" /> Nghe từ ghép
+                      <RotateCcw className="h-4 w-4" /> Ôn lại {wrongQuestions.length} câu sai
                     </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => startRound(packSize, filterType, difficulty)}
+                    className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
+                  >
+                    <Shuffle className="h-4 w-4" /> Rút gói {packSize} câu mới
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                {questions.map((q, idx) => {
+                  const rec = answers[idx];
+                  const isRight = rec?.isCorrect;
+                  const isWrong = Boolean(rec && !rec.isCorrect);
+                  return (
+                    <div
+                      key={`${q.id}-krev-${idx}`}
+                      className={`rounded-xl border p-3.5 text-xs ${
+                        isRight
+                          ? "border-emerald-200 bg-emerald-50/50"
+                          : isWrong
+                            ? "border-rose-200 bg-rose-50/50"
+                            : "border-zinc-200 bg-white"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono font-bold text-zinc-400">#{idx + 1}</span>
+                        {isRight ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        ) : isWrong ? (
+                          <XCircle className="h-4 w-4 text-rose-500" />
+                        ) : null}
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                            KANJI_QUESTION_TYPE_META[q.type].color
+                          }`}
+                        >
+                          {q.badge}
+                        </span>
+                        {q.isTricky && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-900">
+                            ⚡ Bẫy JLPT
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-jp mt-1.5 font-bold text-zinc-900">
+                        <KanjiTextWithHover
+                          text={
+                            q.sentenceTarget
+                              ? `${q.sentenceBefore ?? ""}【${q.sentenceTarget}】${q.sentenceAfter ?? ""}`
+                              : q.heroMain
+                                ? `${q.prompt} — ${q.heroMain}`
+                                : q.prompt
+                          }
+                          lessonKanji={items}
+                        />
+                      </p>
+                      {isWrong && rec && (
+                        <p className="font-jp mt-1 font-semibold text-rose-700 line-through">
+                          Bạn chọn:{" "}
+                          <KanjiAnatomyHover word={q.options[rec.selectedIndex]} lessonKanji={items} />
+                        </p>
+                      )}
+                      <p className="font-jp mt-1 font-bold text-emerald-800">
+                        Đáp án:{" "}
+                        <KanjiAnatomyHover word={q.options[q.correctIndex]} lessonKanji={items} />
+                      </p>
+                      <p className="mt-1 font-medium text-zinc-600">
+                        <KanjiTextWithHover text={q.explanation} lessonKanji={items} />
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : currentQ ? (
+            /* Active Kanji Question */
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
+                    Câu {qIdx + 1} / {questions.length}
+                  </span>
+                  <span
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                      KANJI_QUESTION_TYPE_META[currentQ.type].color
+                    }`}
+                  >
+                    {currentQ.badge}
+                  </span>
+                  {currentQ.isTricky && (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-950">
+                      <ShieldAlert className="h-3.5 w-3.5 text-amber-600" /> Bẫy cực lừa
+                    </span>
                   )}
                 </div>
 
-                <div className="text-xs font-semibold text-slate-600">
-                  <span className="font-jp text-base font-black text-slate-900">
-                    {currentQ.kanji.char}
-                  </span>{" "}
-                  <span className="text-rose-600">({currentQ.kanji.hanViet})</span> —{" "}
-                  {currentQ.kanji.meaning} • On:{" "}
-                  <span className="font-jp">{currentQ.kanji.onyomi.join("・") || "—"}</span> • Kun:{" "}
-                  <span className="font-jp">{currentQ.kanji.kunyomi.join("・") || "—"}</span>
-                  <p className="mt-1 text-amber-800">💡 {currentQ.kanji.mnemonic}</p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="btn-3d-meadow w-full text-sm"
-                >
-                  {qIdx + 1 >= questions.length
-                    ? "Xem kết quả kiểm tra Kanji"
-                    : "Câu tiếp theo (Enter / →)"}
-                </button>
+                {currentQ.speakText && currentRec && (
+                  <button
+                    type="button"
+                    onClick={() => speakJapanese(currentQ.speakText!, { rate: speechRate })}
+                    className="btn-3d-sky px-3 py-1.5 text-xs"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" /> Nghe phát âm
+                  </button>
+                )}
               </div>
-            )}
-          </div>
-        ) : null}
-      </div>
+
+              {/* JLPT Question Box */}
+              <div className="rounded-2xl border border-rose-200/70 bg-rose-50/50 p-5 sm:p-6">
+                <p className="text-xs font-bold text-rose-800">{currentQ.prompt}</p>
+
+                {currentQ.sentenceTarget ? (
+                  <p className="font-jp mt-3 rounded-xl border border-rose-200/80 bg-white px-4 py-4 text-lg font-black leading-relaxed text-zinc-950 sm:text-xl">
+                    {currentQ.sentenceBefore}
+                    <span className="mx-0.5 rounded bg-amber-100 px-1.5 py-0.5 underline decoration-rose-500 decoration-2 underline-offset-4">
+                      {currentQ.sentenceTarget}
+                    </span>
+                    {currentQ.sentenceAfter}
+                  </p>
+                ) : currentQ.heroMain ? (
+                  <div className="mt-3 text-center">
+                    <p
+                      className={`font-black text-zinc-950 ${
+                        currentQ.heroMain.length <= 2
+                          ? "font-jp text-6xl sm:text-7xl"
+                          : "text-3xl text-rose-700"
+                      }`}
+                    >
+                      {currentQ.heroMain}
+                    </p>
+                    {currentQ.heroSub && (
+                      <p className="mt-1.5 text-xs font-bold text-zinc-600">{currentQ.heroSub}</p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
+              {/* 4 Options */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {currentQ.options.map((opt, idx) => {
+                  const answered = Boolean(currentRec);
+                  const isCorrect = idx === currentQ.correctIndex;
+                  const isPicked = currentRec?.selectedIndex === idx;
+
+                  let cls =
+                    "border-zinc-200/90 bg-white text-zinc-900 hover:-translate-y-0.5 hover:border-zinc-900 hover:shadow-md";
+                  if (answered) {
+                    if (isCorrect)
+                      cls = "border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-200";
+                    else if (isPicked)
+                      cls = "border-rose-500 bg-rose-50 text-rose-950 ring-2 ring-rose-200";
+                    else cls = "border-zinc-200/70 bg-zinc-50/70 text-zinc-400 opacity-75";
+                  }
+
+                  return (
+                    <button
+                      key={`${currentQ.id}-kopt-${idx}`}
+                      type="button"
+                      disabled={answered}
+                      onClick={() => handleSelect(idx)}
+                      className={`flex items-center justify-between gap-2 rounded-xl border-2 px-4 py-3.5 text-left transition-all ${cls}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-black ${
+                            answered && isCorrect
+                              ? "bg-emerald-600 text-white"
+                              : answered && isPicked
+                                ? "bg-rose-500 text-white"
+                                : "bg-zinc-100 text-zinc-700"
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span
+                          className={`font-jp font-black ${
+                            opt.length <= 2 ? "text-2xl" : "text-base sm:text-lg"
+                          }`}
+                        >
+                          {opt}
+                        </span>
+                      </div>
+                      {answered && isCorrect && (
+                        <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                      )}
+                      {answered && isPicked && !isCorrect && (
+                        <XCircle className="h-5 w-5 shrink-0 text-rose-500" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Feedback + Inline Kanji Anatomy Breakdown */}
+              {currentRec && (
+                <div className="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p
+                        className={`flex items-center gap-1.5 text-sm font-black ${
+                          currentRec.isCorrect ? "text-emerald-800" : "text-rose-800"
+                        }`}
+                      >
+                        {currentRec.isCorrect ? (
+                          <>
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Chính xác! +
+                            {currentQ.isTricky ? 15 : 10} XP
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="h-4 w-4 text-rose-600" /> Dính bẫy rồi! (Đã lưu vào
+                            Sổ lỗi sai)
+                          </>
+                        )}
+                      </p>
+                      {currentQ.trapNote && (
+                        <p className="font-bold text-amber-900">
+                          ⚡ Phân tích bẫy: {currentQ.trapNote}
+                        </p>
+                      )}
+                      <p className="font-jp leading-relaxed text-zinc-700">
+                        <KanjiTextWithHover text={currentQ.explanation} lessonKanji={items} />
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      className="btn-3d-meadow shrink-0 px-5 py-2.5 text-xs sm:text-sm"
+                    >
+                      {allAnswered ? (
+                        <>
+                          <Trophy className="h-4 w-4" /> Tổng kết & Lưu lịch sử
+                        </>
+                      ) : (
+                        <>
+                          Câu tiếp theo <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Anatomy Breakdown Strip right below feedback */}
+                  {currentAnatomyBreakdown.length > 0 && (
+                    <div className="grid gap-2 border-t border-zinc-200/80 pt-3 sm:grid-cols-2">
+                      {currentAnatomyBreakdown.map((part) => (
+                        <div
+                          key={part.char}
+                          className="flex items-start gap-2 rounded-xl border border-zinc-200/80 bg-white p-2.5"
+                        >
+                          <span className="font-jp flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-base font-black text-white">
+                            {part.char}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-black text-zinc-900">
+                              {part.hanViet}{" "}
+                              <span className="font-jp font-semibold text-sky-800">
+                                • {part.components}
+                              </span>
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-snug text-zinc-600">
+                              {part.mnemonic}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

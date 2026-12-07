@@ -1,23 +1,45 @@
 "use client";
 
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import confetti from "canvas-confetti";
 import {
+  ArrowRight,
+  BookOpen,
   CheckCircle2,
-  XCircle,
-  RotateCcw,
-  Shuffle,
-  Volume2,
-  Trophy,
+  ClipboardCheck,
+  HelpCircle,
+  History,
   Keyboard,
   ListChecks,
-  HelpCircle,
+  RotateCcw,
   Send,
+  ShieldAlert,
+  Shuffle,
   Sparkles,
-  BookOpen,
+  Trophy,
+  Volume2,
+  XCircle,
 } from "lucide-react";
-import { BookSlug, LessonData } from "@/types/dekiru";
-import { getBookBySlug } from "@/data/books";
+import type { BookSlug, LessonData } from "@/types/dekiru";
+import {
+  ALL_GRAMMAR_QUESTION_TYPES,
+  GRAMMAR_QUESTION_TYPE_META,
+  GrammarBankQuestion,
+  GrammarQuestionType,
+  drawBalancedGrammarPack,
+  getGrammarQuestionBank,
+} from "@/lib/grammarQuizBank";
+import type { QuizDifficultyFilter } from "@/lib/vocabQuizBank";
+import {
+  LessonQuizAttemptRecord,
+  clearLessonQuizCategoryHistory,
+  deleteLessonQuizAttempt,
+  loadLessonQuizHistory,
+  saveLessonQuizAttempt,
+} from "@/lib/lessonQuizHistory";
+import { LessonQuizHistoryPanel } from "@/components/study/LessonQuizHistoryPanel";
+import { KanjiTextWithHover } from "@/components/study/KanjiAnatomyHover";
 import { speakJapanese, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
 
@@ -25,19 +47,6 @@ interface GrammarCheckStudioProps {
   lesson: LessonData;
   bookSlug: BookSlug;
   onCompleteCheck?: (scorePct: number) => void;
-}
-
-interface GrammarMcq {
-  id: string;
-  kind: "practice" | "meaning" | "formation" | "cloze" | "translate";
-  badge: string;
-  prompt: string;
-  promptJp?: string;
-  promptVi?: string;
-  audioText?: string;
-  options: string[];
-  correctIndex: number;
-  explanation: string;
 }
 
 interface GrammarTypedItem {
@@ -60,115 +69,54 @@ interface TypedGrade {
   feedback: string;
 }
 
-// Common Japanese grammar markers sorted longest-first for clean cloze extraction
-const GRAMMAR_MARKERS = [
+interface AnswerRecord {
+  selectedIndex: number;
+  isCorrect: boolean;
+}
+
+const PACK_SIZES = [10, 15, 20, 30, 50] as const;
+
+const TYPED_MARKERS = [
   "いらっしゃいますか",
   "いらっしゃいます",
-  "よろしくおねがいいたします",
-  "よろしくお願いいたします",
-  "といういみですか",
-  "どういう意味ですか",
   "てしまいました",
-  "てしまって",
   "ていただきました",
   "てくださいました",
   "てくれました",
   "てもらいました",
   "てあげました",
-  "てみてもいいですか",
-  "てみましょう",
-  "させられました",
-  "させてください",
-  "させてもらえ",
-  "ようと思っています",
-  "ようと思います",
   "ようになりました",
-  "なくなりました",
   "ようにしています",
-  "ようにします",
-  "ておきました",
   "ておきます",
   "かもしれません",
-  "かもしれない",
-  "ほうがいいですよ",
   "ほうがいいです",
   "なければなりません",
   "てはいけません",
   "ことができます",
-  "ご覧になりました",
-  "召し上がって",
-  "おっしゃいます",
-  "なさいますか",
-  "なさいます",
-  "まいります",
-  "申します",
   "つもりです",
   "かどうか",
   "によって",
   "によると",
   "そうです",
   "すぎます",
-  "すぎて",
   "やすいです",
   "にくいです",
-  "得意です",
-  "苦手です",
-  "ために、",
   "ために",
-  "ように、",
   "ように",
   "のに、",
   "なら、",
   "という",
   "できます",
-  "し、",
-  "たり、",
-  "ので、",
-  "から、",
   "ながら",
   "たら、",
   "れば、",
 ];
 
-const CLOZE_DISTRACTOR_POOL = [
-  "ために",
-  "ように",
-  "のに、",
-  "なら、",
-  "かどうか",
-  "つもりです",
-  "によって",
-  "によると",
-  "すぎます",
-  "やすいです",
-  "にくいです",
-  "ておきます",
-  "てしまいました",
-  "かもしれません",
-  "ほうがいいです",
-  "ようになりました",
-  "ようにしています",
-  "てくれました",
-  "てもらいました",
-  "てくださいました",
-  "ていただきました",
-  "申します",
-  "まいります",
-  "いらっしゃいます",
-  "という",
-  "そうです",
-  "できます",
-  "し、",
-  "たり、",
-];
-
-function shuffle<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+function findTypedMarker(jp: string): string | null {
+  for (const marker of TYPED_MARKERS) {
+    if (jp.includes(marker)) return marker;
   }
-  return copy;
+  return null;
 }
 
 function normalizeJp(str: string): string {
@@ -178,15 +126,14 @@ function normalizeJp(str: string): string {
     .trim();
 }
 
-/** Longest Common Subsequence length for fair Japanese typing evaluation */
 function lcsLen(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
   if (m === 0 || n === 0) return 0;
   let prev = new Array<number>(n + 1).fill(0);
   let curr = new Array<number>(n + 1).fill(0);
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
       if (a[i - 1] === b[j - 1]) curr[j] = prev[j - 1] + 1;
       else curr[j] = Math.max(prev[j], curr[j - 1]);
     }
@@ -204,11 +151,7 @@ function gradeTypedJapanese(
 ): TypedGrade {
   const u = normalizeJp(userInput);
   if (!u) {
-    return {
-      scorePct: 0,
-      status: "wrong",
-      feedback: "Bạn chưa nhập câu trả lời.",
-    };
+    return { scorePct: 0, status: "wrong", feedback: "Bạn chưa nhập câu trả lời." };
   }
 
   const targets = [normalizeJp(expectedJp)];
@@ -226,7 +169,6 @@ function gradeTypedJapanese(
     bestSim = Math.max(bestSim, Math.round(f1 * 100));
   }
 
-  // Slight bonus if the user clearly used the target grammar token in a longer essay sentence
   const normKey = keyToken ? normalizeJp(keyToken) : "";
   const hasKey = normKey.length >= 2 && u.includes(normKey);
   if (hasKey && bestSim >= 55 && bestSim < 80) {
@@ -255,17 +197,36 @@ function gradeTypedJapanese(
   return {
     scorePct: bestSim,
     status: "wrong",
-    feedback: "Chưa khớp đáp án chuẩn — hãy xem đáp án mẫu và thử gõ lại để nhớ chắc mẫu ngữ pháp.",
+    feedback: "Chưa khớp đáp án chuẩn — hãy xem đáp án mẫu và thử gõ lại.",
   };
 }
 
-function findGrammarMarkerInSentence(jp: string): string | null {
-  for (const marker of GRAMMAR_MARKERS) {
-    if (jp.includes(marker)) {
-      return marker;
+function renderGrammarPassage(text: string) {
+  // Highlight both （　　　） blanks and ★ Star markers
+  const parts = text.split(/(（　　　）|★)/g);
+  return parts.map((part, idx) => {
+    if (part === "（　　　）") {
+      return (
+        <span
+          key={idx}
+          className="mx-1 inline-block rounded-md border-2 border-dashed border-sky-400 bg-sky-50 px-3 py-0.5 font-sans text-sm font-black text-sky-700"
+        >
+          （　？　）
+        </span>
+      );
     }
-  }
-  return null;
+    if (part === "★") {
+      return (
+        <span
+          key={idx}
+          className="mx-1 inline-flex h-8 w-8 items-center justify-center rounded-lg border-2 border-amber-500 bg-amber-100 text-base font-black text-amber-900 shadow-sm"
+        >
+          ★
+        </span>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
 }
 
 export function GrammarCheckStudio({
@@ -274,150 +235,219 @@ export function GrammarCheckStudio({
   onCompleteCheck,
 }: GrammarCheckStudioProps) {
   const { speechRate, addXp, addMistake } = useApp();
-  const [subMode, setSubMode] = useState<"mcq" | "typed">("mcq");
-  const [seed, setSeed] = useState(0);
+  const { data: session, status: authStatus } = useSession();
+  const userScope = useMemo(
+    () => (authStatus === "authenticated" && session?.user?.id ? `user:${session.user.id}` : "guest"),
+    [authStatus, session?.user?.id]
+  );
 
-  // Pull sibling grammar items from the same book for realistic distractors
-  const book = getBookBySlug(bookSlug);
-  const allBookGrammar = useMemo(() => {
-    if (!book) return lesson.grammar;
-    return book.lessons.flatMap((l) => l.grammar);
-  }, [book, lesson.grammar]);
+  const [subMode, setSubMode] = useState<"mcq" | "typed" | "history">("mcq");
+  const fullBank = useMemo(() => getGrammarQuestionBank(lesson), [lesson]);
+  const bankTrickyCount = useMemo(() => fullBank.filter((q) => q.isTricky).length, [fullBank]);
 
-  // ==================== BUILD 10–16 MCQ QUESTIONS ====================
-  const mcqList = useMemo<GrammarMcq[]>(() => {
-    void seed;
-    const out: GrammarMcq[] = [];
+  // ==================== 200-Q JLPT MCQ STATE ====================
+  const [packSize, setPackSize] = useState<number>(20);
+  const [filterType, setFilterType] = useState<GrammarQuestionType | "all">("all");
+  const [difficulty, setDifficulty] = useState<QuizDifficultyFilter>("balanced");
+  const [questions, setQuestions] = useState<GrammarBankQuestion[]>(() =>
+    fullBank.slice(0, Math.min(20, fullBank.length))
+  );
+  const [qIdx, setQIdx] = useState(0);
+  const [answers, setAnswers] = useState<Record<number, AnswerRecord>>({});
+  const [showSummary, setShowSummary] = useState(false);
+  const [isRetryWrongMode, setIsRetryWrongMode] = useState(false);
 
-    // 1. Existing curated grammar/particle/order practice questions
-    lesson.practice
-      .filter((p) => p.type === "grammar" || p.type === "particle" || p.type === "order")
-      .forEach((p, idx) => {
-        out.push({
-          id: `curated-${p.id}-${idx}`,
-          kind: "practice",
-          badge: "Vận dụng ngữ pháp",
-          prompt: p.prompt,
-          promptJp: p.promptKana,
-          options: p.options,
-          correctIndex: p.correctIndex,
-          explanation: p.explanation,
-        });
-      });
+  // ==================== HISTORY STATE ====================
+  const [history, setHistory] = useState<LessonQuizAttemptRecord[]>([]);
+  const startedAtRef = useRef<number>(Date.now());
+  const savedPackRef = useRef<boolean>(false);
 
-    // 2. For each grammar pattern -> Meaning MCQ + Formation MCQ
-    const otherMeanings = Array.from(
-      new Set(allBookGrammar.map((g) => g.meaning).filter(Boolean))
-    );
-    const otherFormations = Array.from(
-      new Set(allBookGrammar.map((g) => g.formation).filter(Boolean))
-    );
+  useEffect(() => {
+    if (authStatus === "loading") return;
+    setHistory(loadLessonQuizHistory(userScope, bookSlug, lesson.lessonNumber, "grammar"));
+  }, [authStatus, userScope, bookSlug, lesson.lessonNumber]);
 
-    lesson.grammar.forEach((g) => {
-      // Pattern -> Meaning
-      const wrongM = shuffle(otherMeanings.filter((m) => m !== g.meaning)).slice(0, 3);
-      if (wrongM.length === 3) {
-        const opts = shuffle([g.meaning, ...wrongM]);
-        out.push({
-          id: `mean-${g.id}`,
-          kind: "meaning",
-          badge: "Ý nghĩa mẫu câu",
-          prompt: `Mẫu ngữ pháp 「${g.pattern}」 diễn tả ý nghĩa nào sau đây?`,
-          options: opts,
-          correctIndex: opts.indexOf(g.meaning),
-          explanation: `${g.pattern}: ${g.meaning}. ${g.explanation}`,
-        });
-      }
+  const startNewPack = useCallback(
+    (
+      size: number,
+      type: GrammarQuestionType | "all",
+      diff: QuizDifficultyFilter,
+      customQuestions?: GrammarBankQuestion[]
+    ) => {
+      const drawn = customQuestions ?? drawBalancedGrammarPack(fullBank, size, type, diff);
+      setQuestions(drawn);
+      setQIdx(0);
+      setAnswers({});
+      setShowSummary(false);
+      setIsRetryWrongMode(Boolean(customQuestions));
+      setSubMode("mcq");
+      startedAtRef.current = Date.now();
+      savedPackRef.current = false;
+    },
+    [fullBank]
+  );
 
-      // Pattern -> Formation
-      const wrongF = shuffle(otherFormations.filter((f) => f !== g.formation)).slice(0, 3);
-      if (wrongF.length === 3) {
-        const opts = shuffle([g.formation, ...wrongF]);
-        out.push({
-          id: `form-${g.id}`,
-          kind: "formation",
-          badge: "Cấu trúc kết hợp",
-          prompt: `Cách kết hợp (cấu trúc) đúng của mẫu 「${g.pattern}」 là gì?`,
-          options: opts,
-          correctIndex: opts.indexOf(g.formation),
-          explanation: `Cấu trúc chuẩn: ${g.formation}`,
-        });
+  useEffect(() => {
+    startNewPack(packSize, filterType, difficulty);
+  }, [packSize, filterType, difficulty, startNewPack]);
+
+  const currentQ = questions[qIdx];
+  const currentRec = answers[qIdx];
+  const answeredCount = Object.keys(answers).length;
+  const correctCount = useMemo(
+    () => Object.values(answers).filter((a) => a.isCorrect).length,
+    [answers]
+  );
+  const allAnswered = questions.length > 0 && answeredCount >= questions.length;
+  const scorePct =
+    questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
+
+  const packTrickyStats = useMemo(() => {
+    let total = 0;
+    let right = 0;
+    questions.forEach((q, idx) => {
+      if (q.isTricky) {
+        total += 1;
+        if (answers[idx]?.isCorrect) right += 1;
       }
     });
+    return { total, right };
+  }, [questions, answers]);
 
-    // 3. Contextual Cloze & Sentence Meaning MCQs from authentic grammar examples
-    const allBookExampleVi = Array.from(
-      new Set(allBookGrammar.flatMap((g) => g.examples.map((e) => e.vi)).filter(Boolean))
-    );
+  const wrongQuestions = useMemo(
+    () => questions.filter((_, idx) => answers[idx] && !answers[idx].isCorrect),
+    [questions, answers]
+  );
 
-    lesson.grammar.forEach((g) => {
-      g.examples.forEach((ex, eIdx) => {
-        const marker = findGrammarMarkerInSentence(ex.jp);
-        if (marker) {
-          const masked = ex.jp.replace(marker, "（　　　）");
-          const distractors = shuffle(
-            CLOZE_DISTRACTOR_POOL.filter(
-              (d) => d !== marker && !ex.jp.includes(d)
-            )
-          ).slice(0, 3);
-          if (distractors.length === 3) {
-            const opts = shuffle([marker, ...distractors]);
-            out.push({
-              id: `cloze-${g.id}-${eIdx}`,
-              kind: "cloze",
-              badge: "Điền ngữ pháp vào câu",
-              prompt: `Chọn cụm từ đúng điền vào chỗ trống (${g.pattern}):`,
-              promptJp: masked,
-              promptVi: `Nghĩa: "${ex.vi}"`,
-              audioText: ex.jp,
-              options: opts,
-              correctIndex: opts.indexOf(marker),
-              explanation: `Câu hoàn chỉnh: ${ex.jp} (${ex.vi})`,
-            });
-            return;
-          }
-        }
+  const finishAndShowSummary = useCallback(
+    (latestAnswers: Record<number, AnswerRecord>) => {
+      const totalRight = Object.values(latestAnswers).filter((a) => a.isCorrect).length;
+      const pct = questions.length > 0 ? Math.round((totalRight / questions.length) * 100) : 0;
+      setShowSummary(true);
+      onCompleteCheck?.(pct);
 
-        // Fallback: Japanese sentence -> Vietnamese meaning MCQ
-        const wrongVi = shuffle(allBookExampleVi.filter((v) => v !== ex.vi)).slice(0, 3);
-        if (wrongVi.length === 3) {
-          const opts = shuffle([ex.vi, ...wrongVi]);
-          out.push({
-            id: `trans-${g.id}-${eIdx}`,
-            kind: "translate",
-            badge: "Hiểu nghĩa câu ví dụ",
-            prompt: "Câu tiếng Nhật dưới đây có nghĩa tiếng Việt đúng là gì?",
-            promptJp: ex.jp,
-            audioText: ex.jp,
-            options: opts,
-            correctIndex: opts.indexOf(ex.vi),
-            explanation: `${ex.jp} (${ex.kana}) → ${ex.vi}`,
-          });
-        }
+      if (!savedPackRef.current && questions.length > 0) {
+        savedPackRef.current = true;
+        let trickyTotal = 0;
+        let trickyCorrect = 0;
+        const wrongItems = questions
+          .map((q, idx) => ({ q, rec: latestAnswers[idx] }))
+          .filter(({ q, rec }) => {
+            if (q.isTricky) {
+              trickyTotal += 1;
+              if (rec?.isCorrect) trickyCorrect += 1;
+            }
+            return Boolean(rec && !rec.isCorrect);
+          })
+          .map(({ q, rec }) => ({
+            prompt: q.passageJp ? `${q.prompt} ${q.passageJp}` : q.prompt,
+            userAnswer: q.options[rec!.selectedIndex],
+            correctAnswer: q.options[q.correctIndex],
+            explanation: q.explanation,
+            isTricky: q.isTricky,
+            badge: q.badge,
+          }));
+
+        const modeLabel = isRetryWrongMode
+          ? "Ôn lại câu sai"
+          : `${
+              filterType === "all"
+                ? "Đủ 4 dạng Ngữ pháp JLPT"
+                : GRAMMAR_QUESTION_TYPE_META[filterType].shortLabel
+            } • ${
+              difficulty === "tricky"
+                ? "100% Bẫy JLPT"
+                : difficulty === "standard"
+                  ? "Chuẩn JLPT"
+                  : "50/50 Bẫy"
+            }`;
+
+        const saved = saveLessonQuizAttempt(userScope, {
+          bookSlug,
+          lessonNumber: lesson.lessonNumber,
+          category: "grammar",
+          durationSeconds: Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000)),
+          totalQuestions: questions.length,
+          correctCount: totalRight,
+          scorePct: pct,
+          trickyTotal,
+          trickyCorrect,
+          modeLabel,
+          wrongItems,
+        });
+        setHistory((prev) => [saved, ...prev]);
+      }
+
+      if (pct >= 75) {
+        playSfx("celebrate");
+        confetti({ particleCount: 75, spread: 65, origin: { y: 0.65 } });
+      }
+    },
+    [
+      onCompleteCheck,
+      questions,
+      isRetryWrongMode,
+      filterType,
+      difficulty,
+      userScope,
+      bookSlug,
+      lesson.lessonNumber,
+    ]
+  );
+
+  const handlePickOption = (optIdx: number) => {
+    if (!currentQ || answers[qIdx]) return;
+    const isCorrect = optIdx === currentQ.correctIndex;
+    setAnswers((prev) => ({ ...prev, [qIdx]: { selectedIndex: optIdx, isCorrect } }));
+
+    if (isCorrect) {
+      playSfx("correct");
+      addXp(currentQ.isTricky ? 15 : 10, {
+        bookSlug,
+        lessonNumber: lesson.lessonNumber,
+        section: "grammar",
       });
-    });
+    } else {
+      playSfx("wrong");
+      addMistake({
+        bookSlug,
+        lessonNumber: lesson.lessonNumber,
+        prompt: currentQ.passageJp ? `${currentQ.prompt} ${currentQ.passageJp}` : currentQ.prompt,
+        correctAnswer: currentQ.options[currentQ.correctIndex],
+        userAnswer: currentQ.options[optIdx],
+        explanation: currentQ.explanation,
+      });
+    }
+  };
 
-    // Cap between 10 and 16 questions so every lesson is thorough yet crisp
-    return shuffle(out).slice(0, Math.min(16, out.length));
-  }, [lesson, allBookGrammar, seed]);
+  const handleNext = () => {
+    const nextUnanswered = questions.findIndex((_, i) => i > qIdx && !answers[i]);
+    if (nextUnanswered !== -1) {
+      setQIdx(nextUnanswered);
+      return;
+    }
+    const firstUnanswered = questions.findIndex((_, i) => !answers[i]);
+    if (firstUnanswered !== -1) {
+      setQIdx(firstUnanswered);
+      return;
+    }
+    finishAndShowSummary(answers);
+  };
 
-  // ==================== BUILD 8–12 TYPED ESSAY QUESTIONS ====================
+  // ==================== TYPED ESSAY MODE ====================
   const typedList = useMemo<GrammarTypedItem[]>(() => {
-    void seed;
     const out: GrammarTypedItem[] = [];
-
-    // 1. Cloze typing for each grammar pattern
     lesson.grammar.forEach((g) => {
-      const exWithMarker = g.examples.find((ex) => findGrammarMarkerInSentence(ex.jp));
+      const exWithMarker = g.examples.find((ex) => findTypedMarker(ex.jp));
       if (exWithMarker) {
-        const marker = findGrammarMarkerInSentence(exWithMarker.jp)!;
+        const marker = findTypedMarker(exWithMarker.jp)!;
         const cleanMarker = marker.replace(/[、。]$/g, "");
         out.push({
           id: `t-cloze-${g.id}`,
           kind: "cloze-type",
           badge: "Gõ điền khuyết ngữ pháp",
           patternLabel: g.pattern,
-          prompt: `Gõ phần tiếng Nhật còn thiếu vào chỗ trống (có thể gõ Kanji hoặc Hiragana):`,
+          prompt: "Gõ phần tiếng Nhật còn thiếu vào chỗ trống (chấp nhận Kanji hoặc Hiragana):",
           sentenceWithBlank: exWithMarker.jp.replace(cleanMarker, "（　　　）"),
           hint: `Gợi ý cấu trúc: ${g.formation}`,
           expectedJp: cleanMarker,
@@ -425,11 +455,9 @@ export function GrammarCheckStudio({
           keyToken: cleanMarker,
         });
       }
-
-      // 2. Full sentence translation typing (pick the second example if available, else first)
       const exForTrans = g.examples[1] ?? g.examples[0];
       if (exForTrans) {
-        const marker = findGrammarMarkerInSentence(exForTrans.jp) ?? undefined;
+        const marker = findTypedMarker(exForTrans.jp) ?? undefined;
         out.push({
           id: `t-trans-${g.id}`,
           kind: "translate-type",
@@ -445,7 +473,6 @@ export function GrammarCheckStudio({
       }
     });
 
-    // 3. Curated grammar/translation prompts from essayBank
     lesson.essayBank
       .filter((e) => e.category === "grammar" || e.category === "translation")
       .forEach((e) => {
@@ -461,68 +488,24 @@ export function GrammarCheckStudio({
       });
 
     return out.slice(0, Math.min(12, out.length));
-  }, [lesson, seed]);
+  }, [lesson]);
 
-  // ==================== MCQ INTERACTIVE STATE ====================
-  const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
-  const [mcqSubmitted, setMcqSubmitted] = useState(false);
-
-  // ==================== TYPED ESSAY STATE ====================
   const [typedInputs, setTypedInputs] = useState<Record<string, string>>({});
   const [typedHintsShown, setTypedHintsShown] = useState<Record<string, boolean>>({});
   const [typedGrades, setTypedGrades] = useState<Record<string, TypedGrade> | null>(null);
+  const typedStartedAtRef = useRef<number>(Date.now());
 
-  // Reset states on lesson change or shuffle
   useEffect(() => {
-    setMcqAnswers({});
-    setMcqSubmitted(false);
     setTypedInputs({});
     setTypedHintsShown({});
     setTypedGrades(null);
-  }, [lesson.lessonNumber, bookSlug, seed]);
-
-  const mcqAnsweredCount = Object.keys(mcqAnswers).length;
-  const mcqCorrectCount = mcqSubmitted
-    ? mcqList.filter((q) => mcqAnswers[q.id] === q.correctIndex).length
-    : 0;
-
-  const handleSubmitMcq = () => {
-    setMcqSubmitted(true);
-    let correct = 0;
-    mcqList.forEach((q) => {
-      const picked = mcqAnswers[q.id];
-      if (picked === q.correctIndex) {
-        correct++;
-      } else {
-        addMistake({
-          bookSlug,
-          lessonNumber: lesson.lessonNumber,
-          prompt: q.promptJp ? `${q.prompt} ${q.promptJp}` : q.prompt,
-          correctAnswer: q.options[q.correctIndex],
-          userAnswer: picked !== undefined ? q.options[picked] : "(Bỏ trống)",
-          explanation: q.explanation,
-        });
-      }
-    });
-    const pct = Math.round((correct / Math.max(mcqList.length, 1)) * 100);
-    addXp(Math.max(10, correct * 2), {
-      bookSlug,
-      lessonNumber: lesson.lessonNumber,
-      section: "grammar",
-      testScore: pct,
-    });
-    onCompleteCheck?.(pct);
-    if (pct >= 75) {
-      playSfx("celebrate");
-      confetti({ particleCount: 75, spread: 65, origin: { y: 0.65 } });
-    } else {
-      playSfx("correct");
-    }
-  };
+    typedStartedAtRef.current = Date.now();
+  }, [lesson.lessonNumber, bookSlug]);
 
   const handleSubmitTyped = () => {
     const nextGrades: Record<string, TypedGrade> = {};
     let totalPoints = 0;
+    const wrongItems: LessonQuizAttemptRecord["wrongItems"] = [];
 
     typedList.forEach((item) => {
       const grade = gradeTypedJapanese(
@@ -535,21 +518,45 @@ export function GrammarCheckStudio({
       if (grade.status === "correct") totalPoints += 1;
       else if (grade.status === "partial") totalPoints += 0.5;
       else {
+        const userAns = typedInputs[item.id]?.trim() || "(Bỏ trống)";
+        const exp = item.meaningVi
+          ? `${item.expectedJp} (${item.expectedKana ?? ""}) — ${item.meaningVi}`
+          : item.expectedJp;
         addMistake({
           bookSlug,
           lessonNumber: lesson.lessonNumber,
           prompt: item.prompt,
           correctAnswer: item.expectedJp,
-          userAnswer: typedInputs[item.id]?.trim() || "(Bỏ trống)",
-          explanation: item.meaningVi
-            ? `${item.expectedJp} (${item.expectedKana ?? ""}) — ${item.meaningVi}`
-            : item.expectedJp,
+          userAnswer: userAns,
+          explanation: exp,
+        });
+        wrongItems.push({
+          prompt: item.prompt,
+          userAnswer: userAns,
+          correctAnswer: item.expectedJp,
+          explanation: exp,
+          badge: item.badge,
         });
       }
     });
 
     setTypedGrades(nextGrades);
     const pct = Math.round((totalPoints / Math.max(typedList.length, 1)) * 100);
+    const saved = saveLessonQuizAttempt(userScope, {
+      bookSlug,
+      lessonNumber: lesson.lessonNumber,
+      category: "grammar",
+      durationSeconds: Math.max(1, Math.round((Date.now() - typedStartedAtRef.current) / 1000)),
+      totalQuestions: typedList.length,
+      correctCount: Math.round(totalPoints),
+      scorePct: pct,
+      trickyTotal: 0,
+      trickyCorrect: 0,
+      modeLabel: "Tự luận đánh máy",
+      wrongItems,
+    });
+    setHistory((prev) => [saved, ...prev]);
+
     addXp(Math.max(10, Math.round(totalPoints * 3)), {
       bookSlug,
       lessonNumber: lesson.lessonNumber,
@@ -573,197 +580,475 @@ export function GrammarCheckStudio({
     : 0;
 
   return (
-    <div className="space-y-5">
-      {/* Header Switcher: MCQ vs Typed Essay */}
-      <div className="card-3d flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSubMode("mcq")}
-            className={subMode === "mcq" ? "btn-3d-lavender text-xs" : "btn-3d-white text-xs"}
-          >
-            <ListChecks className="h-4 w-4" />
-            Trắc nghiệm hiểu bài ({mcqList.length} câu)
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubMode("typed")}
-            className={subMode === "typed" ? "btn-3d-sky text-xs" : "btn-3d-white text-xs"}
-          >
-            <Keyboard className="h-4 w-4" />
-            Đánh máy trả lời tự luận ({typedList.length} câu)
-          </button>
-        </div>
+    <div className="space-y-4">
+      {/* Header Switcher: 200-Q JLPT MCQ vs Typed Essay vs History */}
+      <div className="card-3d space-y-3 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSubMode("mcq")}
+              className={subMode === "mcq" ? "btn-3d-lavender text-xs" : "btn-3d-white text-xs"}
+            >
+              <ListChecks className="h-4 w-4" />
+              Ngân hàng Trắc nghiệm ({fullBank.length} câu)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubMode("typed")}
+              className={subMode === "typed" ? "btn-3d-sky text-xs" : "btn-3d-white text-xs"}
+            >
+              <Keyboard className="h-4 w-4" />
+              Đánh máy tự luận ({typedList.length} câu)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubMode("history")}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                subMode === "history"
+                  ? "border-zinc-900 bg-zinc-900 text-white"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-900"
+              }`}
+            >
+              <History className="h-3.5 w-3.5" /> Lịch sử ({history.length})
+            </button>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setSeed((s) => s + 1)}
-          className="btn-3d-white text-xs"
-        >
-          <Shuffle className="h-3.5 w-3.5" /> Trộn lại câu hỏi
-        </button>
-      </div>
-
-      {/* ==================== MODE 1: GRAMMAR MCQ ==================== */}
-      {subMode === "mcq" && (
-        <div className="space-y-4">
-          {mcqSubmitted && (
-            <div className="card-3d flex flex-wrap items-center justify-between gap-4 border-2 border-purple-200 bg-purple-50/70 p-5">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-16 w-16 flex-col items-center justify-center rounded-2xl bg-purple-600 font-black text-white shadow-sm">
-                  <span className="text-xl leading-none">
-                    {mcqCorrectCount}/{mcqList.length}
-                  </span>
-                  <span className="mt-0.5 text-[10px]">
-                    {Math.round((mcqCorrectCount / Math.max(mcqList.length, 1)) * 100)}%
-                  </span>
-                </div>
-                <div>
-                  <p className="flex items-center gap-1.5 text-base font-black text-zinc-900">
-                    <Trophy className="h-4 w-4 text-amber-500" />
-                    Hoàn thành Trắc nghiệm Ngữ pháp Bài {lesson.lessonNumber}
-                  </p>
-                  <p className="text-xs font-semibold text-zinc-600">
-                    Xem giải thích chi tiết từng câu bên dưới hoặc bấm làm lại để nâng điểm tuyệt đối.
-                  </p>
-                </div>
+          {subMode === "mcq" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-black text-amber-900">
+                <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+                {bankTrickyCount} câu Bẫy JLPT
+              </span>
+              <div className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5">
+                <span className="px-2 text-[11px] font-bold text-zinc-400">Gói:</span>
+                {PACK_SIZES.map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setPackSize(sz)}
+                    className={`rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                      packSize === sz && !isRetryWrongMode
+                        ? "bg-zinc-900 text-white"
+                        : "text-zinc-600 hover:bg-zinc-100"
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                ))}
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setMcqAnswers({});
-                  setMcqSubmitted(false);
-                  setSeed((s) => s + 1);
-                }}
-                className="btn-3d-sky text-xs"
+                onClick={() => startNewPack(packSize, filterType, difficulty)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-purple-700"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Làm lại bộ đề mới
+                <Shuffle className="h-3.5 w-3.5" /> Trộn đề mới
               </button>
             </div>
           )}
+        </div>
 
-          {mcqList.map((q, idx) => {
-            const chosen = mcqAnswers[q.id];
-            const isCorrect = mcqSubmitted && chosen === q.correctIndex;
-            const isWrong = mcqSubmitted && chosen !== q.correctIndex;
+        {/* Difficulty & JLPT Format Filters (MCQ only) */}
+        {subMode === "mcq" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "balanced", label: "50% Chuẩn + 50% Bẫy" },
+                  { id: "tricky", label: "⚡ Chỉ Bẫy JLPT (100)" },
+                  { id: "standard", label: "Chỉ Chuẩn JLPT (100)" },
+                ] as const
+              ).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => setDifficulty(d.id)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition-colors ${
+                    difficulty === d.id
+                      ? d.id === "tricky"
+                        ? "border-amber-500 bg-amber-500 text-white"
+                        : "border-zinc-900 bg-zinc-900 text-white"
+                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
 
-            return (
-              <div
-                key={q.id}
-                className={`card-3d space-y-3 border-2 p-5 ${
-                  isCorrect
-                    ? "border-emerald-200"
-                    : isWrong
-                    ? "border-rose-200"
-                    : "border-transparent"
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setFilterType("all")}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                  filterType === "all"
+                    ? "border-purple-700 bg-purple-700 text-white"
+                    : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-lg bg-purple-100 px-2.5 py-0.5 text-[11px] font-black text-purple-700">
-                        Câu {idx + 1} / {mcqList.length}
-                      </span>
-                      <span className="rounded-lg bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600">
-                        {q.badge}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-sm font-extrabold text-zinc-900">{q.prompt}</p>
-                    {q.promptJp && (
-                      <p className="font-jp mt-1.5 rounded-xl bg-amber-50/80 px-3.5 py-2 text-base font-black text-zinc-900">
-                        {q.promptJp}
-                      </p>
-                    )}
-                    {q.promptVi && (
-                      <p className="mt-1 text-xs font-bold text-emerald-700">{q.promptVi}</p>
-                    )}
-                  </div>
+                Đủ 4 dạng JLPT ({questions.length})
+              </button>
+              {ALL_GRAMMAR_QUESTION_TYPES.map((t) => {
+                const meta = GRAMMAR_QUESTION_TYPE_META[t];
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setFilterType(t)}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      filterType === t
+                        ? "border-purple-700 bg-purple-700 text-white"
+                        : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                    }`}
+                  >
+                    {meta.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
 
-                  {q.audioText && (
+      {/* ==================== HISTORY TAB ==================== */}
+      {subMode === "history" && (
+        <div className="card-3d rounded-2xl p-5 sm:p-6">
+          <LessonQuizHistoryPanel
+            title={`Ngữ pháp Bài ${lesson.lessonNumber}`}
+            history={history}
+            lessonKanji={lesson.kanji}
+            onDeleteAttempt={(id) => {
+              deleteLessonQuizAttempt(userScope, id);
+              setHistory((prev) => prev.filter((r) => r.id !== id));
+            }}
+            onClearAll={() => {
+              clearLessonQuizCategoryHistory(userScope, bookSlug, lesson.lessonNumber, "grammar");
+              setHistory([]);
+            }}
+          />
+        </div>
+      )}
+
+      {/* ==================== MODE 1: 200-Q JLPT GRAMMAR MCQ ==================== */}
+      {subMode === "mcq" && (
+        <div className="card-3d rounded-2xl p-5 sm:p-6">
+          {/* Question Navigator */}
+          <div className="mb-5 space-y-2.5 border-b border-zinc-200/80 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+              <span className="text-zinc-500">
+                {isRetryWrongMode
+                  ? `Đang ôn lại ${questions.length} câu sai`
+                  : `Gói ${questions.length} câu (${packTrickyStats.total} câu Bẫy JLPT)`}
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700">
+                  Đúng: {correctCount}/{questions.length}
+                </span>
+                {answeredCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!showSummary && allAnswered) {
+                        finishAndShowSummary(answers);
+                      } else {
+                        setShowSummary((s) => !s);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700 hover:border-zinc-900"
+                  >
+                    <ClipboardCheck className="h-3.5 w-3.5" />
+                    {showSummary ? "Quay lại bài" : "Xem tổng kết"}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {questions.map((q, idx) => {
+                const rec = answers[idx];
+                const isActive = !showSummary && idx === qIdx;
+                let cls =
+                  "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 hover:text-zinc-900";
+                if (rec?.isCorrect) cls = "border-emerald-600 bg-emerald-600 text-white";
+                else if (rec && !rec.isCorrect) cls = "border-rose-500 bg-rose-500 text-white";
+                if (isActive) cls += " ring-2 ring-zinc-900 ring-offset-1";
+                return (
+                  <button
+                    key={`${q.id}-${idx}`}
+                    type="button"
+                    title={`Câu ${idx + 1} (${q.badge})`}
+                    onClick={() => {
+                      setQIdx(idx);
+                      setShowSummary(false);
+                    }}
+                    className={`relative flex h-7 w-7 items-center justify-center rounded-lg border text-xs font-bold transition-all ${cls}`}
+                  >
+                    {idx + 1}
+                    {q.isTricky && !rec && (
+                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {showSummary ? (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-purple-200 bg-purple-50/70 p-5">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-700 text-amber-300">
+                    <Trophy className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-purple-700">
+                      Hoàn thành Trắc nghiệm Ngữ pháp Bài {lesson.lessonNumber}
+                    </p>
+                    <p className="mt-0.5 text-2xl font-black text-zinc-950">
+                      {correctCount} / {questions.length} câu đúng ({scorePct}%)
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-amber-800">
+                      Vượt Bẫy JLPT: {packTrickyStats.right}/{packTrickyStats.total} câu • Đã tự
+                      động lưu vào Lịch sử!
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {wrongQuestions.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => speakJapanese(q.audioText!, { rate: speechRate })}
-                      className="btn-3d-sky shrink-0 px-2.5 py-2"
-                      title="Nghe câu mẫu"
+                      onClick={() => startNewPack(packSize, filterType, difficulty, wrongQuestions)}
+                      className="btn-3d-white px-4 py-2.5 text-xs sm:text-sm"
                     >
-                      <Volume2 className="h-4 w-4" />
+                      <RotateCcw className="h-4 w-4" /> Ôn lại {wrongQuestions.length} câu sai
                     </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => startNewPack(packSize, filterType, difficulty)}
+                    className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
+                  >
+                    <Shuffle className="h-4 w-4" /> Rút gói {packSize} câu mới
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                {questions.map((q, idx) => {
+                  const rec = answers[idx];
+                  const isRight = rec?.isCorrect;
+                  const isWrong = Boolean(rec && !rec.isCorrect);
+                  return (
+                    <div
+                      key={`${q.id}-grev-${idx}`}
+                      className={`rounded-xl border p-3.5 text-xs ${
+                        isRight
+                          ? "border-emerald-200 bg-emerald-50/50"
+                          : isWrong
+                            ? "border-rose-200 bg-rose-50/50"
+                            : "border-zinc-200 bg-white"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono font-bold text-zinc-400">#{idx + 1}</span>
+                        {isRight ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        ) : isWrong ? (
+                          <XCircle className="h-4 w-4 text-rose-500" />
+                        ) : null}
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                            GRAMMAR_QUESTION_TYPE_META[q.type].color
+                          }`}
+                        >
+                          {q.badge}
+                        </span>
+                        {q.isTricky && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-900">
+                            ⚡ Bẫy JLPT
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-jp mt-1.5 font-bold text-zinc-900">
+                        <KanjiTextWithHover
+                          text={q.passageJp || q.prompt}
+                          lessonKanji={lesson.kanji}
+                        />
+                      </p>
+                      {isWrong && rec && (
+                        <p className="font-jp mt-1 font-semibold text-rose-700 line-through">
+                          Bạn chọn:{" "}
+                          <KanjiTextWithHover
+                            text={q.options[rec.selectedIndex]}
+                            lessonKanji={lesson.kanji}
+                          />
+                        </p>
+                      )}
+                      <p className="font-jp mt-1 font-bold text-emerald-800">
+                        Đáp án:{" "}
+                        <KanjiTextWithHover
+                          text={q.options[q.correctIndex]}
+                          lessonKanji={lesson.kanji}
+                        />
+                      </p>
+                      <p className="mt-1 font-medium text-zinc-600">
+                        <KanjiTextWithHover text={q.explanation} lessonKanji={lesson.kanji} />
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : currentQ ? (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
+                    Câu {qIdx + 1} / {questions.length}
+                  </span>
+                  <span
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                      GRAMMAR_QUESTION_TYPE_META[currentQ.type].color
+                    }`}
+                  >
+                    {currentQ.badge}
+                  </span>
+                  {currentQ.isTricky && (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-950">
+                      <ShieldAlert className="h-3.5 w-3.5 text-amber-600" /> Câu Bẫy JLPT
+                    </span>
                   )}
                 </div>
 
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {q.options.map((opt, optIdx) => {
-                    const selected = chosen === optIdx;
-                    let cls =
-                      "border-zinc-200 bg-white/90 text-zinc-800 hover:border-purple-300 hover:bg-purple-50/40";
-                    if (mcqSubmitted) {
-                      if (optIdx === q.correctIndex) {
-                        cls = "border-emerald-400 bg-emerald-50 text-emerald-900";
-                      } else if (selected) {
-                        cls = "border-rose-400 bg-rose-50 text-rose-900";
-                      } else {
-                        cls = "border-zinc-100 bg-zinc-50/60 text-zinc-400";
-                      }
-                    } else if (selected) {
-                      cls = "border-purple-500 bg-purple-50 text-purple-900 shadow-sm";
-                    }
-
-                    return (
-                      <button
-                        key={optIdx}
-                        type="button"
-                        disabled={mcqSubmitted}
-                        onClick={() =>
-                          setMcqAnswers((prev) => ({ ...prev, [q.id]: optIdx }))
-                        }
-                        className={`flex items-center gap-2.5 rounded-xl border-2 px-3.5 py-2.5 text-left text-xs font-bold transition-all ${cls}`}
-                      >
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-black/5 text-[11px] font-black">
-                          {String.fromCharCode(65 + optIdx)}
-                        </span>
-                        <span className="font-jp leading-snug">{opt}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {mcqSubmitted && (
-                  <div
-                    className={`flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold ${
-                      isCorrect
-                        ? "bg-emerald-50 text-emerald-800"
-                        : "bg-rose-50 text-rose-800"
-                    }`}
+                {currentQ.audioText && currentRec && (
+                  <button
+                    type="button"
+                    onClick={() => speakJapanese(currentQ.audioText!, { rate: speechRate })}
+                    className="btn-3d-sky px-3 py-1.5 text-xs"
                   >
-                    {isCorrect ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                    ) : (
-                      <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    )}
-                    <span>{q.explanation}</span>
-                  </div>
+                    <Volume2 className="h-3.5 w-3.5" /> Nghe câu hoàn chỉnh
+                  </button>
                 )}
               </div>
-            );
-          })}
 
-          {!mcqSubmitted && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white/85 p-4">
-              <span className="text-xs font-bold text-zinc-600">
-                Đã chọn đáp án:{" "}
-                <strong className="text-purple-700">
-                  {mcqAnsweredCount} / {mcqList.length} câu
-                </strong>
-              </span>
-              <button
-                type="button"
-                onClick={handleSubmitMcq}
-                className="btn-3d-meadow px-5 py-2.5 text-xs font-black"
-              >
-                <Send className="h-4 w-4" /> Nộp bài & Chấm điểm Trắc nghiệm
-              </button>
+              {/* Prompt Box */}
+              <div className="space-y-3 rounded-2xl border border-purple-200/70 bg-purple-50/40 p-5">
+                <p className="text-sm font-black text-zinc-900 sm:text-base">{currentQ.prompt}</p>
+
+                {currentQ.passageJp && (
+                  <div className="font-jp rounded-xl border border-purple-200/80 bg-white px-4 py-4 text-base font-black leading-relaxed text-zinc-950 sm:text-lg">
+                    {renderGrammarPassage(currentQ.passageJp)}
+                  </div>
+                )}
+
+                {currentQ.hintVi && (
+                  <p className="text-xs font-bold text-emerald-700">💡 {currentQ.hintVi}</p>
+                )}
+              </div>
+
+              {/* 4 Options */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {currentQ.options.map((opt, idx) => {
+                  const answered = Boolean(currentRec);
+                  const isCorrect = idx === currentQ.correctIndex;
+                  const isPicked = currentRec?.selectedIndex === idx;
+
+                  let cls =
+                    "border-zinc-200/90 bg-white text-zinc-900 hover:-translate-y-0.5 hover:border-purple-600 hover:shadow-md";
+                  if (answered) {
+                    if (isCorrect)
+                      cls = "border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-200";
+                    else if (isPicked)
+                      cls = "border-rose-500 bg-rose-50 text-rose-950 ring-2 ring-rose-200";
+                    else cls = "border-zinc-200/70 bg-zinc-50/70 text-zinc-400 opacity-75";
+                  }
+
+                  return (
+                    <button
+                      key={`${currentQ.id}-gopt-${idx}`}
+                      type="button"
+                      disabled={answered}
+                      onClick={() => handlePickOption(idx)}
+                      className={`font-jp flex items-start justify-between gap-2 rounded-xl border-2 px-4 py-3.5 text-left text-sm font-bold transition-all sm:text-base ${cls}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-black ${
+                            answered && isCorrect
+                              ? "bg-emerald-600 text-white"
+                              : answered && isPicked
+                                ? "bg-rose-500 text-white"
+                                : "bg-zinc-100 text-zinc-700"
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span className="leading-snug">{opt}</span>
+                      </div>
+                      {answered && isCorrect && (
+                        <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                      )}
+                      {answered && isPicked && !isCorrect && (
+                        <XCircle className="h-5 w-5 shrink-0 text-rose-500" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Feedback & Next */}
+              {currentRec && (
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${
+                    currentRec.isCorrect
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                      : "border-rose-200 bg-rose-50 text-rose-900"
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="flex items-center gap-1.5 text-sm font-black">
+                      {currentRec.isCorrect ? (
+                        <>
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> Chính xác!
+                          +{currentQ.isTricky ? 15 : 10} XP
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="h-4 w-4 shrink-0 text-rose-600" /> Chưa chính xác (Đã
+                          lưu vào Sổ lỗi sai)
+                        </>
+                      )}
+                    </p>
+                    {currentQ.trapNote && (
+                      <p className="text-xs font-bold text-amber-900">
+                        ⚡ Phân tích bẫy: {currentQ.trapNote}
+                      </p>
+                    )}
+                    <p className="font-jp text-xs font-semibold opacity-90 sm:text-[13px]">
+                      <KanjiTextWithHover text={currentQ.explanation} lessonKanji={lesson.kanji} />
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    className="btn-3d-meadow shrink-0 px-5 py-2.5 text-xs sm:text-sm"
+                  >
+                    {allAnswered ? (
+                      <>
+                        <Trophy className="h-4 w-4" /> Tổng kết & Lưu lịch sử
+                      </>
+                    ) : (
+                      <>
+                        Câu tiếp theo <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
-          )}
+          ) : null}
         </div>
       )}
 
@@ -787,7 +1072,7 @@ export function GrammarCheckStudio({
                     Kết quả Đánh máy Tự luận Ngữ pháp
                   </p>
                   <p className="text-xs font-semibold text-zinc-600">
-                    Hệ thống tự so khớp cả Kanji lẫn Hiragana và chấm theo độ chuẩn cấu trúc ngữ pháp.
+                    Đã tự động lưu vào Lịch sử làm bài!
                   </p>
                 </div>
               </div>
@@ -796,6 +1081,7 @@ export function GrammarCheckStudio({
                 onClick={() => {
                   setTypedInputs({});
                   setTypedGrades(null);
+                  typedStartedAtRef.current = Date.now();
                 }}
                 className="btn-3d-sky text-xs"
               >
@@ -816,10 +1102,10 @@ export function GrammarCheckStudio({
                   grade?.status === "correct"
                     ? "border-emerald-200"
                     : grade?.status === "partial"
-                    ? "border-amber-200"
-                    : grade?.status === "wrong"
-                    ? "border-rose-200"
-                    : "border-transparent"
+                      ? "border-amber-200"
+                      : grade?.status === "wrong"
+                        ? "border-rose-200"
+                        : "border-transparent"
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -904,8 +1190,8 @@ export function GrammarCheckStudio({
                       grade.status === "correct"
                         ? "bg-emerald-50 text-emerald-900"
                         : grade.status === "partial"
-                        ? "bg-amber-50 text-amber-900"
-                        : "bg-rose-50 text-rose-900"
+                          ? "bg-amber-50 text-amber-900"
+                          : "bg-rose-50 text-rose-900"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -930,7 +1216,7 @@ export function GrammarCheckStudio({
                           Đáp án mẫu chuẩn
                         </p>
                         <p className="font-jp text-sm font-black text-zinc-900">
-                          {item.expectedJp}
+                          <KanjiTextWithHover text={item.expectedJp} lessonKanji={lesson.kanji} />
                         </p>
                         {item.expectedKana && (
                           <p className="font-jp text-[11px] font-semibold text-zinc-500">

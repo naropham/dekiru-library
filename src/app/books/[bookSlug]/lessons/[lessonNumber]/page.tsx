@@ -435,7 +435,7 @@ export default function LessonStudioPage() {
                       vocabView === "quiz" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"
                     }
                   >
-                    <ClipboardCheck className="h-3.5 w-3.5" /> Trắc nghiệm (50 câu)
+                    <ClipboardCheck className="h-3.5 w-3.5" /> Trắc nghiệm (200 câu JLPT)
                   </button>
                 </div>
 
@@ -632,7 +632,7 @@ export default function LessonStudioPage() {
                     onClick={() => setKanjiView("quiz")}
                     className={kanjiView === "quiz" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"}
                   >
-                    Kiểm tra tất cả Kanji ({lesson.kanji.length})
+                    Trắc nghiệm Kanji (200 câu JLPT)
                   </button>
                   <button
                     type="button"
@@ -680,6 +680,7 @@ export default function LessonStudioPage() {
               {kanjiView === "quiz" && (
                 <KanjiQuiz
                   items={lesson.kanji}
+                  lesson={lesson}
                   bookSlug={book.slug}
                   lessonNumber={lesson.lessonNumber}
                   onCompleteQuiz={(scorePct) => {
@@ -888,7 +889,7 @@ export default function LessonStudioPage() {
                     onClick={() => setGrammarView("check")}
                     className={grammarView === "check" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"}
                   >
-                    Kiểm tra hiểu bài (Trắc nghiệm & Tự luận)
+                    Kiểm tra 200 câu JLPT & Tự luận
                   </button>
                 </div>
 

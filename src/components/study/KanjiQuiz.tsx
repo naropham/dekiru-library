@@ -664,9 +664,6 @@ export function KanjiQuiz({
                     >
                       {currentQ.heroMain}
                     </p>
-                    {currentQ.heroSub && (
-                      <p className="mt-1.5 text-xs font-bold text-zinc-600">{currentQ.heroSub}</p>
-                    )}
                   </div>
                 ) : null}
               </div>

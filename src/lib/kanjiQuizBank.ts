@@ -127,7 +127,7 @@ const KANJI_BANK_CACHE = new Map<string, KanjiBankQuestion[]>();
  * - Chỉ ghép câu chuẩn viết tay nếu từ Kanji đó THỰC SỰ CÓ MẶT trong bài học hiện tại.
  */
 export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-k301`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-k302`;
   const cached = KANJI_BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -568,11 +568,10 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
       id: `${cacheKey}-la-${laCounter}`,
       type: "lookalike_trap",
       typeLabel: KANJI_QUESTION_TYPE_META.lookalike_trap.label,
-      badge: "Nhận diện bộ thủ Kanji",
+      badge: "Hán Việt → Chọn chữ Kanji",
       isTricky: false,
-      prompt: "Chữ Kanji nào trong bài khớp với cấu tạo bộ thủ & âm Hán Việt dưới đây?",
+      prompt: "Chọn chữ Kanji đúng với âm Hán Việt dưới đây:",
       heroMain: anatomy.hanViet,
-      heroSub: `Bộ thủ: ${anatomy.components}`,
       options,
       correctIndex,
       focusKanjiWord: ch,

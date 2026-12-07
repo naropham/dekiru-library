@@ -19,8 +19,6 @@ import {
   FileText,
   NotebookPen,
   Sparkles,
-  XCircle,
-  Trophy,
   Headphones,
 } from "lucide-react";
 import { LessonData } from "@/types/dekiru";
@@ -96,6 +94,10 @@ const KanjiNotebook = dynamic(
   () => import("@/components/study/KanjiNotebook").then((m) => m.KanjiNotebook),
   { ssr: false, loading: TabLoader }
 );
+const LessonPracticeExam30 = dynamic(
+  () => import("@/components/study/LessonPracticeExam30").then((m) => m.LessonPracticeExam30),
+  { ssr: false, loading: TabLoader }
+);
 
 type LessonTab = "vocab" | "kanji" | "grammar" | "dialogue" | "dokkai" | "practice" | "test";
 
@@ -162,12 +164,6 @@ export default function LessonStudioPage() {
   const [kanjiWriteModalOpen, setKanjiWriteModalOpen] = useState(false);
   const [grammarView, setGrammarView] = useState<"theory" | "check">("theory");
 
-  // Practice state
-  const [practiceIdx, setPracticeIdx] = useState(0);
-  const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
-  const [practiceCorrect, setPracticeCorrect] = useState(0);
-  const [practiceFinished, setPracticeFinished] = useState(false);
-
   // Test mode state
   const [testMode, setTestMode] = useState<"mcq" | "pdf">("mcq");
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
@@ -221,39 +217,6 @@ export default function LessonStudioPage() {
       });
     };
     playAt(0);
-  };
-
-  const handlePracticeSelect = (optIdx: number) => {
-    if (selectedOpt !== null) return;
-    const q = lesson.practice[practiceIdx];
-    setSelectedOpt(optIdx);
-
-    if (optIdx === q.correctIndex) {
-      playSfx("correct");
-      setPracticeCorrect((c) => c + 1);
-    } else {
-      playSfx("wrong");
-      addMistake({
-        bookSlug: book.slug,
-        lessonNumber: lesson.lessonNumber,
-        prompt: q.prompt,
-        correctAnswer: q.options[q.correctIndex],
-        userAnswer: q.options[optIdx],
-        explanation: q.explanation,
-      });
-    }
-  };
-
-  const handlePracticeNext = () => {
-    if (practiceIdx + 1 >= lesson.practice.length) {
-      setPracticeFinished(true);
-      markSectionDone(book.slug, lesson.lessonNumber, "practice", 35);
-      playSfx("celebrate");
-      confetti({ particleCount: 70, spread: 70, origin: { y: 0.65 } });
-    } else {
-      setPracticeIdx((i) => i + 1);
-      setSelectedOpt(null);
-    }
   };
 
   const handleSubmitMcq = () => {
@@ -391,11 +354,13 @@ export default function LessonStudioPage() {
                 {
                   id: "dokkai",
                   label: book.slug === "so-trung-cap" ? "5. Đọc hiểu JLPT" : "4. Đọc hiểu JLPT",
+                  count: book.slug === "so-cap" || book.slug === "so-trung-cap" ? 2 : undefined,
                   icon: <FileText className="h-3.5 w-3.5" />,
                 },
                 {
                   id: "practice",
                   label: book.slug === "so-trung-cap" ? "6. Luyện tập" : "5. Luyện tập",
+                  count: 30,
                   icon: <BookOpen className="h-3.5 w-3.5" />,
                   done: prog.practiceDone,
                 },
@@ -435,7 +400,7 @@ export default function LessonStudioPage() {
                       vocabView === "quiz" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"
                     }
                   >
-                    <ClipboardCheck className="h-3.5 w-3.5" /> Trắc nghiệm (200 câu JLPT)
+                    <ClipboardCheck className="h-3.5 w-3.5" /> Trắc nghiệm theo bài (JLPT)
                   </button>
                 </div>
 
@@ -632,7 +597,7 @@ export default function LessonStudioPage() {
                     onClick={() => setKanjiView("quiz")}
                     className={kanjiView === "quiz" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"}
                   >
-                    Trắc nghiệm Kanji (200 câu JLPT)
+                    Trắc nghiệm Kanji theo bài (JLPT)
                   </button>
                   <button
                     type="button"
@@ -1013,124 +978,18 @@ export default function LessonStudioPage() {
             />
           )}
 
-          {/* TAB INTERACTIVE PRACTICE */}
+          {/* TAB INTERACTIVE PRACTICE — ĐỀ TỔNG HỢP 30 CÂU CHUẨN JLPT (HOÀN TOÀN MỚI) */}
           {tab === "practice" && (
-            <div className="card-3d mx-auto max-w-2xl p-6 sm:p-8">
-              {practiceFinished ? (
-                <div className="space-y-4 py-6 text-center">
-                  <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-amber-100 text-amber-500">
-                    <Trophy className="h-11 w-11" />
-                  </div>
-                  <h2 className="text-2xl font-black text-slate-800">
-                    Xuất sắc! Hoàn thành phần Luyện tập!
-                  </h2>
-                  <p className="text-base font-bold text-emerald-600">
-                    Bạn làm đúng {practiceCorrect} / {lesson.practice.length} câu (+35 XP)
-                  </p>
-                  <div className="flex justify-center gap-3 pt-2">
-                    <button
-                      onClick={() => {
-                        setPracticeIdx(0);
-                        setSelectedOpt(null);
-                        setPracticeCorrect(0);
-                        setPracticeFinished(false);
-                      }}
-                      className="btn-3d-white text-sm"
-                    >
-                      Luyện lại
-                    </button>
-                    <button
-                      onClick={() => setTab("test")}
-                      className="btn-3d-meadow text-sm"
-                    >
-                      Chuyển sang Kiểm tra & PDF →
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                (() => {
-                  const q = lesson.practice[practiceIdx];
-                  if (!q) return null;
-                  return (
-                    <div className="space-y-5">
-                      <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                        <span>
-                          Câu {practiceIdx + 1} / {lesson.practice.length}
-                        </span>
-                        <span className="rounded-full bg-sky-100 px-3 py-1 uppercase text-sky-700">
-                          {q.type}
-                        </span>
-                      </div>
-
-                      <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className="h-full rounded-full bg-[#58CC02] transition-all"
-                          style={{
-                            width: `${((practiceIdx + 1) / lesson.practice.length) * 100}%`,
-                          }}
-                        />
-                      </div>
-
-                      <div className="rounded-2xl bg-sky-50/70 p-5">
-                        <p className="font-jp text-xl font-black text-slate-800">{q.prompt}</p>
-                        {showFurigana && q.promptKana && (
-                          <p className="font-jp mt-1 text-xs font-semibold text-slate-500">
-                            {q.promptKana}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {q.options.map((opt, idx) => {
-                          let style = "border-slate-200 bg-white text-slate-800 hover:border-sky-400";
-                          if (selectedOpt !== null) {
-                            if (idx === q.correctIndex) {
-                              style = "border-emerald-500 bg-emerald-50 text-emerald-800";
-                            } else if (idx === selectedOpt) {
-                              style = "border-rose-500 bg-rose-50 text-rose-800";
-                            }
-                          }
-                          return (
-                            <button
-                              key={idx}
-                              onClick={() => handlePracticeSelect(idx)}
-                              className={`rounded-2xl border-2 p-4 text-left font-jp text-base font-black transition-all ${style}`}
-                            >
-                              {String.fromCharCode(65 + idx)}. {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {selectedOpt !== null && (
-                        <div className="space-y-3 rounded-2xl border-2 border-slate-100 bg-slate-50 p-4">
-                          <div className="flex items-center gap-2 font-black">
-                            {selectedOpt === q.correctIndex ? (
-                              <span className="inline-flex items-center gap-1.5 text-emerald-600">
-                                <CheckCircle2 className="h-5 w-5" /> Chính xác!
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 text-rose-600">
-                                <XCircle className="h-5 w-5" /> Chưa chính xác (Đã lưu vào Sổ lỗi sai)
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-sm font-semibold text-slate-600">{q.explanation}</p>
-                          <button
-                            onClick={handlePracticeNext}
-                            className="btn-3d-meadow w-full text-sm"
-                          >
-                            {practiceIdx + 1 >= lesson.practice.length
-                              ? "Hoàn thành bài luyện tập"
-                              : "Câu tiếp theo →"}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()
-              )}
-            </div>
+            <LessonPracticeExam30
+              lesson={lesson}
+              bookSlug={book.slug}
+              onCompletePractice={(scorePct) => {
+                if (scorePct >= 60) {
+                  markSectionDone(book.slug, lesson.lessonNumber, "practice", 35);
+                }
+              }}
+              onGoToTest={() => setTab("test")}
+            />
           )}
 
           {/* TAB 5: TEST (MCQ ONLINE OR FULL ESSAY PDF) */}

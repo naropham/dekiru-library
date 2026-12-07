@@ -24,7 +24,7 @@ import {
   Highlighter,
 } from "lucide-react";
 import { BookSlug, LessonData } from "@/types/dekiru";
-import { DokkaiGlossItem, getLessonDokkai } from "@/data/dokkai";
+import { DokkaiGlossItem, getLessonDokkaiList } from "@/data/dokkai";
 import { convertToHiragana } from "@/lib/japaneseToHiragana";
 import { speakJapanese, stopJapaneseSpeech, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
@@ -74,10 +74,18 @@ export function DokkaiStudio({
   onCompleteDokkai,
 }: DokkaiStudioProps) {
   const { speechRate, addXp, addMistake } = useApp();
-  const passage = useMemo(
-    () => getLessonDokkai(bookSlug, lesson.lessonNumber),
+  const passages = useMemo(
+    () => getLessonDokkaiList(bookSlug, lesson.lessonNumber),
     [bookSlug, lesson.lessonNumber]
   );
+  const [activePassageIdx, setActivePassageIdx] = useState(0);
+  const [completedPassageIds, setCompletedPassageIds] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    setActivePassageIdx(0);
+  }, [bookSlug, lesson.lessonNumber]);
+
+  const passage = passages[activePassageIdx] ?? passages[0];
 
   // Interactive Quiz State
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
@@ -362,6 +370,10 @@ export function DokkaiStudio({
     if (correctCount > 0) {
       addXp(correctCount * 12);
     }
+    setCompletedPassageIds((prev) => ({
+      ...prev,
+      [passage.id]: Math.max(prev[passage.id] ?? 0, scorePct),
+    }));
     onCompleteDokkai?.(scorePct);
 
     if (scorePct >= 70) {
@@ -396,6 +408,45 @@ export function DokkaiStudio({
 
   return (
     <div className="space-y-4">
+      {/* Multi-passage Switcher: Bài đọc 1 & Bài đọc 2 chuẩn JLPT của bài học */}
+      {passages.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/90 bg-white/90 p-2 shadow-sm">
+          <span className="px-2 text-[11px] font-black uppercase tracking-wider text-zinc-500">
+            Chọn bài đọc ({passages.length}):
+          </span>
+          {passages.map((p, idx) => {
+            const isActive = idx === activePassageIdx;
+            const bestPct = completedPassageIds[p.id];
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setActivePassageIdx(idx)}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
+                  isActive
+                    ? "border-zinc-900 bg-zinc-900 text-white shadow-sm"
+                    : "border-zinc-200 bg-white text-zinc-700 hover:border-sky-400 hover:text-sky-700"
+                }`}
+              >
+                <span
+                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                    isActive ? "bg-white/20 text-white" : "bg-sky-100 text-sky-800"
+                  }`}
+                >
+                  Bài đọc {idx + 1}
+                </span>
+                <span className="max-w-[240px] truncate">{p.titleVi}</span>
+                {bestPct !== undefined && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-black text-white">
+                    <Check className="h-2.5 w-2.5" /> {bestPct}%
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Slim Single-Row JLPT Dokkai Control Bar (overflow-visible so dropdown never clips) */}
       <div className="relative z-40 flex flex-wrap items-center justify-between gap-2 overflow-visible rounded-2xl border border-white/90 bg-white/95 px-3.5 py-2.5 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.12)] lg:flex-nowrap">
         <div className="flex min-w-0 flex-1 items-center gap-2">

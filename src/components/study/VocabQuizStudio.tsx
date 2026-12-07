@@ -24,6 +24,7 @@ import {
 } from "@/lib/vocabQuizBank";
 import { speakJapanese, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
+import { KanjiTextWithHover } from "@/components/study/KanjiAnatomyHover";
 
 interface VocabQuizStudioProps {
   lesson: LessonData;
@@ -446,17 +447,30 @@ export function VocabQuizStudio({
                       )}
                     </div>
                     <p className="font-jp mt-1.5 font-bold text-zinc-900">
-                      {q.passageJp ? q.passageJp.replace(/\n/g, " ") : q.prompt}
+                      <KanjiTextWithHover
+                        text={q.passageJp ? q.passageJp.replace(/\n/g, " ") : q.prompt}
+                        lessonKanji={lesson.kanji}
+                      />
                     </p>
                     {isWrong && rec && (
                       <p className="font-jp mt-1 font-semibold text-rose-700 line-through">
-                        Bạn chọn: {q.options[rec.selectedIndex]}
+                        Bạn chọn:{" "}
+                        <KanjiTextWithHover
+                          text={q.options[rec.selectedIndex]}
+                          lessonKanji={lesson.kanji}
+                        />
                       </p>
                     )}
                     <p className="font-jp mt-1 font-bold text-emerald-800">
-                      Đáp án: {q.options[q.correctIndex]}
+                      Đáp án:{" "}
+                      <KanjiTextWithHover
+                        text={q.options[q.correctIndex]}
+                        lessonKanji={lesson.kanji}
+                      />
                     </p>
-                    <p className="mt-1 font-medium text-zinc-600">{q.explanation}</p>
+                    <p className="mt-1 font-medium text-zinc-600">
+                      <KanjiTextWithHover text={q.explanation} lessonKanji={lesson.kanji} />
+                    </p>
                   </div>
                 );
               })}
@@ -579,7 +593,7 @@ export function VocabQuizStudio({
                       )}
                     </p>
                     <p className="font-jp text-xs font-semibold opacity-90 sm:text-[13px]">
-                      {currentQ.explanation}
+                      <KanjiTextWithHover text={currentQ.explanation} lessonKanji={lesson.kanji} />
                     </p>
                   </div>
 

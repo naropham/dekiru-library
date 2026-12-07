@@ -5,13 +5,13 @@ export interface SingleKanjiAnatomy {
   mnemonic: string;
 }
 
-type RawAnatomy = [hanViet: string, components: string, mnemonic: string];
+export type RawAnatomy = [hanViet: string, components: string, mnemonic: string];
 
 /**
  * Từ điển cấu tạo chữ Hán (Bộ thủ + Mẹo nhớ hình tượng) cho các chữ Kanji xuất hiện
  * trong bộ 282 Kanji N3 trúng tủ JLPT 2026 (phủ 100% XH 4, XH 3, XH 2 và trọng tâm XH 1).
  */
-const SINGLE_KANJI_MAP: Record<string, RawAnatomy> = {
+export const SINGLE_KANJI_MAP: Record<string, RawAnatomy> = {
   // === SIÊU TỦ XH 4 & 3 ===
   "包": ["BAO", "勹 (Bao: vòng tay bọc) + 巳 (Tỵ: em bé/thai nhi)", "Vòng tay 勹 ôm bọc lấy em bé 巳 bên trong → BAO bọc, gói ghém."],
   "一": ["NHẤT", "一 (1 nét ngang duy nhất)", "Một nét ngang thẳng tắp → số MỘT, thống nhất."],

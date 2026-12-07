@@ -35,6 +35,7 @@ import { SeraDocTabs } from "@/components/ui/SeraDocTabs";
 import { SeraTabs } from "@/components/ui/SeraTabs";
 import { SeraModal } from "@/components/ui/SeraModal";
 import { SeraButton } from "@/components/ui/SeraButton";
+import { KanjiAnatomyHover, KanjiTextWithHover } from "@/components/study/KanjiAnatomyHover";
 
 const TabLoader = () => (
   <div className="card-3d flex items-center justify-center py-12 text-xs font-semibold text-zinc-500">
@@ -487,13 +488,18 @@ export default function LessonStudioPage() {
                         )
                       )}
                     </div>
-                    <input
-                      type="text"
-                      value={vocabSearch}
-                      onChange={(e) => setVocabSearch(e.target.value)}
-                      placeholder="Tìm từ vựng, kana hoặc nghĩa..."
-                      className="w-full rounded-xl border border-zinc-200 bg-white/90 px-3 py-1.5 text-xs font-medium text-zinc-800 outline-none focus:border-zinc-900 sm:w-64"
-                    />
+                    <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+                      <span className="text-[11px] font-medium text-zinc-400">
+                        Di chuột vào từ Kanji để xem cấu tạo & cách nhớ
+                      </span>
+                      <input
+                        type="text"
+                        value={vocabSearch}
+                        onChange={(e) => setVocabSearch(e.target.value)}
+                        placeholder="Tìm từ vựng, kana hoặc nghĩa..."
+                        className="w-full rounded-xl border border-zinc-200 bg-white/90 px-3 py-1.5 text-xs font-medium text-zinc-800 outline-none focus:border-zinc-900 sm:w-64"
+                      />
+                    </div>
                   </div>
 
                   <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -516,9 +522,13 @@ export default function LessonStudioPage() {
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-jp text-xl font-bold text-zinc-900">
-                                  {v.kanji}
-                                </span>
+                                <KanjiAnatomyHover
+                                  word={v.kanji}
+                                  reading={v.kana}
+                                  meaning={v.meaning}
+                                  lessonKanji={lesson.kanji}
+                                  className="font-jp text-xl font-bold text-zinc-900"
+                                />
                                 <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
                                   {v.pos}
                                 </span>
@@ -548,7 +558,10 @@ export default function LessonStudioPage() {
                             <div className="flex items-center justify-between gap-2 rounded-xl bg-white/70 p-2.5">
                               <div className="text-xs">
                                 <p className="font-jp font-semibold text-zinc-800">
-                                  {v.exampleJp}
+                                  <KanjiTextWithHover
+                                    text={v.exampleJp}
+                                    lessonKanji={lesson.kanji}
+                                  />
                                 </p>
                                 {showFurigana && v.exampleKana && (
                                   <p className="font-jp text-zinc-500">{v.exampleKana}</p>
@@ -570,6 +583,7 @@ export default function LessonStudioPage() {
               ) : vocabView === "flashcard" ? (
                 <Flashcard3D
                   items={lesson.vocab}
+                  lessonKanji={lesson.kanji}
                   bookSlug={book.slug}
                   lessonNumber={lesson.lessonNumber}
                   onCompleteDeck={() => {

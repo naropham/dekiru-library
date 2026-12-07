@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { Volume2, RotateCw, ChevronLeft, ChevronRight, Keyboard } from "lucide-react";
-import { SrsRating, VocabItem } from "@/types/dekiru";
+import { KanjiItem, SrsRating, VocabItem } from "@/types/dekiru";
 import { speakJapanese, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
+import { KanjiAnatomyHover, KanjiTextWithHover } from "@/components/study/KanjiAnatomyHover";
 
 interface Flashcard3DProps {
   items: VocabItem[];
+  lessonKanji?: KanjiItem[];
   bookSlug: string;
   lessonNumber: number;
   onCompleteDeck?: () => void;
@@ -15,6 +17,7 @@ interface Flashcard3DProps {
 
 export function Flashcard3D({
   items,
+  lessonKanji,
   bookSlug,
   lessonNumber,
   onCompleteDeck,
@@ -141,12 +144,21 @@ export function Flashcard3D({
           }`}
         >
           {/* Front Face */}
-          <div className="backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-white/85 bg-white/90 p-8 shadow-xl shadow-slate-900/10 backdrop-blur-xl">
+          <div
+            className={`backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-white/85 bg-white/90 p-8 shadow-xl shadow-slate-900/10 backdrop-blur-xl ${
+              flipped ? "pointer-events-none" : ""
+            }`}
+          >
             <span className="mb-3 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-bold text-sky-700">
               {item.pos}
             </span>
             <p className="font-jp text-center text-5xl font-bold text-slate-900">
-              {item.kanji}
+              <KanjiAnatomyHover
+                word={item.kanji}
+                reading={item.kana}
+                lessonKanji={lessonKanji}
+                toggleOnClick={false}
+              />
             </p>
             {showFurigana && item.kanji !== item.kana && (
               <p className="font-jp mt-2 text-lg font-medium text-sky-600">{item.kana}</p>
@@ -174,18 +186,36 @@ export function Flashcard3D({
           </div>
 
           {/* Back Face */}
-          <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-emerald-200/80 bg-white/95 p-8 text-center shadow-xl shadow-slate-900/10 backdrop-blur-xl">
-            <span className="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-600">
+          <div
+            className={`backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-emerald-200/80 bg-white/95 p-8 text-center shadow-xl shadow-slate-900/10 backdrop-blur-xl ${
+              flipped ? "" : "pointer-events-none"
+            }`}
+          >
+            <span className="mb-1 text-xs font-bold uppercase tracking-wider text-emerald-600">
               Nghĩa tiếng Việt
             </span>
             <p className="text-3xl font-extrabold text-slate-900">{item.meaning}</p>
+            <p className="mt-1">
+              <KanjiAnatomyHover
+                word={item.kanji}
+                reading={item.kana}
+                meaning={item.meaning}
+                lessonKanji={lessonKanji}
+                toggleOnClick={false}
+                className="font-jp text-sm font-bold text-slate-500"
+              />
+            </p>
 
             {item.exampleJp ? (
-              <div className="mt-5 w-full rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 text-left">
+              <div className="mt-4 w-full rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 text-left">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-jp text-base font-bold text-slate-800">
-                      {item.exampleJp}
+                      <KanjiTextWithHover
+                        text={item.exampleJp}
+                        lessonKanji={lessonKanji}
+                        toggleOnClick={false}
+                      />
                     </p>
                     {showFurigana && item.exampleKana && (
                       <p className="font-jp text-xs font-medium text-slate-500">

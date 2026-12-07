@@ -309,7 +309,7 @@ export function KanjiQuiz({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
               <Sparkles className="h-3.5 w-3.5 text-rose-400" />
-              Ngân hàng Kanji {fullBank.length} câu
+              Kanji Bài {lessonNumber} • {fullBank.length} câu
             </span>
             <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-black text-amber-900">
               <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
@@ -364,8 +364,8 @@ export function KanjiQuiz({
             {(
               [
                 { id: "balanced", label: "50% Chuẩn + 50% Bẫy" },
-                { id: "tricky", label: "⚡ Chỉ Bẫy cực lừa (100)" },
-                { id: "standard", label: "Chỉ Chuẩn JLPT (100)" },
+                { id: "tricky", label: `⚡ Chỉ Bẫy cực lừa (${bankTrickyCount})` },
+                { id: "standard", label: `Chỉ Chuẩn (${fullBank.length - bankTrickyCount})` },
               ] as const
             ).map((d) => (
               <button
@@ -395,9 +395,11 @@ export function KanjiQuiz({
                   : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
               }`}
             >
-              Đủ 4 dạng JLPT ({questions.length})
+              Đủ dạng ({fullBank.length})
             </button>
             {ALL_KANJI_QUESTION_TYPES.map((t) => {
+              const countInBank = fullBank.filter((q) => q.type === t).length;
+              if (countInBank === 0) return null;
               const meta = KANJI_QUESTION_TYPE_META[t];
               return (
                 <button
@@ -410,7 +412,7 @@ export function KanjiQuiz({
                       : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
                   }`}
                 >
-                  {meta.shortLabel}
+                  {meta.shortLabel} ({countInBank})
                 </button>
               );
             })}

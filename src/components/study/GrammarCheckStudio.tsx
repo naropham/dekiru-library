@@ -597,7 +597,7 @@ export function GrammarCheckStudio({
               className={subMode === "mcq" ? "btn-3d-lavender text-xs" : "btn-3d-white text-xs"}
             >
               <ListChecks className="h-4 w-4" />
-              Ngân hàng Trắc nghiệm ({fullBank.length} câu)
+              Ngữ pháp Bài {lesson.lessonNumber} ({fullBank.length} câu)
             </button>
             <button
               type="button"
@@ -661,8 +661,8 @@ export function GrammarCheckStudio({
               {(
                 [
                   { id: "balanced", label: "50% Chuẩn + 50% Bẫy" },
-                  { id: "tricky", label: "⚡ Chỉ Bẫy JLPT (100)" },
-                  { id: "standard", label: "Chỉ Chuẩn JLPT (100)" },
+                  { id: "tricky", label: `⚡ Chỉ Bẫy (${bankTrickyCount})` },
+                  { id: "standard", label: `Chỉ Chuẩn (${fullBank.length - bankTrickyCount})` },
                 ] as const
               ).map((d) => (
                 <button
@@ -692,9 +692,11 @@ export function GrammarCheckStudio({
                     : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
                 }`}
               >
-                Đủ 4 dạng JLPT ({questions.length})
+                Tất cả dạng ({fullBank.length})
               </button>
               {ALL_GRAMMAR_QUESTION_TYPES.map((t) => {
+                const countInBank = fullBank.filter((q) => q.type === t).length;
+                if (countInBank === 0) return null;
                 const meta = GRAMMAR_QUESTION_TYPE_META[t];
                 return (
                   <button
@@ -707,7 +709,7 @@ export function GrammarCheckStudio({
                         : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
                     }`}
                   >
-                    {meta.shortLabel}
+                    {meta.shortLabel} ({countInBank})
                   </button>
                 );
               })}

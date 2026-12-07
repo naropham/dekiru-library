@@ -156,20 +156,6 @@ export function VocabQuizStudio({
     return { total, right };
   }, [questions, answers]);
 
-  const packDistribution = useMemo(() => {
-    const counts: Record<VocabQuestionType, number> = {
-      jlpt_context: 0,
-      jlpt_reading_trap: 0,
-      jlpt_synonym: 0,
-      jlpt_usage: 0,
-      same_category: 0,
-    };
-    for (const q of questions) {
-      counts[q.type] += 1;
-    }
-    return counts;
-  }, [questions]);
-
   const categoryBreakdown = useMemo(() => {
     return ALL_VOCAB_QUESTION_TYPES.map((t) => {
       let total = 0;
@@ -320,11 +306,11 @@ export function VocabQuizStudio({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              Ngân hàng Từ vựng {fullBank.length} câu
+              Từ vựng Bài {lesson.lessonNumber} • {fullBank.length} câu
             </span>
             <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-black text-amber-900">
               <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-              {bankTrickyCount} câu Bẫy JLPT
+              {bankTrickyCount} câu Bẫy
             </span>
           </div>
 
@@ -376,8 +362,8 @@ export function VocabQuizStudio({
             {(
               [
                 { id: "balanced", label: "50% Chuẩn + 50% Bẫy" },
-                { id: "tricky", label: "⚡ Chỉ Bẫy JLPT (100)" },
-                { id: "standard", label: "Chỉ Chuẩn JLPT (100)" },
+                { id: "tricky", label: `⚡ Chỉ Bẫy (${bankTrickyCount})` },
+                { id: "standard", label: `Chỉ Chuẩn (${fullBank.length - bankTrickyCount})` },
               ] as const
             ).map((d) => (
               <button
@@ -407,11 +393,12 @@ export function VocabQuizStudio({
                   : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
               }`}
             >
-              Tất cả 5 dạng ({questions.length})
+              Tất cả dạng ({fullBank.length})
             </button>
             {ALL_VOCAB_QUESTION_TYPES.map((t) => {
+              const countInBank = fullBank.filter((q) => q.type === t).length;
+              if (countInBank === 0) return null;
               const meta = VOCAB_QUESTION_TYPE_META[t];
-              const countInPack = packDistribution[t];
               return (
                 <button
                   key={t}
@@ -423,8 +410,7 @@ export function VocabQuizStudio({
                       : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
                   }`}
                 >
-                  {meta.shortLabel}
-                  {filterType === "all" ? ` (${countInPack})` : ""}
+                  {meta.shortLabel} ({countInBank})
                 </button>
               );
             })}

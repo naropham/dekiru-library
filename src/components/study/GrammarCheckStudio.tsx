@@ -257,6 +257,7 @@ export function GrammarCheckStudio({
   const [answers, setAnswers] = useState<Record<number, AnswerRecord>>({});
   const [showSummary, setShowSummary] = useState(false);
   const [isRetryWrongMode, setIsRetryWrongMode] = useState(false);
+  const [showHint, setShowHint] = useState(false);
 
   // ==================== HISTORY STATE ====================
   const [history, setHistory] = useState<LessonQuizAttemptRecord[]>([]);
@@ -291,6 +292,10 @@ export function GrammarCheckStudio({
   useEffect(() => {
     startNewPack(packSize, filterType, difficulty);
   }, [packSize, filterType, difficulty, startNewPack]);
+
+  useEffect(() => {
+    setShowHint(false);
+  }, [qIdx, questions]);
 
   const currentQ = questions[qIdx];
   const currentRec = answers[qIdx];
@@ -943,8 +948,22 @@ export function GrammarCheckStudio({
                   </div>
                 )}
 
-                {currentQ.hintVi && (
-                  <p className="text-xs font-bold text-emerald-700">💡 {currentQ.hintVi}</p>
+                {currentQ.hintVi && !currentRec && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setShowHint((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 transition-colors hover:border-purple-400 hover:text-purple-700"
+                    >
+                      <HelpCircle className="h-3.5 w-3.5" />
+                      {showHint ? "Ẩn gợi ý" : "Xem gợi ý"}
+                    </button>
+                    {showHint && (
+                      <p className="mt-2 rounded-lg border border-emerald-200/80 bg-emerald-50/80 px-3 py-1.5 text-xs font-bold text-emerald-800">
+                        💡 {currentQ.hintVi}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
 

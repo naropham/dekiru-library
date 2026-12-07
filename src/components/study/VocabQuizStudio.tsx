@@ -12,6 +12,7 @@ import {
   RotateCcw,
   ArrowRight,
   ClipboardCheck,
+  HelpCircle,
   Sparkles,
   History,
   ShieldAlert,
@@ -93,6 +94,7 @@ export function VocabQuizStudio({
   const [answers, setAnswers] = useState<Record<number, AnswerRecord>>({});
   const [showSummary, setShowSummary] = useState(false);
   const [isRetryWrongMode, setIsRetryWrongMode] = useState(false);
+  const [showHint, setShowHint] = useState(false);
   const [history, setHistory] = useState<LessonQuizAttemptRecord[]>([]);
 
   const startedAtRef = useRef<number>(Date.now());
@@ -126,6 +128,10 @@ export function VocabQuizStudio({
   useEffect(() => {
     startNewPack(packSize, filterType, difficulty);
   }, [packSize, filterType, difficulty, startNewPack]);
+
+  useEffect(() => {
+    setShowHint(false);
+  }, [currentIdx, questions]);
 
   const currentQ = questions[currentIdx];
 
@@ -680,7 +686,7 @@ export function VocabQuizStudio({
                     )}
                   </div>
 
-                  {currentQ.audioText && (
+                  {currentQ.audioText && answers[currentIdx] && (
                     <button
                       type="button"
                       onClick={() => speakJapanese(currentQ.audioText!, { rate: speechRate })}
@@ -703,8 +709,22 @@ export function VocabQuizStudio({
                     </div>
                   )}
 
-                  {currentQ.passageHint && (
-                    <p className="text-xs font-semibold text-sky-800">💡 {currentQ.passageHint}</p>
+                  {currentQ.passageHint && !answers[currentIdx] && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowHint((v) => !v)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 transition-colors hover:border-sky-400 hover:text-sky-700"
+                      >
+                        <HelpCircle className="h-3.5 w-3.5" />
+                        {showHint ? "Ẩn gợi ý" : "Xem gợi ý"}
+                      </button>
+                      {showHint && (
+                        <p className="mt-2 rounded-lg border border-sky-200/80 bg-sky-50/80 px-3 py-1.5 text-xs font-semibold text-sky-900">
+                          💡 {currentQ.passageHint}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
 

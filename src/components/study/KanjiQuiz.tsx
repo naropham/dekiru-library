@@ -648,9 +648,21 @@ export function KanjiQuiz({
                 {currentQ.sentenceTarget ? (
                   <p className="font-jp mt-3 rounded-xl border border-rose-200/80 bg-white px-4 py-4 text-lg font-black leading-relaxed text-zinc-950 sm:text-xl">
                     {currentQ.sentenceBefore}
-                    <span className="mx-0.5 rounded bg-amber-100 px-1.5 py-0.5 underline decoration-rose-500 decoration-2 underline-offset-4">
-                      {currentQ.sentenceTarget}
-                    </span>
+                    {currentQ.sentenceTarget === "（　　　）" ? (
+                      currentRec ? (
+                        <span className="mx-1 inline-block rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 py-0.5 text-emerald-800">
+                          {currentQ.options[currentQ.correctIndex]}
+                        </span>
+                      ) : (
+                        <span className="mx-1 inline-block rounded-lg border-2 border-dashed border-rose-400 bg-rose-50 px-3 py-0.5 text-rose-600">
+                          （　？　）
+                        </span>
+                      )
+                    ) : (
+                      <span className="mx-0.5 rounded bg-amber-100 px-1.5 py-0.5 underline decoration-rose-500 decoration-2 underline-offset-4">
+                        {currentQ.sentenceTarget}
+                      </span>
+                    )}
                     {currentQ.sentenceAfter}
                   </p>
                 ) : currentQ.heroMain ? (

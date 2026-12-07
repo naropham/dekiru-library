@@ -21,12 +21,13 @@ import {
   N5N4_KANJI_SENTENCES,
   type AuthenticKanjiSentenceItem,
 } from "@/data/jlpt/n5n4AuthenticBank";
+import { KANJI_REAL_SENTENCES } from "@/data/kanjiRealSentences";
 
 export type KanjiQuestionType =
-  | "mondai1_reading"
   | "mondai2_writing"
-  | "lookalike_trap"
-  | "onyomi_meaning";
+  | "mondai3_kanji_cloze"
+  | "mondai1_reading"
+  | "lookalike_trap";
 
 export interface KanjiBankQuestion {
   id: string;
@@ -36,11 +37,11 @@ export interface KanjiBankQuestion {
   isTricky: boolean;
   trapNote?: string;
   prompt: string;
-  /** Câu tiếng Nhật thật thuộc bài học có phần gạch chân (KHÔNG ghép câu giả) */
+  /** Câu tiếng Nhật tự nhiên có phần gạch chân hoặc chỗ trống（　　　） */
   sentenceBefore?: string;
   sentenceTarget?: string;
   sentenceAfter?: string;
-  /** Hiển thị chữ Kanji / từ trọng tâm lớn (khi hỏi trực tiếp từ/chữ của bài) */
+  /** Hiển thị chữ Kanji / từ trọng tâm lớn (chỉ dùng khi không có câu) */
   heroMain?: string;
   heroSub?: string;
   speakText?: string;
@@ -56,33 +57,33 @@ export const KANJI_QUESTION_TYPE_META: Record<
   KanjiQuestionType,
   { label: string; shortLabel: string; color: string }
 > = {
-  mondai1_reading: {
-    label: "問題1 • Cách đọc Kanji",
-    shortLabel: "問題1 Đọc Kanji",
-    color: "bg-sky-100 text-sky-900 border-sky-200",
-  },
   mondai2_writing: {
-    label: "問題2 • Chọn mặt chữ Kanji",
+    label: "問題2 • Chọn chữ Hán trong câu",
     shortLabel: "問題2 Chọn Kanji",
     color: "bg-rose-100 text-rose-900 border-rose-200",
   },
-  lookalike_trap: {
-    label: "Bẫy Kanji anh em sinh đôi",
-    shortLabel: "Bẫy giống nét",
-    color: "bg-amber-100 text-amber-950 border-amber-300",
+  mondai3_kanji_cloze: {
+    label: "問題3 • Điền chữ Hán vào câu",
+    shortLabel: "問題3 Điền Kanji",
+    color: "bg-emerald-100 text-emerald-900 border-emerald-200",
   },
-  onyomi_meaning: {
-    label: "Hán Việt & Âm On / Kun",
-    shortLabel: "Hán Việt & On/Kun",
-    color: "bg-violet-100 text-violet-900 border-violet-200",
+  mondai1_reading: {
+    label: "問題1 • Đọc Kanji trong câu",
+    shortLabel: "問題1 Đọc Kanji",
+    color: "bg-sky-100 text-sky-900 border-sky-200",
+  },
+  lookalike_trap: {
+    label: "Soi chữ Hán giống nét",
+    shortLabel: "Soi giống nét",
+    color: "bg-amber-100 text-amber-950 border-amber-300",
   },
 };
 
 export const ALL_KANJI_QUESTION_TYPES: KanjiQuestionType[] = [
-  "mondai1_reading",
   "mondai2_writing",
+  "mondai3_kanji_cloze",
+  "mondai1_reading",
   "lookalike_trap",
-  "onyomi_meaning",
 ];
 
 interface WordSeed {
@@ -92,6 +93,8 @@ interface WordSeed {
   sentenceBefore?: string;
   sentenceAfter?: string;
   sentenceVi?: string;
+  /** Đuôi hiragana / loại hình thái giúp chọn đáp án nhiễu cùng từ loại cho 問題3 */
+  morphKind: "i_adj" | "verb" | "noun";
 }
 
 function cleanSurface(raw: string): string {
@@ -104,6 +107,26 @@ function cleanSurface(raw: string): string {
     .replace(/・します/g, "します")
     .replace(/[（）()～〜]/g, "")
     .trim();
+}
+
+function detectMorphKind(word: string, reading: string): "i_adj" | "verb" | "noun" {
+  if (
+    word.endsWith("ます") ||
+    word.endsWith("る") ||
+    word.endsWith("く") ||
+    word.endsWith("ぐ") ||
+    word.endsWith("す") ||
+    word.endsWith("つ") ||
+    word.endsWith("む") ||
+    word.endsWith("ぶ") ||
+    word.endsWith("う")
+  ) {
+    if (word.length >= 2 && /[ぁ-ん]$/.test(word)) return "verb";
+  }
+  if (word.endsWith("い") && reading.endsWith("い") && word.length >= 2 && /[ぁ-ん]$/.test(word)) {
+    return "i_adj";
+  }
+  return "noun";
 }
 
 function shuffleWithIndexMap<T>(
@@ -121,13 +144,17 @@ function shuffleWithIndexMap<T>(
 const KANJI_BANK_CACHE = new Map<string, KanjiBankQuestion[]>();
 
 /**
- * Xây dựng ngân hàng câu hỏi Trắc nghiệm Kanji KHOANH VÙNG NGHIÊM NGẶT THEO ĐÚNG BÀI HỌC HIỆN TẠI:
- * - 100% chữ Kanji & từ ghép Kanji đều lấy từ `lesson.kanji` và `lesson.vocab` của ĐÚNG BÀI NÀY!
- * - KHÔNG trộn kho đề JLPT N3, KHÔNG lấy Kanji bài khác làm câu hỏi mục tiêu!
- * - Chỉ ghép câu chuẩn viết tay nếu từ Kanji đó THỰC SỰ CÓ MẶT trong bài học hiện tại.
+ * Xây dựng ngân hàng câu hỏi Trắc nghiệm Kanji CHUẨN ĐỀ THI JLPT — KHOANH VÙNG NGHIÊM NGẶT THEO BÀI HỌC:
+ * - BỎ HOÀN TOÀN câu hỏi Onyomi / Kunyomi (không có trong đề thi JLPT)!
+ * - ƯU TIÊN CAO NHẤT:
+ *   1. 問題2 • Chọn chữ Hán tương thích trong câu tiếng Nhật (gạch chân Hiragana → chọn 1/4 chữ Hán)
+ *   2. 問題3 • Điền chữ Hán phù hợp ngữ cảnh vào chỗ trống（　　　）trong câu toàn tiếng Nhật
+ *   3. 問題1 • Đọc Kanji trong câu (bẫy trường âm / xúc âm / biến âm)
+ *   4. Soi chữ Hán giống nét (tìm từ ghép viết sai 1 nét & chọn chữ từ 4 anh em sinh đôi)
+ * - 100% chữ & từ thuộc ĐÚNG bài học hiện tại (KHÔNG trộn N3, KHÔNG trộn bài khác, KHÔNG lộ gợi ý).
  */
 export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-k302`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-k400`;
   const cached = KANJI_BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -143,7 +170,6 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         .flatMap((l) => l.kanji)
     : [];
   const distractorKanjiPool: KanjiItem[] = [...lessonKanji, ...earlierLessonsKanji];
-  const lessonKanjiChars = Array.from(new Set(lessonKanji.map((k) => k.char)));
   const distractorKanjiChars = Array.from(new Set(distractorKanjiPool.map((k) => k.char)));
 
   const kanjiItemMap = new Map<string, KanjiItem>();
@@ -159,35 +185,81 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
     (lesson.bookSlug === "so-cap" ? 313 : lesson.bookSlug === "so-trung-cap" ? 617 : 911);
   const rng = createSeededRng(seed);
 
-  // Search ONLY real sentences belonging to THIS EXACT LESSON
-  const findRealSentenceInLesson = (target: string): [string, string, string] | null => {
+  // Priority 1: Hand-crafted natural sentence specifically written for THIS EXACT word in KANJI_REAL_SENTENCES
+  // Priority 2: Real sentence inside THIS lesson (with Kanji-boundary check so 1-char Kanji is never sliced out of a compound!)
+  const findBoundedIndex = (sentence: string, target: string): number => {
+    let from = 0;
+    while (from < sentence.length) {
+      const idx = sentence.indexOf(target, from);
+      if (idx === -1) return -1;
+      if (target.length === 1 && hasKanji(target)) {
+        const prev = idx > 0 ? sentence[idx - 1] : "";
+        const next = idx + 1 < sentence.length ? sentence[idx + 1] : "";
+        if (hasKanji(prev) || hasKanji(next)) {
+          from = idx + 1;
+          continue;
+        }
+      }
+      return idx;
+    }
+    return -1;
+  };
+
+  const findRealSentenceForLessonWord = (
+    target: string
+  ): { before: string; after: string; vi: string } | null => {
     if (!target || (target.length < 2 && !hasKanji(target))) return null;
+
+    const dictSent = KANJI_REAL_SENTENCES[target];
+    if (dictSent) {
+      return {
+        before: dictSent.before,
+        after: dictSent.after,
+        vi: dictSent.translationVi,
+      };
+    }
+
     for (const v of lessonVocab) {
-      if (v.exampleJp && v.exampleJp.includes(target)) {
-        const idx = v.exampleJp.indexOf(target);
-        return [
-          v.exampleJp.slice(0, idx),
-          v.exampleJp.slice(idx + target.length),
-          v.exampleVi || "",
-        ];
+      if (v.exampleJp) {
+        const idx = findBoundedIndex(v.exampleJp, target);
+        if (idx !== -1) {
+          return {
+            before: v.exampleJp.slice(0, idx),
+            after: v.exampleJp.slice(idx + target.length),
+            vi: v.exampleVi || "",
+          };
+        }
       }
     }
     for (const g of lesson.grammar) {
       for (const ex of g.examples) {
-        if (ex.jp && ex.jp.includes(target)) {
-          const idx = ex.jp.indexOf(target);
-          return [ex.jp.slice(0, idx), ex.jp.slice(idx + target.length), ex.vi || ""];
+        if (ex.jp) {
+          const idx = findBoundedIndex(ex.jp, target);
+          if (idx !== -1) {
+            return {
+              before: ex.jp.slice(0, idx),
+              after: ex.jp.slice(idx + target.length),
+              vi: ex.vi || "",
+            };
+          }
         }
       }
     }
     for (const d of lesson.dialogues ?? []) {
       for (const l of d.lines) {
-        if (l.jp && l.jp.includes(target)) {
-          const idx = l.jp.indexOf(target);
-          return [l.jp.slice(0, idx), l.jp.slice(idx + target.length), l.vi || ""];
+        if (l.jp) {
+          const idx = findBoundedIndex(l.jp, target);
+          if (idx !== -1) {
+            return {
+              before: l.jp.slice(0, idx),
+              after: l.jp.slice(idx + target.length),
+              vi: l.vi || "",
+            };
+          }
         }
       }
     }
+
     return null;
   };
 
@@ -198,30 +270,36 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
     const reading = cleanReadingBase(rawReading);
     if (!word || !reading || !hasKanji(word) || word === reading) return;
     if (wordSeedMap.has(word)) return;
-    const split = findRealSentenceInLesson(word);
+    const sent = findRealSentenceForLessonWord(word);
     wordSeedMap.set(word, {
       word,
       reading,
       meaning,
-      sentenceBefore: split ? split[0] : undefined,
-      sentenceAfter: split ? split[1] : undefined,
-      sentenceVi: split && split[2] ? split[2] : undefined,
+      sentenceBefore: sent?.before,
+      sentenceAfter: sent?.after,
+      sentenceVi: sent?.vi,
+      morphKind: detectMorphKind(word, reading),
     });
   };
 
-  // Priority 1: Compounds of THIS lesson's Kanji
   for (const k of lessonKanji) {
     for (const c of k.compounds) {
       addWordSeed(c.word, c.reading, c.meaning);
     }
   }
-  // Priority 2: Kanji-bearing vocabulary of THIS lesson
   for (const v of lessonVocab) {
     addWordSeed(v.kanji, v.kana, v.meaning);
   }
 
   const lessonWordSeeds = Array.from(wordSeedMap.values());
   const lessonWordSet = new Set(lessonWordSeeds.map((w) => w.word));
+  // Prioritize words that have a natural full Japanese sentence!
+  const sentenceReadySeeds = lessonWordSeeds.filter(
+    (w) => w.sentenceBefore !== undefined && w.sentenceAfter !== undefined
+  );
+  const directOnlySeeds = lessonWordSeeds.filter(
+    (w) => w.sentenceBefore === undefined || w.sentenceAfter === undefined
+  );
 
   const seedByReading = new Map<string, WordSeed>();
   const seedByWord = new Map<string, WordSeed>();
@@ -240,7 +318,9 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
     ])
   ).filter((r) => r.length >= 2);
 
-  const lessonWordsPool = Array.from(new Set(lessonWordSeeds.map((w) => w.word).filter((w) => hasKanji(w))));
+  const lessonWordsPool = Array.from(
+    new Set(lessonWordSeeds.map((w) => w.word).filter((w) => hasKanji(w)))
+  );
   const fallbackWordsPool = Array.from(
     new Set([
       ...lessonWordsPool,
@@ -259,12 +339,255 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
 
   const bank: KanjiBankQuestion[] = [];
 
-  const makeSeedM1Question = (
+  // =========================================================================
+  // 1. 問題2: CHỌN CHỮ HÁN TRONG CÂU (表記) — ƯU TIÊN #1 (CHUẨN + BẪY MẶT CHỮ)
+  // =========================================================================
+  const makeM2Question = (
     item: WordSeed,
     isTricky: boolean,
     idxNum: number
   ): KanjiBankQuestion => {
-    // If we have a hand-written authentic JLPT sentence for THIS EXACT lesson word, upgrade to it!
+    const matchedAuth = isTricky ? matchedN5N4M2ByWord.get(item.word) : undefined;
+    if (matchedAuth) {
+      const { shuffled, indexMap } = shuffleWithIndexMap([...matchedAuth.options], rng);
+      const newCorrectIdx = indexMap.indexOf(matchedAuth.correctIndex);
+      const fullJp = `${matchedAuth.before}${matchedAuth.word}${matchedAuth.after}`;
+      const anatomySummary = getBookWordKanjiAnatomy(matchedAuth.word, matchedAuth.meaningVi, lessonKanji)
+        .map((a) => `${a.char}(${a.hanViet})`)
+        .join(" + ");
+
+      return {
+        id: `${cacheKey}-m2-${idxNum}`,
+        type: "mondai2_writing",
+        typeLabel: KANJI_QUESTION_TYPE_META.mondai2_writing.label,
+        badge: "問題2 • Bẫy chữ Hán trong câu",
+        isTricky: true,
+        trapNote: "3 đáp án nhiễu có chữ Kanji gần giống nét — soi kỹ bộ thủ!",
+        prompt: `Chọn chữ Hán đúng tương ứng với phần gạch chân 「${matchedAuth.target}」:`,
+        sentenceBefore: matchedAuth.before,
+        sentenceTarget: matchedAuth.target,
+        sentenceAfter: matchedAuth.after,
+        speakText: matchedAuth.reading,
+        options: shuffled,
+        correctIndex: newCorrectIdx,
+        focusKanjiWord: matchedAuth.word,
+        explanation: `「${matchedAuth.target}」(${matchedAuth.meaningVi}) viết đúng là 「${matchedAuth.word}」 (${anatomySummary}). ${matchedAuth.explanation}`,
+        explanationDetail: {
+          fullSentenceJp: fullJp,
+          readingGuide: `${matchedAuth.word}（${matchedAuth.reading}）= ${anatomySummary}`,
+          sentenceMeaningVi: matchedAuth.translationVi,
+          coreReason: matchedAuth.explanation,
+          optionAnalyses: shuffled.map((opt, idx) =>
+            idx === newCorrectIdx
+              ? { option: opt, isCorrect: true, reading: matchedAuth.reading, reason: `Mặt chữ Hán chuẩn cho "${matchedAuth.meaningVi}" (${anatomySummary}).` }
+              : { option: opt, isCorrect: false, reason: diagnoseKanjiWordTrapError(matchedAuth.word, opt, lessonKanji) }
+          ),
+        },
+      };
+    }
+
+    const compoundTraps = isTricky
+      ? generateCompoundKanjiTraps(item.word, rng, distractorKanjiChars)
+      : [];
+    const sameMorphOthers = seededShuffle(
+      lessonWordSeeds
+        .filter((w) => w.word !== item.word && w.morphKind === item.morphKind)
+        .map((w) => w.word),
+      rng
+    );
+    const lessonOthers = seededShuffle(lessonWordsPool.filter((w) => w !== item.word), rng);
+    const fallbackOthers = seededShuffle(fallbackWordsPool.filter((w) => w !== item.word), rng);
+    const distractors = isTricky
+      ? [...compoundTraps, ...sameMorphOthers, ...lessonOthers, ...fallbackOthers]
+      : [...sameMorphOthers, ...lessonOthers, ...fallbackOthers];
+
+    const { options, correctIndex } = buildShuffledOptions(item.word, distractors, rng);
+    const anatomySummary = getBookWordKanjiAnatomy(item.word, item.meaning, lessonKanji)
+      .map((a) => `${a.char}(${a.hanViet})`)
+      .join(" + ");
+    const hasRealSent = item.sentenceBefore !== undefined && item.sentenceAfter !== undefined;
+    const fullJp = hasRealSent ? `${item.sentenceBefore}${item.word}${item.sentenceAfter}` : undefined;
+
+    return {
+      id: `${cacheKey}-m2-${idxNum}`,
+      type: "mondai2_writing",
+      typeLabel: KANJI_QUESTION_TYPE_META.mondai2_writing.label,
+      badge: isTricky ? "問題2 • Bẫy tráo mặt chữ" : "問題2 • Chọn chữ Hán",
+      isTricky,
+      trapNote: isTricky
+        ? "3 đáp án nhiễu bị tráo 1 chữ Kanji giống nét — nhìn kỹ từng bộ thủ!"
+        : undefined,
+      prompt: hasRealSent
+        ? `Chọn chữ Hán đúng tương ứng với phần gạch chân 「${item.reading}」:`
+        : "Chọn chữ Hán đúng tương ứng với cách đọc sau:",
+      sentenceBefore: hasRealSent ? item.sentenceBefore : undefined,
+      sentenceTarget: hasRealSent ? item.reading : undefined,
+      sentenceAfter: hasRealSent ? item.sentenceAfter : undefined,
+      heroMain: hasRealSent ? undefined : item.reading,
+      speakText: item.reading,
+      options,
+      correctIndex,
+      focusKanjiWord: item.word,
+      explanation: `「${item.reading}」(${item.meaning}) viết chuẩn là 「${item.word}」 (${anatomySummary}).`,
+      explanationDetail: {
+        fullSentenceJp: fullJp,
+        readingGuide: `${item.word}（${item.reading}）= ${anatomySummary}`,
+        sentenceMeaningVi: item.sentenceVi || undefined,
+        coreReason: `Từ 「${item.reading}」 mang nghĩa "${item.meaning}" được viết chuẩn bằng 「${item.word}」 (${anatomySummary}).`,
+        optionAnalyses: options.map((opt, idx) => {
+          if (idx === correctIndex) {
+            return {
+              option: opt,
+              isCorrect: true,
+              reading: item.reading,
+              reason: `Mặt chữ Hán chuẩn xác cho nghĩa "${item.meaning}" (${anatomySummary}).`,
+            };
+          }
+          const realOther = seedByWord.get(opt);
+          return {
+            option: opt,
+            isCorrect: false,
+            reading: realOther?.reading,
+            reason:
+              realOther && realOther.word !== item.word
+                ? `Là từ khác trong bài mang nghĩa "${realOther.meaning}" (${realOther.reading}), không khớp 「${item.reading}」.`
+                : diagnoseKanjiWordTrapError(item.word, opt, lessonKanji),
+          };
+        }),
+      },
+    };
+  };
+
+  let m2Counter = 0;
+  const orderedForM2 = [...seededShuffle(sentenceReadySeeds, rng), ...seededShuffle(directOnlySeeds, rng)];
+  const m2StdCount = Math.min(24, Math.ceil(orderedForM2.length / 2));
+  for (const ws of orderedForM2.slice(0, m2StdCount)) {
+    m2Counter += 1;
+    bank.push(makeM2Question(ws, false, m2Counter));
+  }
+  const m2TrickyPool =
+    orderedForM2.length - m2StdCount >= 12
+      ? orderedForM2.slice(m2StdCount, m2StdCount + 24)
+      : orderedForM2.slice(0, Math.min(24, orderedForM2.length));
+  for (const ws of m2TrickyPool) {
+    m2Counter += 1;
+    bank.push(makeM2Question(ws, true, m2Counter));
+  }
+
+  // =========================================================================
+  // 2. 問題3: ĐIỀN CHỮ HÁN PHÙ HỢP VÀO CÂU TIẾNG NHẬT — ƯU TIÊN #2 (THAY THẾ HOÀN TOÀN ON/KUN!)
+  // Cho câu toàn tiếng Nhật có chỗ trống（　　　）→ chọn 1 trong 4 chữ Hán của bài khớp ngữ cảnh!
+  // =========================================================================
+  const makeM3KanjiClozeQuestion = (
+    item: WordSeed,
+    isTricky: boolean,
+    idxNum: number
+  ): KanjiBankQuestion => {
+    const targetKanjiChars = new Set(extractUniqueKanji(item.word));
+    // Tricky distractors: prioritize words from THIS lesson that share a Kanji char OR have same morphKind (e.g. 頭痛 vs 腹痛 vs 病気 vs 病院)
+    const sameMorphLesson = lessonWordSeeds.filter(
+      (w) => w.word !== item.word && w.morphKind === item.morphKind
+    );
+    const sharedKanjiPeers = sameMorphLesson.filter((w) =>
+      extractUniqueKanji(w.word).some((ch) => targetKanjiChars.has(ch))
+    );
+    const otherSameMorph = sameMorphLesson.filter(
+      (w) => !extractUniqueKanji(w.word).some((ch) => targetKanjiChars.has(ch))
+    );
+    const anyLessonOther = lessonWordSeeds.filter((w) => w.word !== item.word);
+
+    const distractorCandidates = isTricky
+      ? [
+          ...seededShuffle(sharedKanjiPeers, rng).map((w) => w.word),
+          ...seededShuffle(otherSameMorph, rng).map((w) => w.word),
+          ...seededShuffle(anyLessonOther, rng).map((w) => w.word),
+          ...seededShuffle(fallbackWordsPool.filter((w) => w !== item.word), rng),
+        ]
+      : [
+          ...seededShuffle(otherSameMorph, rng).map((w) => w.word),
+          ...seededShuffle(anyLessonOther, rng).map((w) => w.word),
+          ...seededShuffle(fallbackWordsPool.filter((w) => w !== item.word), rng),
+        ];
+
+    const { options, correctIndex } = buildShuffledOptions(item.word, distractorCandidates, rng);
+    const anatomySummary = getBookWordKanjiAnatomy(item.word, item.meaning, lessonKanji)
+      .map((a) => `${a.char}(${a.hanViet})`)
+      .join(" + ");
+    const fullJp = `${item.sentenceBefore ?? ""}${item.word}${item.sentenceAfter ?? ""}`;
+
+    return {
+      id: `${cacheKey}-m3-${idxNum}`,
+      type: "mondai3_kanji_cloze",
+      typeLabel: KANJI_QUESTION_TYPE_META.mondai3_kanji_cloze.label,
+      badge: isTricky ? "問題3 • Bẫy điền chữ Hán" : "問題3 • Điền chữ Hán vào câu",
+      isTricky,
+      trapNote: isTricky
+        ? "Cả 4 phương án đều là từ Kanji trong bài cùng loại/gần nghĩa — đọc kỹ toàn câu tiếng Nhật!"
+        : undefined,
+      prompt: "Chọn chữ Hán thích hợp nhất để điền vào chỗ trống（　　　）trong câu sau:",
+      sentenceBefore: item.sentenceBefore ?? "",
+      sentenceTarget: "（　　　）",
+      sentenceAfter: item.sentenceAfter ?? "",
+      speakText: fullJp,
+      options,
+      correctIndex,
+      focusKanjiWord: item.word,
+      explanation: `Câu hoàn chỉnh: 「${fullJp}」 (${item.sentenceVi || item.meaning}) → Chọn 「${item.word}」(${item.reading} • ${anatomySummary} = ${item.meaning}).`,
+      explanationDetail: {
+        fullSentenceJp: fullJp,
+        readingGuide: `${item.word}（${item.reading}）• ${anatomySummary}`,
+        sentenceMeaningVi: item.sentenceVi || undefined,
+        coreReason: `Ngữ cảnh câu "${item.sentenceVi || item.meaning}" cần từ 「${item.word}」(${item.reading} = ${item.meaning}), nên chọn 「${item.word}」.`,
+        optionAnalyses: options.map((opt, idx) => {
+          if (idx === correctIndex) {
+            return {
+              option: opt,
+              isCorrect: true,
+              reading: item.reading,
+              reason: `Nghĩa là "${item.meaning}" (${anatomySummary}) — lắp vào chỗ trống khớp chính xác ngữ nghĩa và ngữ pháp của câu.`,
+            };
+          }
+          const other = seedByWord.get(opt);
+          const otherAn = getBookWordKanjiAnatomy(opt, undefined, lessonKanji)
+            .map((a) => `${a.char}(${a.hanViet})`)
+            .join("+");
+          return {
+            option: opt,
+            isCorrect: false,
+            reading: other?.reading,
+            reason: other
+              ? `Nghĩa là "${other.meaning}" (${otherAn}) — không phù hợp với ngữ cảnh của câu.`
+              : `Chữ Hán (${otherAn}) không hợp nghĩa với ngữ cảnh câu.`,
+          };
+        }),
+      },
+    };
+  };
+
+  let m3Counter = 0;
+  const clozeEligible = seededShuffle(sentenceReadySeeds, rng);
+  const m3Half = Math.min(20, Math.ceil(clozeEligible.length / 2));
+  for (const ws of clozeEligible.slice(0, m3Half)) {
+    m3Counter += 1;
+    bank.push(makeM3KanjiClozeQuestion(ws, false, m3Counter));
+  }
+  const m3TrickyPool =
+    clozeEligible.length - m3Half >= 10
+      ? clozeEligible.slice(m3Half, m3Half + 20)
+      : clozeEligible.slice(0, Math.min(20, clozeEligible.length));
+  for (const ws of m3TrickyPool) {
+    m3Counter += 1;
+    bank.push(makeM3KanjiClozeQuestion(ws, true, m3Counter));
+  }
+
+  // =========================================================================
+  // 3. 問題1: CÁCH ĐỌC KANJI TRONG CÂU (漢字読み) — CHUẨN + BẪY NGỮ ÂM
+  // =========================================================================
+  const makeM1Question = (
+    item: WordSeed,
+    isTricky: boolean,
+    idxNum: number
+  ): KanjiBankQuestion => {
     const matchedAuth = isTricky ? matchedN5N4M1ByWord.get(item.word) : undefined;
     if (matchedAuth) {
       const { shuffled, indexMap } = shuffleWithIndexMap([...matchedAuth.options], rng);
@@ -278,10 +601,10 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         id: `${cacheKey}-m1-${idxNum}`,
         type: "mondai1_reading",
         typeLabel: KANJI_QUESTION_TYPE_META.mondai1_reading.label,
-        badge: "問題1 • Bẫy đọc JLPT (từ bài học)",
+        badge: "問題1 • Bẫy đọc Kanji trong câu",
         isTricky: true,
-        trapNote: "Bẫy chuẩn JLPT 問題1 cho từ Kanji nằm trong chính bài học này!",
-        prompt: "Chọn cách đọc CHÍNH XÁC của từ Kanji gạch chân trong câu:",
+        trapNote: "Bẫy trường âm, xúc âm và biến âm chuẩn JLPT 問題1!",
+        prompt: "Chọn cách đọc Hiragana đúng của từ Kanji được gạch chân:",
         sentenceBefore: matchedAuth.before,
         sentenceTarget: matchedAuth.target,
         sentenceAfter: matchedAuth.after,
@@ -326,18 +649,14 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
       id: `${cacheKey}-m1-${idxNum}`,
       type: "mondai1_reading",
       typeLabel: KANJI_QUESTION_TYPE_META.mondai1_reading.label,
-      badge: isTricky ? "問題1 • Bẫy trường âm / xúc âm" : "問題1 • Cách đọc Kanji",
+      badge: isTricky ? "問題1 • Bẫy trường âm / xúc âm" : "問題1 • Đọc Kanji trong câu",
       isTricky,
       trapNote: isTricky
         ? "Bẫy kinh điển JLPT 問題1: thêm/bớt trường âm う・い, xúc âm っ, ảo âm ゃゅょ hoặc biến âm!"
         : undefined,
       prompt: hasRealSent
-        ? isTricky
-          ? "Chọn cách đọc CHÍNH XÁC của phần gạch chân (cẩn thận bẫy trường âm・xúc âm・biến âm):"
-          : "Chọn cách đọc Hiragana đúng của từ Kanji được gạch chân:"
-        : isTricky
-          ? "Chọn cách đọc CHÍNH XÁC của từ Kanji trong bài dưới đây (cẩn thận bẫy ngữ âm):"
-          : "Chọn cách đọc Hiragana đúng của từ Kanji trong bài dưới đây:",
+        ? "Chọn cách đọc Hiragana đúng của từ Kanji được gạch chân:"
+        : "Chọn cách đọc Hiragana đúng của từ Kanji sau:",
       sentenceBefore: hasRealSent ? item.sentenceBefore : undefined,
       sentenceTarget: hasRealSent ? item.word : undefined,
       sentenceAfter: hasRealSent ? item.sentenceAfter : undefined,
@@ -370,121 +689,7 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
     };
   };
 
-  const makeSeedM2Question = (
-    item: WordSeed,
-    isTricky: boolean,
-    idxNum: number
-  ): KanjiBankQuestion => {
-    const matchedAuth = isTricky ? matchedN5N4M2ByWord.get(item.word) : undefined;
-    if (matchedAuth) {
-      const { shuffled, indexMap } = shuffleWithIndexMap([...matchedAuth.options], rng);
-      const newCorrectIdx = indexMap.indexOf(matchedAuth.correctIndex);
-      const fullJp = `${matchedAuth.before}${matchedAuth.word}${matchedAuth.after}`;
-      const anatomySummary = getBookWordKanjiAnatomy(matchedAuth.word, matchedAuth.meaningVi, lessonKanji)
-        .map((a) => `${a.char}(${a.hanViet})`)
-        .join(" + ");
-
-      return {
-        id: `${cacheKey}-m2-${idxNum}`,
-        type: "mondai2_writing",
-        typeLabel: KANJI_QUESTION_TYPE_META.mondai2_writing.label,
-        badge: "問題2 • Bẫy mặt chữ JLPT (từ bài học)",
-        isTricky: true,
-        trapNote: "Bẫy chuẩn JLPT 問題2 cho từ Kanji thuộc chính bài học này!",
-        prompt: `Chọn chữ Kanji viết ĐÚNG cho phần gạch chân 「${matchedAuth.target}」:`,
-        sentenceBefore: matchedAuth.before,
-        sentenceTarget: matchedAuth.target,
-        sentenceAfter: matchedAuth.after,
-        speakText: matchedAuth.reading,
-        options: shuffled,
-        correctIndex: newCorrectIdx,
-        focusKanjiWord: matchedAuth.word,
-        explanation: `「${matchedAuth.target}」(${matchedAuth.meaningVi}) viết đúng là 「${matchedAuth.word}」 (${anatomySummary}). ${matchedAuth.explanation}`,
-        explanationDetail: {
-          fullSentenceJp: fullJp,
-          readingGuide: `${matchedAuth.word}（${matchedAuth.reading}）= ${anatomySummary}`,
-          sentenceMeaningVi: matchedAuth.translationVi,
-          coreReason: matchedAuth.explanation,
-          optionAnalyses: shuffled.map((opt, idx) =>
-            idx === newCorrectIdx
-              ? { option: opt, isCorrect: true, reading: matchedAuth.reading, reason: `Mặt chữ Kanji chuẩn cho "${matchedAuth.meaningVi}" (${anatomySummary}).` }
-              : { option: opt, isCorrect: false, reason: diagnoseKanjiWordTrapError(matchedAuth.word, opt, lessonKanji) }
-          ),
-        },
-      };
-    }
-
-    const compoundTraps = isTricky
-      ? generateCompoundKanjiTraps(item.word, rng, distractorKanjiChars)
-      : [];
-    const lessonOthers = seededShuffle(lessonWordsPool.filter((w) => w !== item.word), rng);
-    const fallbackOthers = seededShuffle(fallbackWordsPool.filter((w) => w !== item.word), rng);
-    const distractors = isTricky
-      ? [...compoundTraps, ...lessonOthers, ...fallbackOthers]
-      : [...lessonOthers, ...fallbackOthers];
-    const { options, correctIndex } = buildShuffledOptions(item.word, distractors, rng);
-    const anatomySummary = getBookWordKanjiAnatomy(item.word, item.meaning, lessonKanji)
-      .map((a) => `${a.char}(${a.hanViet})`)
-      .join(" + ");
-    const hasRealSent = item.sentenceBefore !== undefined && item.sentenceAfter !== undefined;
-    const fullJp = hasRealSent ? `${item.sentenceBefore}${item.word}${item.sentenceAfter}` : undefined;
-
-    return {
-      id: `${cacheKey}-m2-${idxNum}`,
-      type: "mondai2_writing",
-      typeLabel: KANJI_QUESTION_TYPE_META.mondai2_writing.label,
-      badge: isTricky ? "問題2 • Bẫy tráo mặt chữ" : "問題2 • Chọn chữ Kanji",
-      isTricky,
-      trapNote: isTricky
-        ? "3 đáp án nhiễu đã bị tráo 1 chữ Kanji anh em gần giống nét — soi kỹ bộ thủ!"
-        : undefined,
-      prompt: hasRealSent
-        ? `Chọn chữ Kanji đúng tương ứng với phần gạch chân 「${item.reading}」:`
-        : "Chọn chữ Kanji đúng tương ứng với cách đọc sau:",
-      sentenceBefore: hasRealSent ? item.sentenceBefore : undefined,
-      sentenceTarget: hasRealSent ? item.reading : undefined,
-      sentenceAfter: hasRealSent ? item.sentenceAfter : undefined,
-      heroMain: hasRealSent ? undefined : item.reading,
-      speakText: item.reading,
-      options,
-      correctIndex,
-      focusKanjiWord: item.word,
-      explanation: `「${item.reading}」(${item.meaning}) viết chuẩn là 「${item.word}」 (${anatomySummary}).`,
-      explanationDetail: {
-        fullSentenceJp: fullJp,
-        readingGuide: `${item.word}（${item.reading}）= ${anatomySummary}`,
-        sentenceMeaningVi: item.sentenceVi || undefined,
-        coreReason: `Từ 「${item.reading}」 mang nghĩa "${item.meaning}" được viết chuẩn bằng 「${item.word}」 (${anatomySummary}).`,
-        optionAnalyses: options.map((opt, idx) => {
-          if (idx === correctIndex) {
-            return {
-              option: opt,
-              isCorrect: true,
-              reading: item.reading,
-              reason: `Mặt chữ Kanji chuẩn xác cho nghĩa "${item.meaning}" (${anatomySummary}).`,
-            };
-          }
-          const realOther = seedByWord.get(opt);
-          return {
-            option: opt,
-            isCorrect: false,
-            reading: realOther?.reading,
-            reason:
-              realOther && realOther.word !== item.word
-                ? `Là từ khác trong bài mang nghĩa "${realOther.meaning}" (${realOther.reading}), không khớp 「${item.reading}」.`
-                : diagnoseKanjiWordTrapError(item.word, opt, lessonKanji),
-          };
-        }),
-      },
-    };
-  };
-
-  // =========================================================================
-  // 1. 問題1: CÁCH ĐỌC KANJI — 100% TỪ KANJI CỦA BÀI NÀY (CHIA ĐỀU CHUẨN + BẪY)
-  // =========================================================================
   let m1Counter = 0;
-
-  // Include lesson.practice Kanji items (100% authored for this lesson)
   for (const p of lesson.practice.filter((item) => item.type === "kanji")) {
     m1Counter += 1;
     const kanjiMatch = p.prompt.match(/「([^」]+)」/)?.[1] ?? lessonKanji[0]?.char ?? "";
@@ -510,138 +715,29 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
     });
   }
 
-  const m1Pool = seededShuffle(lessonWordSeeds, rng);
-  const m1Half = Math.min(22, Math.ceil(m1Pool.length / 2));
-  const m1StdWords = m1Pool.slice(0, m1Half);
-  const m1TrickyWords = m1Pool.slice(m1Half, m1Half + 22);
-
-  for (const ws of m1StdWords) {
+  const orderedForM1 = [...seededShuffle(sentenceReadySeeds, rng), ...seededShuffle(directOnlySeeds, rng)];
+  const m1StdCount = Math.min(18, Math.ceil(orderedForM1.length / 2));
+  for (const ws of orderedForM1.slice(0, m1StdCount)) {
     m1Counter += 1;
-    bank.push(makeSeedM1Question(ws, false, m1Counter));
+    bank.push(makeM1Question(ws, false, m1Counter));
   }
-  // If lesson has few words, allow remaining lesson words for Tricky M1 (distinct trap mode: phonetic traps!)
-  const finalM1Tricky = m1TrickyWords.length >= 10 ? m1TrickyWords : m1Pool.slice(0, Math.min(20, m1Pool.length));
-  for (const ws of finalM1Tricky) {
+  const m1TrickyPool =
+    orderedForM1.length - m1StdCount >= 10
+      ? orderedForM1.slice(m1StdCount, m1StdCount + 18)
+      : orderedForM1.slice(0, Math.min(18, orderedForM1.length));
+  for (const ws of m1TrickyPool) {
     m1Counter += 1;
-    bank.push(makeSeedM1Question(ws, true, m1Counter));
+    bank.push(makeM1Question(ws, true, m1Counter));
   }
 
   // =========================================================================
-  // 2. 問題2: CHỌN MẶT CHỮ KANJI — 100% TỪ KANJI CỦA BÀI NÀY (CHIA ĐỀU CHUẨN + BẪY)
-  // =========================================================================
-  let m2Counter = 0;
-  const m2Pool = seededShuffle(lessonWordSeeds, rng);
-  const m2Half = Math.min(22, Math.ceil(m2Pool.length / 2));
-  const m2StdWords = m2Pool.slice(0, m2Half);
-  const m2TrickyWords = m2Pool.slice(m2Half, m2Half + 22);
-
-  for (const ws of m2StdWords) {
-    m2Counter += 1;
-    bank.push(makeSeedM2Question(ws, false, m2Counter));
-  }
-  const finalM2Tricky = m2TrickyWords.length >= 10 ? m2TrickyWords : m2Pool.slice(0, Math.min(20, m2Pool.length));
-  for (const ws of finalM2Tricky) {
-    m2Counter += 1;
-    bank.push(makeSeedM2Question(ws, true, m2Counter));
-  }
-
-  // =========================================================================
-  // 3. BẪY KANJI ANH EM SINH ĐÔI & SOI LỖI VIẾT SAI — 100% CHỮ & TỪ GHÉP CỦA BÀI NÀY!
+  // 4. SOI CHỮ HÁN GIỐNG NÉT — SOI TỪ VIẾT SAI & BẪY ANH EM SINH ĐÔI (KHÔNG GỢI Ý)
   // =========================================================================
   const lessonSingleChars = Array.from(new Set(lessonKanji.map((k) => k.char)));
   const lessonCompoundSeeds = lessonWordSeeds.filter((w) => extractUniqueKanji(w.word).length >= 2);
-
   let laCounter = 0;
 
-  // 3A. Standard: Nhận diện bộ thủ cho MỖI chữ Kanji của bài
-  for (const ch of seededShuffle(lessonSingleChars, rng)) {
-    laCounter += 1;
-    const anatomy = getBookWordKanjiAnatomy(ch, undefined, lessonKanji)[0];
-    const kItem = kanjiItemMap.get(ch);
-    const distractors = [
-      ...seededShuffle(lessonKanjiChars.filter((c) => c !== ch), rng),
-      ...seededShuffle(distractorKanjiChars.filter((c) => c !== ch), rng),
-    ];
-    const { options, correctIndex } = buildShuffledOptions(ch, distractors, rng);
-
-    bank.push({
-      id: `${cacheKey}-la-${laCounter}`,
-      type: "lookalike_trap",
-      typeLabel: KANJI_QUESTION_TYPE_META.lookalike_trap.label,
-      badge: "Hán Việt → Chọn chữ Kanji",
-      isTricky: false,
-      prompt: "Chọn chữ Kanji đúng với âm Hán Việt dưới đây:",
-      heroMain: anatomy.hanViet,
-      options,
-      correctIndex,
-      focusKanjiWord: ch,
-      explanation: `Chữ 「${ch}」 (${anatomy.hanViet}${
-        kItem ? ` — ${kItem.meaning}` : ""
-      }): ${anatomy.components}. Cách nhớ: ${anatomy.mnemonic}`,
-      explanationDetail: {
-        readingGuide: `${ch} — Hán Việt: ${anatomy.hanViet}${kItem ? ` (${kItem.meaning})` : ""}`,
-        coreReason: `Chữ 「${ch}」 có cấu tạo ${anatomy.components}. Cách nhớ: ${anatomy.mnemonic}`,
-        optionAnalyses: options.map((opt, idx) => {
-          const an = getBookWordKanjiAnatomy(opt, undefined, lessonKanji)[0];
-          const ki = kanjiItemMap.get(opt);
-          return {
-            option: opt,
-            isCorrect: idx === correctIndex,
-            reading: an?.hanViet,
-            reason: !an
-              ? `Không khớp bộ thủ của chữ 「${ch}」.`
-              : idx === correctIndex
-                ? `Khớp bộ thủ: ${an.components}${ki ? ` (${ki.meaning})` : ""}.`
-                : `Chữ này là ${an.hanViet}${ki ? ` (${ki.meaning})` : ""} — cấu tạo: ${an.components}.`,
-          };
-        }),
-      },
-    });
-  }
-
-  // 3B. Tricky — Bẫy 4 chữ giống nét cho MỖI chữ Kanji của bài
-  for (const ch of seededShuffle(lessonSingleChars, rng)) {
-    laCounter += 1;
-    const anatomy = getBookWordKanjiAnatomy(ch, undefined, lessonKanji)[0];
-    const kItem = kanjiItemMap.get(ch);
-    const twins = getLookAlikeKanji(ch, rng, distractorKanjiChars);
-    const { options, correctIndex } = buildShuffledOptions(ch, twins, rng);
-
-    bank.push({
-      id: `${cacheKey}-la-${laCounter}`,
-      type: "lookalike_trap",
-      typeLabel: KANJI_QUESTION_TYPE_META.lookalike_trap.label,
-      badge: "⚡ Bẫy 4 chữ giống nét",
-      isTricky: true,
-      trapNote: "4 chữ Kanji nhìn gần giống hệt nhau — phân biệt qua bộ thủ bên trái/phải!",
-      prompt: "Chọn ĐÚNG chữ Kanji trong bài:",
-      heroMain: anatomy.hanViet,
-      options,
-      correctIndex,
-      focusKanjiWord: ch,
-      explanation: `Đáp án đúng là 「${ch}」 (${anatomy.hanViet}): ${anatomy.components} — ${anatomy.mnemonic}`,
-      explanationDetail: {
-        readingGuide: `${ch} — ${anatomy.hanViet}${kItem ? ` (${kItem.meaning})` : ""}`,
-        coreReason: `Chữ 「${ch}」 (${anatomy.hanViet}) phân biệt rõ nhờ bộ thủ: ${anatomy.components}.`,
-        optionAnalyses: options.map((opt, idx) => {
-          const an = getBookWordKanjiAnatomy(opt, undefined, lessonKanji)[0];
-          const ki = kanjiItemMap.get(opt);
-          return {
-            option: opt,
-            isCorrect: idx === correctIndex,
-            reading: an?.hanViet,
-            reason: !an
-              ? `Không phải chữ 「${ch}」.`
-              : idx === correctIndex
-                ? `ĐÚNG — ${an.components}. ${an.mnemonic}`
-                : `Loại vì chữ này là ${an.hanViet}${ki ? ` (${ki.meaning})` : ""}: ${an.components}.`,
-          };
-        }),
-      },
-    });
-  }
-
-  // 3C. Tricky — Soi từ Kanji bị viết SAI (100% 4 từ ghép đều là từ của bài này!)
+  // 4A. Soi từ ghép bị viết SAI 1 nét (100% 4 từ ghép thuộc bài học này)
   if (lessonCompoundSeeds.length >= 4) {
     for (const victim of seededShuffle(lessonCompoundSeeds, rng).slice(0, 12)) {
       const fakeMutant = generateCompoundKanjiTraps(victim.word, rng, distractorKanjiChars)[0];
@@ -664,8 +760,8 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         typeLabel: KANJI_QUESTION_TYPE_META.lookalike_trap.label,
         badge: "⚡ Soi từ Kanji bị viết SAI",
         isTricky: true,
-        trapNote: "4 từ ghép đều từ bài học này, nhưng có ĐÚNG 1 từ bị tráo 1 chữ Kanji giống nét!",
-        prompt: "Trong 4 từ ghép của bài sau, từ nào bị VIẾT SAI mặt chữ Kanji?",
+        trapNote: "4 từ đều từ bài học này, nhưng có ĐÚNG 1 từ bị tráo 1 chữ Kanji giống nét!",
+        prompt: "Trong 4 từ ghép sau, từ nào bị VIẾT SAI mặt chữ Kanji?",
         options,
         correctIndex,
         focusKanjiWord: victim.word,
@@ -700,232 +796,55 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
     }
   }
 
-  // =========================================================================
-  // 4. HÁN VIỆT & ÂM ON / KUN — 100% CÁC CHỮ KANJI CỦA BÀI HỌC NÀY!
-  // =========================================================================
-  const lessonHanVietMeanings = Array.from(
-    new Set(lessonKanji.map((k) => `${k.hanViet} — ${k.meaning}`))
-  );
-  const fallbackHanVietMeanings = Array.from(
-    new Set(distractorKanjiPool.map((k) => `${k.hanViet} — ${k.meaning}`))
-  );
-  const kanjiByHvDesc = new Map<string, KanjiItem>();
-  for (const bk of distractorKanjiPool) {
-    const desc = `${bk.hanViet} — ${bk.meaning}`;
-    if (!kanjiByHvDesc.has(desc)) kanjiByHvDesc.set(desc, bk);
-  }
-  const allOnyomi = Array.from(new Set(distractorKanjiPool.flatMap((k) => k.onyomi).filter(Boolean)));
-  const allKunyomi = Array.from(new Set(distractorKanjiPool.flatMap((k) => k.kunyomi).filter(Boolean)));
-
-  let onCounter = 0;
-
-  // 4A. Standard: Kanji của bài → Hán Việt & Nghĩa
-  for (const k of seededShuffle(lessonKanji, rng)) {
-    onCounter += 1;
-    const anatomy = getBookWordKanjiAnatomy(k.char, k.meaning, lessonKanji)[0];
-    const correct = `${k.hanViet} — ${k.meaning}`;
-    const distractors = [
-      ...seededShuffle(lessonHanVietMeanings.filter((s) => s !== correct), rng),
-      ...seededShuffle(fallbackHanVietMeanings.filter((s) => s !== correct), rng),
-    ];
-    const { options, correctIndex } = buildShuffledOptions(correct, distractors, rng);
+  // 4B. Chọn chữ Hán chuẩn từ 4 chữ anh em giống nét (chỉ hiện tên Hán Việt, KHÔNG lộ gợi ý)
+  for (const ch of seededShuffle(lessonSingleChars, rng).slice(0, 12)) {
+    const anatomy = getBookWordKanjiAnatomy(ch, undefined, lessonKanji)[0];
+    if (!anatomy) continue;
+    laCounter += 1;
+    const kItem = kanjiItemMap.get(ch);
+    const twins = getLookAlikeKanji(ch, rng, distractorKanjiChars);
+    const { options, correctIndex } = buildShuffledOptions(ch, twins, rng);
 
     bank.push({
-      id: `${cacheKey}-on-${onCounter}`,
-      type: "onyomi_meaning",
-      typeLabel: KANJI_QUESTION_TYPE_META.onyomi_meaning.label,
-      badge: "Kanji → Hán Việt & Nghĩa",
-      isTricky: false,
-      prompt: "Chọn âm Hán Việt và nghĩa tiếng Việt đúng của chữ Kanji sau:",
-      heroMain: k.char,
-      speakText: k.compounds[0]?.reading || k.kunyomi[0]?.replace(/[()]/g, ""),
+      id: `${cacheKey}-la-${laCounter}`,
+      type: "lookalike_trap",
+      typeLabel: KANJI_QUESTION_TYPE_META.lookalike_trap.label,
+      badge: "⚡ Bẫy 4 chữ giống nét",
+      isTricky: true,
+      trapNote: "4 chữ Kanji nhìn gần giống hệt nhau — phân biệt qua từng nét bộ thủ!",
+      prompt: "Chọn ĐÚNG chữ Hán tương ứng:",
+      heroMain: anatomy.hanViet,
       options,
       correctIndex,
-      focusKanjiWord: k.char,
-      explanation: `「${k.char}」 = ${k.hanViet} (${k.meaning}). Cấu tạo: ${anatomy.components}. ${anatomy.mnemonic}`,
+      focusKanjiWord: ch,
+      explanation: `Đáp án đúng là 「${ch}」 (${anatomy.hanViet}${kItem ? ` — ${kItem.meaning}` : ""}): ${anatomy.components}. ${anatomy.mnemonic}`,
       explanationDetail: {
-        readingGuide: `${k.char} (${k.hanViet}) • On: ${k.onyomi.join("・") || "—"} | Kun: ${k.kunyomi.join("・") || "—"}`,
-        coreReason: `Chữ 「${k.char}」 mang âm Hán Việt 「${k.hanViet}」 (${k.meaning}), gồm ${anatomy.components}.`,
+        readingGuide: `${ch} — ${anatomy.hanViet}${kItem ? ` (${kItem.meaning})` : ""}`,
+        coreReason: `Chữ 「${ch}」 (${anatomy.hanViet}) phân biệt rõ nhờ bộ thủ: ${anatomy.components}.`,
         optionAnalyses: options.map((opt, idx) => {
-          if (idx === correctIndex) {
-            return { option: opt, isCorrect: true, reason: `Đúng Hán Việt và nghĩa của 「${k.char}」.` };
-          }
-          const other = kanjiByHvDesc.get(opt);
+          const an = getBookWordKanjiAnatomy(opt, undefined, lessonKanji)[0];
+          const ki = kanjiItemMap.get(opt);
           return {
             option: opt,
-            isCorrect: false,
-            reason: other
-              ? `Đây là Hán Việt & nghĩa của chữ 「${other.char}」, không phải 「${k.char}」.`
-              : `Không phải nghĩa của 「${k.char}」.`,
+            isCorrect: idx === correctIndex,
+            reading: an?.hanViet,
+            reason: !an
+              ? `Không phải chữ 「${ch}」.`
+              : idx === correctIndex
+                ? `ĐÚNG — ${an.components}. ${an.mnemonic}`
+                : `Loại vì chữ này là ${an.hanViet}${ki ? ` (${ki.meaning})` : ""}: ${an.components}.`,
           };
         }),
       },
     });
   }
 
-  // 4B. Tricky: Bẫy âm On / âm Kun / Hán Việt chữ na ná cho MỖI chữ Kanji của bài
-  seededShuffle(lessonKanji, rng).forEach((k, idx) => {
-    onCounter += 1;
-    const anatomy = getBookWordKanjiAnatomy(k.char, k.meaning, lessonKanji)[0];
-    const hasOn = k.onyomi.length > 0;
-    const hasKun = k.kunyomi.length > 0;
-
-    if (idx % 2 === 0 && hasOn) {
-      const targetOn = k.onyomi[0];
-      const hira = targetOn.replace(/[\u30a1-\u30f6]/g, (c) =>
-        String.fromCharCode(c.charCodeAt(0) - 0x60)
-      );
-      const kataTraps = generatePhoneticTraps(hira, rng)
-        .map((h) => h.replace(/[\u3041-\u3096]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60)))
-        .filter((o) => !k.onyomi.includes(o));
-      const { options, correctIndex } = buildShuffledOptions(
-        targetOn,
-        [...kataTraps, ...seededShuffle(allOnyomi.filter((o) => !k.onyomi.includes(o)), rng)],
-        rng
-      );
-      const sampleComp = k.compounds[0];
-
-      bank.push({
-        id: `${cacheKey}-on-${onCounter}`,
-        type: "onyomi_meaning",
-        typeLabel: KANJI_QUESTION_TYPE_META.onyomi_meaning.label,
-        badge: "⚡ Bẫy âm On (Onyomi)",
-        isTricky: true,
-        trapNote: "Các âm On nhiễu chỉ lệch trường âm hoặc dấu đục — cực dễ nhầm!",
-        prompt: "Chọn âm ON (Onyomi) ĐÚNG của chữ Kanji sau:",
-        heroMain: k.char,
-        options,
-        correctIndex,
-        focusKanjiWord: k.char,
-        explanation: `「${k.char}」(${k.hanViet}) có âm On: ${k.onyomi.join("・")}${
-          hasKun ? ` | âm Kun: ${k.kunyomi.join("・")}` : ""
-        }.`,
-        explanationDetail: {
-          readingGuide: `${k.char} (${k.hanViet}) → On: ${k.onyomi.join("・")}${
-            sampleComp ? ` (VD: ${sampleComp.word}・${sampleComp.reading} = ${sampleComp.meaning})` : ""
-          }`,
-          coreReason: `Âm On chuẩn của 「${k.char}」 (${k.hanViet}) là 「${k.onyomi.join("・")}」.`,
-          optionAnalyses: options.map((opt, optIdx) => {
-            if (optIdx === correctIndex) {
-              return { option: opt, isCorrect: true, reason: `Âm On chính xác của chữ 「${k.char}」.` };
-            }
-            const optHira = opt.replace(/[\u30a1-\u30f6]/g, (c) =>
-              String.fromCharCode(c.charCodeAt(0) - 0x60)
-            );
-            return {
-              option: opt,
-              isCorrect: false,
-              reason: diagnosePhoneticTrapError(hira, optHira),
-            };
-          }),
-        },
-      });
-    } else if (hasKun) {
-      const targetKun = k.kunyomi[0];
-      const cleanKun = targetKun.replace(/[()]/g, "");
-      const validKunSet = new Set(k.kunyomi.map((x) => x.replace(/[()]/g, "")));
-      const kunTraps = generatePhoneticTraps(cleanKun, rng).filter((x) => !validKunSet.has(x));
-      const { options, correctIndex } = buildShuffledOptions(
-        cleanKun,
-        [
-          ...kunTraps,
-          ...seededShuffle(
-            allKunyomi.map((x) => x.replace(/[()]/g, "")).filter((x) => !validKunSet.has(x)),
-            rng
-          ),
-        ],
-        rng
-      );
-
-      bank.push({
-        id: `${cacheKey}-on-${onCounter}`,
-        type: "onyomi_meaning",
-        typeLabel: KANJI_QUESTION_TYPE_META.onyomi_meaning.label,
-        badge: "⚡ Bẫy âm Kun (Kunyomi)",
-        isTricky: true,
-        trapNote: "Cẩn thận bẫy biến âm và âm đọc thuần Nhật gần giống!",
-        prompt: "Chọn âm KUN (thuần Nhật) ĐÚNG của chữ Kanji sau:",
-        heroMain: k.char,
-        speakText: cleanKun,
-        options,
-        correctIndex,
-        focusKanjiWord: k.char,
-        explanation: `「${k.char}」(${k.hanViet}) đọc âm Kun là 「${k.kunyomi.join("・")}」${
-          hasOn ? ` | âm On: ${k.onyomi.join("・")}` : ""
-        }.`,
-        explanationDetail: {
-          readingGuide: `${k.char} (${k.hanViet}) → Kun: ${k.kunyomi.join("・")}`,
-          coreReason: `Âm thuần Nhật (Kunyomi) của 「${k.char}」 (${k.meaning}) là 「${k.kunyomi.join("・")}」.`,
-          optionAnalyses: options.map((opt, optIdx) =>
-            optIdx === correctIndex
-              ? { option: opt, isCorrect: true, reason: `Âm Kun chính xác của 「${k.char}」.` }
-              : { option: opt, isCorrect: false, reason: diagnosePhoneticTrapError(cleanKun, opt) }
-          ),
-        },
-      });
-    } else {
-      const twins = getLookAlikeKanji(k.char, rng, distractorKanjiChars);
-      const twinDescToChar = new Map<string, string>();
-      const twinDescriptions = twins
-        .map((tw) => {
-          const tk = kanjiItemMap.get(tw);
-          const desc = tk
-            ? `${tk.hanViet} — ${tk.meaning}`
-            : (() => {
-                const ta = getBookWordKanjiAnatomy(tw)[0];
-                return ta && ta.hanViet !== "KANJI" ? `${ta.hanViet} — ${ta.components}` : "";
-              })();
-          if (desc) twinDescToChar.set(desc, tw);
-          return desc;
-        })
-        .filter(Boolean);
-      const correct = `${k.hanViet} — ${k.meaning}`;
-      const { options, correctIndex } = buildShuffledOptions(
-        correct,
-        [...twinDescriptions, ...seededShuffle(fallbackHanVietMeanings.filter((s) => s !== correct), rng)],
-        rng
-      );
-
-      bank.push({
-        id: `${cacheKey}-on-${onCounter}`,
-        type: "onyomi_meaning",
-        typeLabel: KANJI_QUESTION_TYPE_META.onyomi_meaning.label,
-        badge: "⚡ Bẫy Hán Việt chữ na ná",
-        isTricky: true,
-        trapNote: "Đáp án nhiễu lấy từ các chữ Kanji có mặt chữ gần giống!",
-        prompt: "Chọn đúng Hán Việt & Nghĩa của chữ Kanji sau:",
-        heroMain: k.char,
-        options,
-        correctIndex,
-        focusKanjiWord: k.char,
-        explanation: `「${k.char}」 = ${k.hanViet} (${k.meaning}). ${anatomy.components}.`,
-        explanationDetail: {
-          readingGuide: `${k.char} — ${k.hanViet} (${k.meaning})`,
-          coreReason: `Chữ 「${k.char}」 có âm Hán Việt 「${k.hanViet}」 (${k.meaning}), cấu tạo: ${anatomy.components}.`,
-          optionAnalyses: options.map((opt, optIdx) => {
-            if (optIdx === correctIndex) {
-              return { option: opt, isCorrect: true, reason: `Khớp đúng chữ 「${k.char}」.` };
-            }
-            const twinChar = twinDescToChar.get(opt);
-            return {
-              option: opt,
-              isCorrect: false,
-              reason: twinChar
-                ? `Là nghĩa của chữ anh em 「${twinChar}」, không phải 「${k.char}」.`
-                : `Không phải Hán Việt của 「${k.char}」.`,
-            };
-          }),
-        },
-      });
-    }
-  });
-
   KANJI_BANK_CACHE.set(cacheKey, bank);
   return bank;
 }
 
 /**
- * Rút gói câu hỏi Kanji cân bằng theo dạng JLPT & độ khó (mặc định 50% Chuẩn + 50% Bẫy cực gắt).
+ * Rút gói câu hỏi Kanji cân bằng theo dạng JLPT & độ khó — ƯU TIÊN CAO NHẤT 問題2 (Chọn Kanji trong câu) & 問題3 (Điền Kanji vào câu).
  */
 export function drawBalancedKanjiPack(
   bank: KanjiBankQuestion[],
@@ -980,14 +899,23 @@ function drawBalancedKanjiByType(
     );
   }
 
+  // Weighted priority: ~65% 問題2 Chọn Kanji + 問題3 Điền Kanji vào câu tiếng Nhật!
+  const weightedSchedule: KanjiQuestionType[] = [
+    "mondai2_writing",
+    "mondai3_kanji_cloze",
+    "mondai1_reading",
+    "mondai2_writing",
+    "mondai3_kanji_cloze",
+    "lookalike_trap",
+  ];
+
   const drawn: KanjiBankQuestion[] = [];
-  const types = randomShuffle([...ALL_KANJI_QUESTION_TYPES]);
   let cursor = 0;
 
   while (drawn.length < targetSize) {
     let picked = false;
-    for (let step = 0; step < types.length && drawn.length < targetSize; step += 1) {
-      const t = types[(cursor + step) % types.length];
+    for (let step = 0; step < weightedSchedule.length && drawn.length < targetSize; step += 1) {
+      const t = weightedSchedule[(cursor + step) % weightedSchedule.length];
       const b = buckets.get(t);
       if (b && b.length > 0) {
         drawn.push(b.pop()!);

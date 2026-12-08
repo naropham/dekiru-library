@@ -525,7 +525,7 @@ const BANK_CACHE = new Map<string, VocabQuizQuestion[]>();
  * - Tỷ lệ cân bằng ~50% Chuẩn + ~50% Bẫy lắt léo, chống trùng lặp, không ghép câu giả.
  */
 export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-v301`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-v302`;
   const cached = BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -576,12 +576,16 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
   const lookupVocabOpt = (opt: string): VocabItem | undefined =>
     vocabBySurface.get(opt) ?? vocabByDisplay.get(opt) ?? vocabBySurface.get(cleanSurface(opt));
 
-  const lessonKanjiPool = Array.from(
-    new Set([
-      ...lesson.kanji.map((k) => k.char),
-      ...uniqueLessonVocab.flatMap((v) => Array.from(v.kanji).filter((c) => hasKanji(c))),
-    ])
-  );
+  const soCapBook = lesson.bookSlug === "so-trung-cap" ? getBookBySlug("so-cap") : undefined;
+  const taughtKanjiUpToHere = new Set<string>([
+    ...(soCapBook ? soCapBook.lessons.flatMap((l) => l.kanji.map((k) => k.char)) : []),
+    ...(book
+      ? book.lessons
+          .filter((l) => l.lessonNumber <= lesson.lessonNumber)
+          .flatMap((l) => l.kanji.map((k) => k.char))
+      : lesson.kanji.map((k) => k.char)),
+  ]);
+  const lessonKanjiPool = Array.from(new Set(lesson.kanji.map((k) => k.char)));
 
   const seed =
     lesson.lessonNumber * 12547 +
@@ -1036,14 +1040,18 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
     });
   }
 
-  // 2D. Tricky — 問題2 Bẫy tráo mặt chữ Kanji trên từ Kanji của bài (tối đa 18 câu)
-  for (const v of seededShuffle(lessonKanjiVocab, rng).slice(0, 18)) {
+  // 2D. Tricky — 問題2 Bẫy tráo mặt chữ Kanji: CHỈ hỏi viết chữ Hán trên những từ mà TẤT CẢ chữ Hán đã được học tính đến bài này
+  const taughtKanjiVocab = lessonKanjiVocab.filter((v) => {
+    const chars = Array.from(cleanSurface(v.kanji)).filter((ch) => hasKanji(ch));
+    return chars.length > 0 && chars.every((ch) => taughtKanjiUpToHere.has(ch));
+  });
+  for (const v of seededShuffle(taughtKanjiVocab, rng).slice(0, 18)) {
     rdCounter += 1;
     const surf = cleanSurface(v.kanji);
     const cleanKana = cleanReadingBase(v.kana) || v.kana;
     const compoundTraps = generateCompoundKanjiTraps(surf, rng, lessonKanjiPool);
     const fallbackSurfs = seededShuffle(
-      lessonKanjiVocab.filter((o) => cleanSurface(o.kanji) !== surf).map((o) => cleanSurface(o.kanji)),
+      taughtKanjiVocab.filter((o) => cleanSurface(o.kanji) !== surf).map((o) => cleanSurface(o.kanji)),
       rng
     );
     const { options, correctIndex } = buildShuffledOptions(

@@ -532,7 +532,7 @@ const GRAMMAR_BANK_CACHE = new Map<string, GrammarBankQuestion[]>();
  * - Chỉ nạp câu bẫy kinh điển (`CURATED_JLPT_TRAPS`) khi khớp đúng mẫu ngữ pháp đang dạy trong bài này.
  */
 export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-g300`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-g301`;
   const cached = GRAMMAR_BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -650,7 +650,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
   const allMarkersInPool = Array.from(
     new Set([
       ...blankableSentences.map((b) => b.marker),
-      "は", "が", "を", "に", "で", "から", "ので、", "のに、", "ために", "ように",
+      "は", "が", "を", "に", "で", "へ", "と", "から",
     ])
   );
 
@@ -813,12 +813,12 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
     new Set(distractorGrammarPool.map((g) => g.meaning).filter(Boolean))
   );
 
-  // Match curated traps STRICTLY against grammar patterns taught in THIS EXACT LESSON
+  // Match curated traps STRICTLY against grammar patterns taught in THIS EXACT LESSON (NO g.meaning leaks!)
   const lessonGrammarText = lessonGrammar
-    .map((g) => `${g.pattern} ${g.formation} ${g.meaning}`)
-    .join(" ");
+    .map((g) => g.pattern.replace(/[～〜・\s]/g, ""))
+    .join(" | ");
   const matchedCuratedTraps = CURATED_JLPT_TRAPS.filter((trap) =>
-    trap.matchKeywords.some((kw) => lessonGrammarText.includes(kw))
+    trap.matchKeywords.some((kw) => lessonGrammarText.includes(kw.replace(/[～〜・\s]/g, "")))
   );
 
   let conCounter = 0;

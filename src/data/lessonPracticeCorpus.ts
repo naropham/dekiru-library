@@ -197,7 +197,7 @@ export const PRACTICE_FRESH_SENTENCES: Record<string, FreshPracticeSentence> = {
 export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   {
     id: "psyn-1",
-    matchWords: ["治ります", "治る", "病気", "熱"],
+    matchWords: ["治ります", "治る"],
     before: "薬を3日飲んだら、やっと風邪が",
     target: "治りました",
     after: "。",
@@ -208,7 +208,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-2",
-    matchWords: ["調子", "悪い", "気持ちが悪い", "病気"],
+    matchWords: ["調子", "調子が悪い"],
     before: "今朝からちょっと体の",
     target: "調子が悪い",
     after: "んです。",
@@ -219,7 +219,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-3",
-    matchWords: ["お大事に", "病気", "けが", "熱"],
+    matchWords: ["お大事に"],
     before: "風邪をひいた友達に「どうぞ",
     target: "お大事に",
     after: "」と言いました。",
@@ -230,7 +230,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-4",
-    matchWords: ["大丈夫", "けが", "病気"],
+    matchWords: ["大丈夫", "大丈夫な"],
     before: "少し転びましたが、けがはないので",
     target: "大丈夫",
     after: "です。",
@@ -241,7 +241,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-5",
-    matchWords: ["ゆっくり", "休む", "休み", "睡眠"],
+    matchWords: ["ゆっくり"],
     before: "日曜日は仕事がないので、家で",
     target: "ゆっくり",
     after: "休みました。",
@@ -263,7 +263,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-7",
-    matchWords: ["固い", "柔らかい", "歯", "歯医者"],
+    matchWords: ["固い", "硬い"],
     before: "歯が痛いときは、",
     target: "固い",
     after: "ものを食べないほうがいいです。",
@@ -274,7 +274,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-8",
-    matchWords: ["できるだけ", "早く", "運動"],
+    matchWords: ["できるだけ"],
     before: "健康のために、",
     target: "できるだけ",
     after: "階段を使うようにしています。",
@@ -285,7 +285,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-9",
-    matchWords: ["便利", "不便", "近い", "駅"],
+    matchWords: ["便利", "便利な"],
     before: "新しいアパートは駅もスーパーも近くて",
     target: "便利",
     after: "です。",
@@ -296,7 +296,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-10",
-    matchWords: ["上手", "得意", "好き"],
+    matchWords: ["上手", "上手な"],
     before: "リンさんは日本語のスピーチがとても",
     target: "上手",
     after: "ですね。",
@@ -307,7 +307,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-11",
-    matchWords: ["忙しい", "暇", "仕事"],
+    matchWords: ["忙しい"],
     before: "今週は仕事が多くてとても",
     target: "忙しい",
     after: "です。",
@@ -318,7 +318,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-12",
-    matchWords: ["親切", "やさしい", "先輩", "友達"],
+    matchWords: ["親切", "親切な"],
     before: "駅のスタッフはとても",
     target: "親切に",
     after: "乗り換えを教えてくれました。",
@@ -329,7 +329,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-13",
-    matchWords: ["安心", "心配", "安全"],
+    matchWords: ["安心", "安心する", "安心します"],
     before: "家族が無事に着いたと聞いて、",
     target: "安心しました",
     after: "。",
@@ -340,7 +340,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-14",
-    matchWords: ["遅刻", "遅れる", "時間", "電車"],
+    matchWords: ["遅刻", "遅刻する", "遅刻します"],
     before: "寝坊してしまい、授業に",
     target: "遅刻しました",
     after: "。",
@@ -351,7 +351,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-15",
-    matchWords: ["欠席", "出席", "休み", "休む"],
+    matchWords: ["欠席", "欠席する", "欠席します"],
     before: "風邪をひいたので、今日の会議を",
     target: "欠席します",
     after: "。",
@@ -362,7 +362,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-16",
-    matchWords: ["全部", "全員", "半分"],
+    matchWords: ["全部"],
     before: "テーブルの上のお菓子を",
     target: "全部",
     after: "食べてしまいました。",
@@ -373,7 +373,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-17",
-    matchWords: ["残念", "中止", "雨", "台風"],
+    matchWords: ["残念", "残念な"],
     before: "台風で花火大会が中止になって、とても",
     target: "残念",
     after: "です。",
@@ -384,7 +384,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-18",
-    matchWords: ["最初", "初めて", "前"],
+    matchWords: ["最初"],
     before: "日本へ来た",
     target: "最初",
     after: "のころは、電車に乗るのが大変でした。",
@@ -395,7 +395,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-19",
-    matchWords: ["節約", "安い", "お金", "割引"],
+    matchWords: ["節約", "節約する", "節約します"],
     before: "留学費用のために、毎月少しずつお金を",
     target: "節約して",
     after: "います。",
@@ -406,7 +406,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-20",
-    matchWords: ["静か", "にぎやか", "部屋", "図書館"],
+    matchWords: ["静か", "静かな"],
     before: "図書館の3階はとても",
     target: "静か",
     after: "で勉強しやすいです。",
@@ -417,7 +417,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-21",
-    matchWords: ["返事", "質問", "答え", "手紙"],
+    matchWords: ["返事", "返事する"],
     before: "メールを送りましたが、まだ友達から",
     target: "返事",
     after: "が来ません。",
@@ -428,7 +428,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-22",
-    matchWords: ["大切", "大事", "家族", "友達"],
+    matchWords: ["大切", "大切な"],
     before: "高校の先生からもらった辞書を今でも",
     target: "大切",
     after: "に使っています。",
@@ -439,7 +439,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-23",
-    matchWords: ["有名", "人気", "名前", "町"],
+    matchWords: ["有名", "有名な"],
     before: "京都のお寺は世界中の人に",
     target: "知られて",
     after: "います。",
@@ -450,7 +450,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
   },
   {
     id: "psyn-24",
-    matchWords: ["毎日", "毎朝", "習慣", "通う"],
+    matchWords: ["習慣"],
     before: "父は",
     target: "毎日欠かさず",
     after: "ジョギングをしています。",
@@ -467,7 +467,7 @@ export const PRACTICE_FRESH_SYNONYMS: FreshPracticeSynonym[] = [
 export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   {
     id: "pkcmp-1",
-    matchKanji: ["病", "痛"],
+    matchKanji: ["病"],
     before: "季節の変わり目は風邪などの",
     after: "気にかかりやすいです。",
     options: ["病", "痛", "症", "疲"],
@@ -485,7 +485,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-2",
-    matchKanji: ["痛", "病"],
+    matchKanji: ["痛"],
     before: "冷たい水を飲んだら、急に奥歯が",
     after: "くなりました。",
     options: ["痛", "病", "通", "疲"],
@@ -503,7 +503,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-3",
-    matchKanji: ["体", "休"],
+    matchKanji: ["体"],
     before: "野菜と魚をバランスよく食べて、",
     after: "を丈夫に保ちましょう。",
     options: ["体", "休", "本", "木"],
@@ -521,7 +521,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-4",
-    matchKanji: ["薬", "楽"],
+    matchKanji: ["薬"],
     before: "食後にこの",
     after: "を水と一緒に飲んでください。",
     options: ["薬", "楽", "葉", "集"],
@@ -539,7 +539,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-5",
-    matchKanji: ["熱", "暑"],
+    matchKanji: ["熱"],
     before: "今朝は38度以上の高い",
     after: "があるので、学校を休みます。",
     options: ["熱", "暑", "暖", "焼"],
@@ -557,7 +557,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-6",
-    matchKanji: ["院", "完"],
+    matchKanji: ["院"],
     before: "診察を受けるために駅前の病",
     after: "へ行きました。",
     options: ["院", "完", "園", "館"],
@@ -575,7 +575,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-7",
-    matchKanji: ["頭", "題"],
+    matchKanji: ["頭"],
     before: "寝不足のせいで朝から",
     after: "がズキズキ痛みます。",
     options: ["頭", "題", "顔", "願"],
@@ -593,7 +593,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-8",
-    matchKanji: ["目", "日"],
+    matchKanji: ["目"],
     before: "画面を長く見すぎて",
     after: "がとても疲れてしまいました。",
     options: ["目", "日", "自", "白"],
@@ -611,7 +611,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-9",
-    matchKanji: ["手", "毛"],
+    matchKanji: ["手"],
     before: "外から帰ったら、すぐ石けんで",
     after: "を洗いましょう。",
     options: ["手", "毛", "午", "牛"],
@@ -629,7 +629,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-10",
-    matchKanji: ["足", "走"],
+    matchKanji: ["足"],
     before: "長い階段を登ったので、",
     after: "が痛くなりました。",
     options: ["足", "走", "定", "正"],
@@ -647,7 +647,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-11",
-    matchKanji: ["待", "持"],
+    matchKanji: ["待"],
     before: "駅の改札の前で友達を15分ほど",
     after: "ちました。",
     options: ["待", "持", "特", "時"],
@@ -665,7 +665,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-12",
-    matchKanji: ["買", "売"],
+    matchKanji: ["買"],
     before: "スーパーで安い野菜をたくさん",
     after: "いました。",
     options: ["買", "売", "員", "貸"],
@@ -683,7 +683,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-13",
-    matchKanji: ["貸", "借"],
+    matchKanji: ["借"],
     before: "図書館で日本語の本を5冊",
     after: "りました。",
     options: ["借", "貸", "昔", "散"],
@@ -701,7 +701,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-14",
-    matchKanji: ["聞", "間"],
+    matchKanji: ["聞"],
     before: "電車の乗り方が分からなくて、駅員さんに",
     after: "きました。",
     options: ["聞", "間", "開", "閉"],
@@ -719,7 +719,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-15",
-    matchKanji: ["銀", "行"],
+    matchKanji: ["銀"],
     before: "アルバイトの給料は毎月25日に",
     after: "行へ振り込まれます。",
     options: ["銀", "眼", "限", "根"],
@@ -737,7 +737,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-16",
-    matchKanji: ["早", "速"],
+    matchKanji: ["速"],
     before: "新幹線はとても",
     after: "いので、東京から大阪まで2時間半で着きます。",
     options: ["速", "早", "遅", "遠"],
@@ -755,7 +755,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-17",
-    matchKanji: ["暖", "暑"],
+    matchKanji: ["暖"],
     before: "4月になって、桜が咲くころには毎日",
     after: "かくなります。",
     options: ["暖", "暑", "寒", "涼"],
@@ -773,7 +773,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-18",
-    matchKanji: ["便", "使"],
+    matchKanji: ["便"],
     before: "駅の近くに引っ越してから、通勤がとても",
     after: "利になりました。",
     options: ["便", "使", "更", "硬"],
@@ -791,7 +791,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-19",
-    matchKanji: ["試", "験"],
+    matchKanji: ["試"],
     before: "来月の日本語の",
     after: "験に合格するため、毎晩復習しています。",
     options: ["試", "話", "語", "説"],
@@ -809,7 +809,7 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
   },
   {
     id: "pkcmp-20",
-    matchKanji: ["親", "新"],
+    matchKanji: ["親"],
     before: "道に迷っていたら、近所の人が",
     after: "切に駅まで案内してくれました。",
     options: ["親", "新", "和", "利"],
@@ -825,6 +825,78 @@ export const PRACTICE_FRESH_KANJI_COMPARISONS: FreshKanjiCompareItem[] = [
       "Sai — 利 (LỢI) dùng trong 便利・利用.",
     ],
   },
+  {
+    id: "pkcmp-21",
+    matchKanji: ["持"],
+    before: "雨が降りそうなので、折り畳み傘を",
+    after: "って出かけました。",
+    options: ["持", "待", "時", "特"],
+    correctIndex: 0,
+    targetWord: "持って",
+    reading: "もって",
+    translationVi: "Vì trời trông sắp mưa nên tôi đã mang theo ô gập ra ngoài.",
+    compareNote: "So sánh cặp 持 (TRÌ = bộ 扌 tay = cầm, mang theo) ≠ 待 (ĐÃI = bộ 彳 bước = chờ đợi) ≠ 時 (THỜI = thời gian).",
+    optionReasons: [
+      "Đúng — 持 (TRÌ, bộ 扌 tay) đọc là もつ → 持って (mang theo).",
+      "Sai — 待 (ĐÃI, bộ 彳) đọc là まつ (chờ đợi), không hợp nghĩa mang ô.",
+      "Sai — 時 (THỜI, bộ 日) chỉ thời gian (時間).",
+      "Sai — 特 (ĐẶC) chỉ sự đặc biệt (特別・特急).",
+    ],
+  },
+  {
+    id: "pkcmp-22",
+    matchKanji: ["使"],
+    before: "このパソコンはとても軽くて",
+    after: "いやすいです。",
+    options: ["使", "便", "更", "働"],
+    correctIndex: 0,
+    targetWord: "使いやすい",
+    reading: "つかいやすい",
+    translationVi: "Chiếc máy tính này rất nhẹ và dễ sử dụng.",
+    compareNote: "So sánh cặp dễ nhầm: 使 (SỬ = 使う sử dụng) ≠ 便 (TIỆN = 便利 tiện lợi).",
+    optionReasons: [
+      "Đúng — 使 (SỬ) đọc là つかう → 使いやすい (dễ dùng).",
+      "Sai — 便 (TIỆN) dùng cho danh từ 便利 (tiện lợi), không chia 便いやすい.",
+      "Sai — 更 (CANH) thiếu bộ 亻 bên trái.",
+      "Sai — 働 (ĐỘNG) là làm việc (働く).",
+    ],
+  },
+  {
+    id: "pkcmp-23",
+    matchKanji: ["売"],
+    before: "駅の中の売店で有名なお弁当を",
+    after: "っています。",
+    options: ["売", "買", "読", "言"],
+    correctIndex: 0,
+    targetWord: "売っています",
+    reading: "うっています",
+    translationVi: "Quầy hàng trong nhà ga đang bán loại cơm hộp rất nổi tiếng.",
+    compareNote: "So sánh 売 (MẠI = bán, 売る) ≠ 買 (MÃI = mua, 買う) ≠ 読 (ĐỘC = đọc, 読む).",
+    optionReasons: [
+      "Đúng — 売 (MẠI) đọc là うる → 売っています (đang bán).",
+      "Sai — 買 (MÃI) là mua (買う), chia 買っています nhưng sai chủ thể quầy hàng bán.",
+      "Sai — 読 (ĐỘC) là đọc (読む), không chia 読っています.",
+      "Sai — 言 (NGÔN) là nói (言う), không phù hợp ngữ cảnh bán cơm hộp.",
+    ],
+  },
+  {
+    id: "pkcmp-24",
+    matchKanji: ["話"],
+    before: "友達とカフェで旅行の思い出を楽しく",
+    after: "しました。",
+    options: ["話", "語", "言", "知"],
+    correctIndex: 0,
+    targetWord: "話しました",
+    reading: "はなしました",
+    translationVi: "Tôi đã vui vẻ trò chuyện với bạn về kỷ niệm du lịch ở quán cà phê.",
+    compareNote: "So sánh bộ Ngôn (言): 話 (THOẠI = 話す nói chuyện) ≠ 語 (NGỮ = ngôn ngữ) ≠ 言 (NGÔN = 言う nói/phát biểu).",
+    optionReasons: [
+      "Đúng — 話 (THOẠI) đọc là はなす → 話しました (đã nói chuyện).",
+      "Sai — 語 (NGỮ) dùng trong 日本語・英語, không chia 語しました.",
+      "Sai — 言 (NGÔN) đọc là いう → 言いました (không chia 言しました).",
+      "Sai — 知 (TRI) đọc là しる (biết), không chia 知しました.",
+    ],
+  },
 ];
 
 // =========================================================================
@@ -834,7 +906,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   // L1–L5
   {
     id: "pgm-1",
-    matchKeywords: ["は", "です", "じゃありません", "も"],
+    matchKeywords: ["N も", "Nも", "～も"],
     before: "兄は大阪の会社員です。姉",
     after: "大阪で働いています。",
     options: ["も", "を", "へ", "か"],
@@ -844,17 +916,17 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-2",
-    matchKeywords: ["の", "N1 の N2"],
-    before: "これは去年の夏休みに京都で撮った旅行",
+    matchKeywords: ["N1 の N2", "N1のN2"],
+    before: "これは旅行",
     after: "写真です。",
     options: ["の", "を", "に", "へ"],
     correctIndex: 0,
-    translationVi: "Đây là bức ảnh du lịch tôi chụp ở Kyoto vào kỳ nghỉ hè năm ngoái.",
+    translationVi: "Đây là bức ảnh du lịch.",
     explanation: "Nối hai danh từ 旅行 và 写真 dùng trợ từ 「の」 (ảnh du lịch).",
   },
   {
     id: "pgm-3",
-    matchKeywords: ["ください", "ここ", "これ"],
+    matchKeywords: ["を [数量] ください", "を[数量]ください", "を[Số lượng]ください", "をください"],
     before: "すみません、その赤いりんごを三つ",
     after: "。",
     options: ["ください", "あります", "います", "します"],
@@ -864,7 +936,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-4",
-    matchKeywords: ["から", "まで", "ます"],
+    matchKeywords: ["から ～まで", "から～まで", "から〜まで"],
     before: "大学の図書館は朝9時",
     after: "夜8時まで開いています。",
     options: ["から", "まで", "で", "を"],
@@ -874,7 +946,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-5",
-    matchKeywords: ["たいです", "ほしい", "ました"],
+    matchKeywords: ["たいです"],
     before: "今度の冬休みに、北海道へ行って雪祭りを",
     after: "です。",
     options: ["見たい", "見るたい", "見てたい", "見たたい"],
@@ -885,7 +957,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   // L6–L10
   {
     id: "pgm-6",
-    matchKeywords: ["どちら", "ほうが", "いちばん", "ませんか"],
+    matchKeywords: ["どちらが", "どちら"],
     before: "コーヒーと紅茶と、",
     after: "が好きですか。",
     options: ["どちら", "どれ", "どこ", "だれ"],
@@ -895,7 +967,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-7",
-    matchKeywords: ["てください", "ています", "ましょうか"],
+    matchKeywords: ["ましょうか"],
     before: "雨が降ってきましたから、駅まで車で",
     after: "か。",
     options: ["送りましょう", "送ってください", "送っています", "送りました"],
@@ -905,7 +977,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-8",
-    matchKeywords: ["あげます", "もらいます", "くれます"],
+    matchKeywords: ["くれます"],
     before: "誕生日に日本人の友達がきれいな浴衣を",
     after: "。",
     options: ["くれました", "あげました", "もらいました", "やりました"],
@@ -915,7 +987,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-9",
-    matchKeywords: ["ことができます", "趣味は", "てから"],
+    matchKeywords: ["てから"],
     before: "手をよく",
     after: "、ご飯を食べましょう。",
     options: ["洗ってから", "洗うから", "洗ってまえに", "洗うてから"],
@@ -925,7 +997,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-10",
-    matchKeywords: ["てもいい", "てはいけません", "なければなりません"],
+    matchKeywords: ["なければなりません"],
     before: "明日は大切な面接があるので、今夜は早く",
     after: "。",
     options: ["寝なければなりません", "寝てはいけません", "寝なくてもいいです", "寝てもいいですか"],
@@ -933,10 +1005,10 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
     translationVi: "Ngày mai có buổi phỏng vấn quan trọng nên tối nay tôi phải đi ngủ sớm.",
     explanation: "Diễn tả nghĩa vụ bắt buộc phải làm: 「Vない (bỏ い) + ければなりません」 → 寝なければなりません.",
   },
-  // L11–L12 (Đặc biệt giàu câu mới cho Bài 12!)
+  // L11–L12
   {
     id: "pgm-11",
-    matchKeywords: ["たり", "なります", "まえに", "あとで"],
+    matchKeywords: ["まえに", "前に"],
     before: "日本へ来る",
     after: "、毎日2時間漢字を練習しました。",
     options: ["まえに", "あとで", "ながら", "ばかり"],
@@ -1017,7 +1089,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-19",
-    matchKeywords: ["と思います", "ると", "と言います"],
+    matchKeywords: ["Vると", "ると"],
     before: "このボタンを押す",
     after: "、温かいお茶が出てきます。",
     options: ["と", "ても", "のに", "ながら"],
@@ -1027,7 +1099,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-20",
-    matchKeywords: ["かもしれません", "でしょう", "たら"],
+    matchKeywords: ["かもしれません"],
     before: "空が暗くなってきたから、夕方から雨が降る",
     after: "。",
     options: ["かもしれません", "はずです", "ことになりました", "つもりです"],
@@ -1037,7 +1109,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-21",
-    matchKeywords: ["可能形", "し、", "得意", "申します"],
+    matchKeywords: ["～し、", "～し～し", "し、"],
     before: "この仕事は時給もいい",
     after: "、家からも近いので応募しました。",
     options: ["し", "のに", "せいで", "ばかり"],
@@ -1047,7 +1119,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-22",
-    matchKeywords: ["すぎる", "やすい", "にくい", "てみる"],
+    matchKeywords: ["やすい", "やすいです"],
     before: "このペンは軽くてとても",
     after: "やすいので、毎日使っています。",
     options: ["書き", "書く", "書いて", "書いた"],
@@ -1057,7 +1129,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-23",
-    matchKeywords: ["ておく", "ておきます", "なら"],
+    matchKeywords: ["ておく", "ておきます"],
     before: "明日の会議で使う資料は、今日のうちにコピー",
     after: "。",
     options: ["しておきます", "してあります", "してしまいます", "してみます"],
@@ -1067,7 +1139,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-24",
-    matchKeywords: ["てしまう", "のに"],
+    matchKeywords: ["～のに", "のに"],
     before: "せっかく傘を持って行った",
     after: "、結局一滴も雨が降らなかった。",
     options: ["のに", "から", "ので", "ために"],
@@ -1077,7 +1149,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-25",
-    matchKeywords: ["尊敬語", "いらっしゃる", "召し上がる", "おっしゃる"],
+    matchKeywords: ["召し上がる", "召し上がります"],
     before: "社長、お茶をご用意いたしましたので、どうぞ",
     after: "。",
     options: ["召し上がってください", "いただいてください", "おっしゃってください", "ご覧ください"],
@@ -1087,7 +1159,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-26",
-    matchKeywords: ["てくださる", "ていただく", "てくれる"],
+    matchKeywords: ["てくださる", "てくださいます"],
     before: "先生が私の履歴書を丁寧にチェック",
     after: "。",
     options: ["してくださいました", "してあげました", "してやりました", "させてくれました"],
@@ -1097,7 +1169,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-27",
-    matchKeywords: ["受身", "によって"],
+    matchKeywords: ["受身"],
     before: "満員電車の中で、後ろの人にカバンを強く",
     after: "。",
     options: ["押されました", "押しました", "押させました", "押せました"],
@@ -1107,7 +1179,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-28",
-    matchKeywords: ["ようになる", "ようにする", "てくる"],
+    matchKeywords: ["ようになる", "ようになります"],
     before: "毎日ラジオを聞いていたら、少しずつニュースが聞き取れる",
     after: "。",
     options: ["ようになりました", "ようにしています", "ことにしました", "ところでした"],
@@ -1127,7 +1199,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
   },
   {
     id: "pgm-30",
-    matchKeywords: ["によると", "ていく", "らしい", "ようだ"],
+    matchKeywords: ["によると"],
     before: "先ほどのニュース",
     after: "、午後は全国的に晴れるそうです。",
     options: ["によると", "によって", "について", "にとって"],
@@ -1143,7 +1215,7 @@ export const PRACTICE_FRESH_GRAMMAR_MCQS: FreshGrammarMcqItem[] = [
 export const PRACTICE_FRESH_GRAMMAR_STARS: FreshGrammarStarItem[] = [
   {
     id: "pstar-1",
-    matchKeywords: ["んです"],
+    matchKeywords: ["てもいい"],
     before: "すみません、朝から",
     after: "帰ってもいいですか。",
     orderedChunks: ["頭が", "痛くて", "熱がある", "ので、早く"],
@@ -1173,7 +1245,7 @@ export const PRACTICE_FRESH_GRAMMAR_STARS: FreshGrammarStarItem[] = [
   },
   {
     id: "pstar-4",
-    matchKeywords: ["んです", "ほうがいい"],
+    matchKeywords: ["ほうがいい"],
     before: "初めて病院へ行くなら、",
     after: "ほうがいいですよ。",
     orderedChunks: ["受付で", "出すために", "保険証を", "持って行った"],
@@ -1183,7 +1255,7 @@ export const PRACTICE_FRESH_GRAMMAR_STARS: FreshGrammarStarItem[] = [
   },
   {
     id: "pstar-5",
-    matchKeywords: ["は", "です", "の"],
+    matchKeywords: ["趣味は", "ことです"],
     before: "私の",
     after: "です。",
     orderedChunks: ["趣味は", "休みの日に", "写真を", "撮ること"],
@@ -1193,17 +1265,17 @@ export const PRACTICE_FRESH_GRAMMAR_STARS: FreshGrammarStarItem[] = [
   },
   {
     id: "pstar-6",
-    matchKeywords: ["から", "まで", "ます"],
+    matchKeywords: ["から ～まで", "から～まで", "から〜まで"],
     before: "毎週",
-    after: "しています。",
+    after: "します。",
     orderedChunks: ["月曜日から", "金曜日まで", "日本語学校で", "勉強"],
     starSlot: 1,
     translationVi: "Mỗi tuần từ thứ Hai đến thứ Sáu tôi đều học ở trường tiếng Nhật.",
-    explanation: "Ghép: 毎週 → 月曜日から → 【★ 金曜日まで】 → 日本語学校で → 勉強 → しています。",
+    explanation: "Ghép: 毎週 → 月曜日から → 【★ 金曜日まで】 → 日本語学校で → 勉強 → します。",
   },
   {
     id: "pstar-7",
-    matchKeywords: ["たいです", "ました"],
+    matchKeywords: ["たいです"],
     before: "今度の休みに",
     after: "です。",
     orderedChunks: ["友達と", "京都の", "古いお寺を", "見に行きたい"],
@@ -1213,17 +1285,17 @@ export const PRACTICE_FRESH_GRAMMAR_STARS: FreshGrammarStarItem[] = [
   },
   {
     id: "pstar-8",
-    matchKeywords: ["どちら", "ほうが", "いちばん"],
+    matchKeywords: ["いちばん"],
     before: "日本の四季の",
     after: "好きです。",
-    orderedChunks: ["中で", "桜が咲く", "春が", "いちばん"],
+    orderedChunks: ["中で", "きれいな", "春が", "いちばん"],
     starSlot: 2,
-    translationVi: "Trong bốn mùa của Nhật Bản, tôi thích nhất mùa xuân hoa anh đào nở.",
-    explanation: "Ghép: 日本の四季の → 中で → 桜が咲く → 【★ 春が】 → いちばん → 好きです。",
+    translationVi: "Trong bốn mùa của Nhật Bản, tôi thích nhất mùa xuân tươi đẹp.",
+    explanation: "Ghép: 日本の四季の → 中で → きれいな → 【★ 春が】 → いちばん → 好きです。",
   },
   {
     id: "pstar-9",
-    matchKeywords: ["ています", "てください"],
+    matchKeywords: ["てある"],
     before: "テーブルの上に",
     after: "ください。",
     orderedChunks: ["置いてある", "冷たいお茶を", "どうぞ", "飲んで"],
@@ -1233,7 +1305,7 @@ export const PRACTICE_FRESH_GRAMMAR_STARS: FreshGrammarStarItem[] = [
   },
   {
     id: "pstar-10",
-    matchKeywords: ["あげます", "もらいます", "くれます"],
+    matchKeywords: ["くれます", "てくれます"],
     before: "誕生日に",
     after: "くれました。",
     orderedChunks: ["大学の", "先輩が", "新しい辞書を", "買って"],
@@ -1243,27 +1315,27 @@ export const PRACTICE_FRESH_GRAMMAR_STARS: FreshGrammarStarItem[] = [
   },
   {
     id: "pstar-11",
-    matchKeywords: ["ことができます", "てから"],
-    before: "図書館のカードを作れば、",
+    matchKeywords: ["ことができます"],
+    before: "図書館のカードがあれば、",
     after: "できます。",
     orderedChunks: ["本を", "一度に", "5冊まで", "借りることが"],
     starSlot: 2,
-    translationVi: "Nếu làm thẻ thư viện thì bạn có thể mượn tối đa 5 quyển sách một lần.",
+    translationVi: "Nếu có thẻ thư viện thì bạn có thể mượn tối đa 5 quyển sách một lần.",
     explanation: "Ghép: 本を → 一度に → 【★ 5冊まで】 → 借りることが → できます。",
   },
   {
     id: "pstar-12",
-    matchKeywords: ["てもいい", "てはいけません", "なければなりません"],
+    matchKeywords: ["てはいけません"],
     before: "美術館の中では、許可なく",
     after: "いけません。",
-    orderedChunks: ["展示されている", "作品の", "写真を", "撮っては"],
+    orderedChunks: ["有名な", "作品の", "写真を", "撮っては"],
     starSlot: 2,
-    translationVi: "Bên trong bảo tàng mỹ thuật, không được chụp ảnh các tác phẩm đang trưng bày khi chưa xin phép.",
-    explanation: "Ghép: 展示されている → 作品の → 【★ 写真を】 → 撮っては → いけません。",
+    translationVi: "Bên trong bảo tàng mỹ thuật, không được chụp ảnh các tác phẩm nổi tiếng khi chưa xin phép.",
+    explanation: "Ghép: 有名な → 作品の → 【★ 写真を】 → 撮っては → いけません。",
   },
   {
     id: "pstar-13",
-    matchKeywords: ["たり", "なります", "まえに", "あとで"],
+    matchKeywords: ["なります", "になります"],
     before: "毎日学校へ通って、だんだん",
     after: "なりました。",
     orderedChunks: ["自分の", "日本語の", "会話が", "上手に"],
@@ -1273,7 +1345,7 @@ export const PRACTICE_FRESH_GRAMMAR_STARS: FreshGrammarStarItem[] = [
   },
   {
     id: "pstar-14",
-    matchKeywords: ["たことがあります", "と思います", "かもしれません"],
+    matchKeywords: ["たことがあります"],
     before: "去年友達と",
     after: "あります。",
     orderedChunks: ["富士山に", "一度だけ", "登った", "ことが"],
@@ -1283,7 +1355,7 @@ export const PRACTICE_FRESH_GRAMMAR_STARS: FreshGrammarStarItem[] = [
   },
   {
     id: "pstar-15",
-    matchKeywords: ["可能形", "し、", "すぎる", "やすい", "ておく", "のに"],
+    matchKeywords: ["～し、", "～し～し", "し、"],
     before: "このアパートは駅にも近いし、",
     after: "とても住みやすいです。",
     orderedChunks: ["部屋の", "日当たりも", "良くて", "静かだし、"],
@@ -1293,7 +1365,7 @@ export const PRACTICE_FRESH_GRAMMAR_STARS: FreshGrammarStarItem[] = [
   },
   {
     id: "pstar-16",
-    matchKeywords: ["尊敬語", "てくださる", "受身", "ようになる", "使役", "によると"],
+    matchKeywords: ["ようになる", "ようになります"],
     before: "毎日ニュースを聞いて、少しずつ",
     after: "なりました。",
     orderedChunks: ["速い", "スピードの", "日本語も", "分かるように"],

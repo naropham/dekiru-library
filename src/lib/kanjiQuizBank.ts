@@ -154,7 +154,7 @@ const KANJI_BANK_CACHE = new Map<string, KanjiBankQuestion[]>();
  * - 100% chữ & từ thuộc ĐÚNG bài học hiện tại (KHÔNG trộn N3, KHÔNG trộn bài khác, KHÔNG lộ gợi ý).
  */
 export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-k400`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-k401`;
   const cached = KANJI_BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -282,13 +282,31 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
     });
   };
 
+  const lessonKanjiCharSet = new Set(lessonKanji.map((k) => k.char));
+  const soCapBook = lesson.bookSlug === "so-trung-cap" ? getBookBySlug("so-cap") : undefined;
+  const taughtKanjiSet = new Set([
+    ...lessonKanjiCharSet,
+    ...earlierLessonsKanji.map((k) => k.char),
+    ...(soCapBook ? soCapBook.lessons.flatMap((l) => l.kanji.map((k) => k.char)) : []),
+  ]);
+
   for (const k of lessonKanji) {
     for (const c of k.compounds) {
       addWordSeed(c.word, c.reading, c.meaning);
     }
   }
+  // CHỈ thêm từ vựng của bài vào kho Kanji nếu từ đó THỰC SỰ chứa chữ Hán của `lesson.kanji` bài này
+  // và không chứa chữ Hán vượt cấp chưa học!
   for (const v of lessonVocab) {
-    addWordSeed(v.kanji, v.kana, v.meaning);
+    const cleaned = cleanSurface(v.kanji);
+    const chars = Array.from(cleaned).filter((ch) => /[\u4e00-\u9faf]/.test(ch));
+    if (
+      chars.length > 0 &&
+      chars.some((ch) => lessonKanjiCharSet.has(ch)) &&
+      chars.every((ch) => taughtKanjiSet.has(ch))
+    ) {
+      addWordSeed(v.kanji, v.kana, v.meaning);
+    }
   }
 
   const lessonWordSeeds = Array.from(wordSeedMap.values());

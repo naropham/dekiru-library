@@ -1,4 +1,5 @@
 import type { LessonData } from "@/types/dekiru";
+import { getBookBySlug } from "@/data/books";
 import { getLessonDokkaiList, type DokkaiPassage } from "@/data/dokkai";
 import {
   PRACTICE_FRESH_GRAMMAR_MCQS,
@@ -165,6 +166,7 @@ function cleanSurface(raw: string): string {
     .replace(/\([^)]*\)/g, "")
     .replace(/［[^］]*］/g, "")
     .replace(/\[[^\]]*\]/g, "")
+    .replace(/・(します|する)$/g, "")
     .replace(/^[～〜]+|[～〜]+$/g, "")
     .trim();
 }
@@ -259,16 +261,29 @@ function extractDokkaiSentences(passages: DokkaiPassage[]): DokkaiSentenceEntry[
   return out;
 }
 
-/** Gom tất cả từ vựng + từ ghép Kanji + glossary Dokkai thuộc DUY NHẤT bài học này */
-function collectLessonWords(lesson: LessonData, passages: DokkaiPassage[]): LessonWordEntry[] {
-  const map = new Map<string, LessonWordEntry>();
+/**
+ * Gom 2 kho tách biệt NGHIÊM NGẶT thuộc DUY NHẤT bài học hiện tại (KHÔNG kéo glossary Dokkai):
+ * - strictLessonVocab: 100% từ bảng `lesson.vocab` (dùng cho Phần 4 & Phần 5 Từ vựng).
+ * - strictLessonKanjiWords: CHỈ gồm từ ghép trong `lesson.kanji.compounds` và từ trong `lesson.vocab`
+ *   có chứa ít nhất 1 chữ Hán thuộc `lesson.kanji` (và mọi chữ Hán đều đã học tính đến bài này).
+ */
+function collectStrictLessonPools(
+  lesson: LessonData,
+  taughtKanjiUpToHere: Set<string>
+): {
+  strictLessonVocab: LessonWordEntry[];
+  strictLessonKanjiWords: LessonWordEntry[];
+} {
+  const strictLessonKanjiSet = new Set(lesson.kanji.map((k) => k.char));
+  const vocabMap = new Map<string, LessonWordEntry>();
+  const kanjiWordMap = new Map<string, LessonWordEntry & { allKanjiTaught: boolean }>();
 
-  const register = (rawWord: string, rawReading: string, meaning: string) => {
+  const registerVocab = (rawWord: string, rawReading: string, meaning: string) => {
     const word = cleanSurface(rawWord);
     const reading = cleanReadingBase(rawReading);
     if (!word || !reading || word.length > 14 || reading.length > 16) return;
-    if (map.has(word)) return;
-    map.set(word, {
+    if (vocabMap.has(word)) return;
+    vocabMap.set(word, {
       word,
       reading,
       meaning: meaning.trim(),
@@ -277,27 +292,59 @@ function collectLessonWords(lesson: LessonData, passages: DokkaiPassage[]): Less
     });
   };
 
-  // 1. Từ vựng chính thức của bài
+  const registerKanjiWord = (
+    rawWord: string,
+    rawReading: string,
+    meaning: string,
+    requireAllTaught: boolean
+  ) => {
+    const word = cleanSurface(rawWord);
+    const reading = cleanReadingBase(rawReading);
+    if (!word || !reading || word.length > 14 || reading.length > 16) return;
+    if (!hasKanji(word) || KANA_ONLY_RE.test(word)) return;
+    const kanjiChars = Array.from(word).filter((ch) => CJK_RE.test(ch));
+    if (kanjiChars.length === 0) return;
+    // BẮT BUỘC phải chứa ít nhất 1 chữ Hán thuộc chính `lesson.kanji` của bài này
+    if (!kanjiChars.some((ch) => strictLessonKanjiSet.has(ch))) return;
+    const allKanjiTaught = kanjiChars.every((ch) => taughtKanjiUpToHere.has(ch));
+    if (requireAllTaught && !allKanjiTaught) return;
+    if (kanjiWordMap.has(word)) return;
+    kanjiWordMap.set(word, {
+      word,
+      reading,
+      meaning: meaning.trim(),
+      morphKind: detectMorphKind(word, reading),
+      hasKanji: true,
+      allKanjiTaught,
+    });
+  };
+
+  // 1. Từ vựng chính thức của bài (`lesson.vocab`)
   for (const v of lesson.vocab) {
     const surface = v.kanji ? cleanSurface(v.kanji) : cleanSurface(v.kana);
-    register(surface, v.kana, v.meaning);
+    registerVocab(surface, v.kana, v.meaning);
+    // Chỉ cho vào kho Kanji nếu từ thực sự chứa Kanji của bài VÀ không chứa chữ Hán vượt cấp
+    if (v.kanji) {
+      registerKanjiWord(v.kanji, v.kana, v.meaning, true);
+    }
   }
 
-  // 2. Từ ghép trong bảng Kanji của bài
+  // 2. Từ ghép trong bảng Kanji chính thức của bài (`lesson.kanji.compounds`)
   for (const k of lesson.kanji) {
     for (const ex of k.compounds) {
-      register(ex.word, ex.reading, ex.meaning);
+      registerKanjiWord(ex.word, ex.reading, ex.meaning, false);
     }
   }
 
-  // 3. Từ vựng trong glossary của 2 bài đọc hiểu thuộc chính bài học này
-  for (const p of passages) {
-    for (const g of p.glossary) {
-      register(g.surface, g.reading, g.meaning);
-    }
-  }
+  // Ưu tiên từ có 100% chữ Hán đã học lên đầu
+  const strictLessonKanjiWords = Array.from(kanjiWordMap.values())
+    .sort((a, b) => Number(b.allKanjiTaught) - Number(a.allKanjiTaught))
+    .map(({ allKanjiTaught: _unused, ...entry }) => entry);
 
-  return Array.from(map.values());
+  return {
+    strictLessonVocab: Array.from(vocabMap.values()),
+    strictLessonKanjiWords,
+  };
 }
 
 /** Bảng đồng nghĩa tiếng Nhật chuẩn JLPT 問題4 dùng bổ trợ khi bài học cần thêm câu 問題4 */
@@ -369,66 +416,83 @@ const FRESH_JP_SYNONYM_MAP: Record<
   成功: { correct: "うまくいくこと", distractors: ["しっぱいすること", "まちがえること", "あきらめること"], note: "「成功（せいこう）」＝ thành công, đạt được kết quả tốt." },
 };
 
-/** Danh sách mẫu ngữ pháp hay gặp trong các bài đọc hiểu để trích câu Ngữ pháp 問題1 khi cần bổ sung */
+/** Danh sách mẫu ngữ pháp hay gặp trong các bài đọc hiểu để trích câu Ngữ pháp 問題1 — CHỈ kích hoạt khi khớp đúng `lesson.grammar.pattern` của bài */
 const DOKKAI_GRAMMAR_TARGETS: Array<{
   pattern: string;
+  lessonKeywords: string[];
   distractors: [string, string, string];
   note: string;
 }> = [
-  { pattern: "なければなりません", distractors: ["なくてもいいです", "てはいけません", "ことができます"], note: "「〜なければなりません」diễn tả nghĩa vụ bắt buộc phải làm." },
-  { pattern: "なくてもいいです", distractors: ["なければなりません", "てはいけません", "たことがあります"], note: "「〜なくてもいいです」＝ không cần phải làm cũng được." },
-  { pattern: "てはいけません", distractors: ["てもいいです", "なくてもいいです", "たほうがいいです"], note: "「〜てはいけません」diễn tả sự cấm đoán (không được phép làm)." },
-  { pattern: "てもいいです", distractors: ["てはいけません", "なければなりません", "てしまいます"], note: "「〜てもいいです」diễn tả sự cho phép (có thể / được phép làm)." },
-  { pattern: "ことができます", distractors: ["ことがあります", "てはいけません", "なければなりません"], note: "「Vる＋ことができます」diễn tả năng lực hoặc khả năng thực hiện." },
-  { pattern: "たことがあります", distractors: ["ことができます", "たほうがいいです", "つもりです"], note: "「Vた＋ことがあります」diễn tả kinh nghiệm đã từng làm gì." },
-  { pattern: "たほうがいいです", distractors: ["てはいけません", "ことができます", "かもしれません"], note: "「Vた＋ほうがいいです」dùng để đưa ra lời khuyên nên làm gì." },
-  { pattern: "ようにしています", distractors: ["ようになりました", "てしまいました", "ておきます"], note: "「〜ようにしています」diễn tả thói quen cố gắng duy trì hàng ngày." },
-  { pattern: "ようになりました", distractors: ["ようにしています", "ておきました", "てみました"], note: "「〜ようになりました」diễn tả sự biến đổi trạng thái / năng lực (đã trở nên có thể)." },
-  { pattern: "てしまいます", distractors: ["ておきます", "てみます", "てあります"], note: "「〜てしまいます」diễn tả hành động hoàn tất hoàn toàn hoặc sự tiếc nuối." },
-  { pattern: "てしまいました", distractors: ["ておきました", "てみました", "てありました"], note: "「〜てしまいました」diễn tả việc lỡ xảy ra đáng tiếc hoặc đã xong hẳn." },
-  { pattern: "ておきます", distractors: ["てしまいます", "てみます", "てあります"], note: "「〜ておきます」diễn tả việc chuẩn bị sẵn trước một việc gì đó." },
-  { pattern: "ておきました", distractors: ["てしまいました", "てみました", "てありました"], note: "「〜ておきました」＝ đã làm sẵn từ trước để chuẩn bị." },
-  { pattern: "てみます", distractors: ["ておきます", "てしまいます", "てあります"], note: "「〜てみます」＝ làm thử xem sao." },
-  { pattern: "てみました", distractors: ["ておきました", "てしまいました", "てありました"], note: "「〜てみました」＝ đã thử làm xem sao." },
-  { pattern: "かもしれません", distractors: ["はずです", "つもりです", "ながら"], note: "「〜かもしれません」diễn tả suy đoán có khả năng xảy ra (có lẽ)." },
-  { pattern: "はずです", distractors: ["かもしれません", "ながら", "ように"], note: "「〜はずです」diễn tả sự suy đoán chắc chắn có cơ sở (chắc chắn là)." },
-  { pattern: "つもりです", distractors: ["かもしれません", "はずです", "そうです"], note: "「Vる＋つもりです」diễn tả dự định đã quyết tâm làm." },
-  { pattern: "と思います", distractors: ["と言います", "となります", "とします"], note: "「〜と思います」dùng để nêu ý kiến / suy nghĩ của bản thân." },
-  { pattern: "ために", distractors: ["のに", "ながら", "ので"], note: "「〜ために」diễn tả mục đích (để làm gì) hoặc nguyên nhân." },
-  { pattern: "ように", distractors: ["のに", "ながら", "ので"], note: "「〜ように」diễn tả mục tiêu trạng thái (sao cho / để có thể)." },
-  { pattern: "ながら", distractors: ["ので", "のに", "たら"], note: "「Vます＋ながら」diễn tả 2 hành động làm song song cùng lúc." },
-  { pattern: "によって", distractors: ["について", "にとって", "として"], note: "「〜によって」＝ tùy theo / nhờ vào / bởi." },
-  { pattern: "について", distractors: ["にとって", "によって", "として"], note: "「〜について」＝ về chủ đề / liên quan tới." },
-  { pattern: "によると", distractors: ["について", "によって", "として"], note: "「〜によると」＝ theo nguồn tin từ..." },
-  { pattern: "にとって", distractors: ["について", "によって", "によると"], note: "「〜にとって」＝ đối với (lập trường của ai đó)." },
-  { pattern: "ので、", distractors: ["のに、", "ながら、", "たり、"], note: "「〜ので、」nối nguyên nhân – kết quả tự nhiên, lịch sự." },
-  { pattern: "のに、", distractors: ["ので、", "から、", "ながら、"], note: "「〜のに、」diễn tả sự tương phản trái với kỳ vọng (mặc dù... vậy mà)." },
-  { pattern: "から、", distractors: ["のに、", "ながら、", "ても、"], note: "「〜から、」nêu lý do, nguyên nhân cho vế sau." },
-  { pattern: "ても、", distractors: ["ので、", "から、", "ながら、"], note: "「〜ても、」diễn tả giả định nhượng bộ (dù... đi nữa cũng)." },
-  { pattern: "たら、", distractors: ["のに、", "ながら、", "ても、"], note: "「〜たら、」diễn tả điều kiện giả định hoặc mốc sau khi hoàn thành (nếu / hễ... thì)." },
-  { pattern: "なら、", distractors: ["のに、", "ても、", "ながら、"], note: "「〜なら、」đưa ra điều kiện hoặc lời khuyên dựa trên chủ đề người kia nhắc tới." },
-  { pattern: "ています", distractors: ["ておきます", "てみます", "てしまいます"], note: "「〜ています」diễn tả trạng thái đang diễn ra hoặc thói quen duy trì." },
-  { pattern: "ていました", distractors: ["ておきました", "てみました", "てしまいました"], note: "「〜ていました」diễn tả trạng thái đang diễn ra trong quá khứ." },
-  { pattern: "てくれました", distractors: ["てあげました", "てもらいました", "ておきました"], note: "「〜てくれました」＝ ai đó đã làm giúp cho mình (chủ ngữ là người làm)." },
-  { pattern: "てもらいました", distractors: ["てあげました", "てくれました", "ておきました"], note: "「〜てもらいました」＝ mình nhận được việc ai đó làm giúp." },
-  { pattern: "てあげました", distractors: ["てくれました", "てもらいました", "てしまいました"], note: "「〜てあげました」＝ mình đã làm giúp cho ai đó." },
-  { pattern: "てから、", distractors: ["ながら、", "のに、", "ても、"], note: "「Vて＋から、」diễn tả trình tự thời gian (sau khi làm A rồi mới làm B)." },
-  { pattern: "前に、", distractors: ["あとで、", "ながら、", "のに、"], note: "「〜前に、」diễn tả thời điểm trước khi thực hiện hành động." },
-  { pattern: "あとで、", distractors: ["前に、", "ながら、", "のに、"], note: "「〜あとで、」diễn tả thời điểm sau khi hoàn thành hành động." },
-  { pattern: "たり、", distractors: ["ので、", "のに、", "から、"], note: "「〜たり、〜たりします」liệt kê các hành động tiêu biểu." },
-  { pattern: "そうです", distractors: ["つもりです", "はずです", "ながら"], note: "「〜そうです」diễn tả phỏng đoán qua vẻ ngoài hoặc truyền đạt lại thông tin." },
-  { pattern: "みたいです", distractors: ["つもりです", "ながら", "ので"], note: "「〜みたいです」diễn tả sự phỏng đoán hoặc ví von (trông có vẻ như)." },
-  { pattern: "やすいです", distractors: ["すぎます", "つもりです", "はずです"], note: "「Vます＋やすいです」＝ dễ làm gì đó." },
-  { pattern: "にくいです", distractors: ["すぎます", "つもりです", "はずです"], note: "「Vます＋にくいです」＝ khó làm gì đó." },
-  { pattern: "すぎます", distractors: ["やすいです", "にくいです", "つもりです"], note: "「〜すぎます」＝ quá mức cho phép." },
-  { pattern: "ませんか。", distractors: ["ましょうか。", "ています。", "ませんでした。"], note: "「〜ませんか。」dùng để rủ rê lịch sự (bạn có muốn cùng... không?)." },
-  { pattern: "ましょう。", distractors: ["ません。", "ましたか。", "ませんでした。"], note: "「〜ましょう。」dùng để đề nghị cùng làm gì đó." },
-  { pattern: "ください。", distractors: ["ませんでした。", "ましょうか。", "ことがあります。"], note: "「Vて＋ください。」dùng để yêu cầu / hướng dẫn lịch sự." },
-  { pattern: "たいです。", distractors: ["ています。", "てみます。", "てください。"], note: "「Vます＋たいです。」diễn tả mong muốn của bản thân." },
-  { pattern: "ではありません", distractors: ["です", "でした", "ですか"], note: "「〜ではありません」là dạng phủ định lịch sự của 「〜です」." },
-  { pattern: "じゃありません", distractors: ["です", "でした", "でしょうか"], note: "「〜じゃありません」là dạng phủ định lịch sự trong giao tiếp hằng ngày." },
-  { pattern: "でした。", distractors: ["です。", "ではありません。", "ましょう。"], note: "「〜でした。」diễn tả thì quá khứ khẳng định của danh từ / tính từ đuôi な." },
+  { pattern: "なければなりません", lessonKeywords: ["なければなりません", "なければならない"], distractors: ["なくてもいいです", "てはいけません", "てもいいです"], note: "「〜なければなりません」diễn tả nghĩa vụ bắt buộc phải làm." },
+  { pattern: "なくてもいいです", lessonKeywords: ["なくてもいい"], distractors: ["なければなりません", "てはいけません", "てもいいです"], note: "「〜なくてもいいです」＝ không cần phải làm cũng được." },
+  { pattern: "てはいけません", lessonKeywords: ["てはいけません", "てはいけない"], distractors: ["てもいいです", "てください", "ています"], note: "「〜てはいけません」diễn tả sự cấm đoán (không được phép làm)." },
+  { pattern: "てもいいです", lessonKeywords: ["てもいい"], distractors: ["てはいけません", "てください", "ています"], note: "「〜てもいいです」diễn tả sự cho phép (có thể / được phép làm)." },
+  { pattern: "ことができます", lessonKeywords: ["ことができます", "ことができる"], distractors: ["ことがあります", "てください", "ています"], note: "「Vる＋ことができます」diễn tả năng lực hoặc khả năng thực hiện." },
+  { pattern: "たことがあります", lessonKeywords: ["たことがあります", "たことがある"], distractors: ["ことができます", "てはいけません", "ています"], note: "「Vた＋ことがあります」diễn tả kinh nghiệm đã từng làm gì." },
+  { pattern: "たほうがいいです", lessonKeywords: ["たほうがいい"], distractors: ["てはいけません", "ことができます", "てもいいです"], note: "「Vた＋ほうがいいです」dùng để đưa ra lời khuyên nên làm gì." },
+  { pattern: "ようにしています", lessonKeywords: ["ようにしています", "ようにする"], distractors: ["ようになりました", "てしまいました", "ておきます"], note: "「〜ようにしています」diễn tả thói quen cố gắng duy trì hàng ngày." },
+  { pattern: "ようになりました", lessonKeywords: ["ようになりました", "ようになる"], distractors: ["ようにしています", "ておきました", "てみました"], note: "「〜ようになりました」diễn tả sự biến đổi trạng thái / năng lực (đã trở nên có thể)." },
+  { pattern: "てしまいます", lessonKeywords: ["てしまいます", "てしまう"], distractors: ["ておきます", "てみます", "てあります"], note: "「〜てしまいます」diễn tả hành động hoàn tất hoàn toàn hoặc sự tiếc nuối." },
+  { pattern: "てしまいました", lessonKeywords: ["てしまいます", "てしまう"], distractors: ["ておきました", "てみました", "てありました"], note: "「〜てしまいました」diễn tả việc lỡ xảy ra đáng tiếc hoặc đã xong hẳn." },
+  { pattern: "ておきます", lessonKeywords: ["ておきます", "ておく"], distractors: ["てしまいます", "てみます", "てあります"], note: "「〜ておきます」diễn tả việc chuẩn bị sẵn trước một việc gì đó." },
+  { pattern: "ておきました", lessonKeywords: ["ておきます", "ておく"], distractors: ["てしまいました", "てみました", "てありました"], note: "「〜ておきました」＝ đã làm sẵn từ trước để chuẩn bị." },
+  { pattern: "てみます", lessonKeywords: ["てみます", "てみる"], distractors: ["ておきます", "てしまいます", "てあります"], note: "「〜てみます」＝ làm thử xem sao." },
+  { pattern: "てみました", lessonKeywords: ["てみます", "てみる"], distractors: ["ておきました", "てしまいました", "てありました"], note: "「〜てみました」＝ đã thử làm xem sao." },
+  { pattern: "かもしれません", lessonKeywords: ["かもしれません", "かもしれない"], distractors: ["はずです", "つもりです", "でしょう"], note: "「〜かもしれません」diễn tả suy đoán có khả năng xảy ra (có lẽ)." },
+  { pattern: "はずです", lessonKeywords: ["はずです", "はずだ"], distractors: ["かもしれません", "つもりです", "そうです"], note: "「〜はずです」diễn tả sự suy đoán chắc chắn có cơ sở (chắc chắn là)." },
+  { pattern: "つもりです", lessonKeywords: ["つもりです", "つもり"], distractors: ["かもしれません", "はずです", "そうです"], note: "「Vる＋つもりです」diễn tả dự định đã quyết tâm làm." },
+  { pattern: "と思います", lessonKeywords: ["と思います", "と思う"], distractors: ["と言います", "となります", "とします"], note: "「〜と思います」dùng để nêu ý kiến / suy nghĩ của bản thân." },
+  { pattern: "ために", lessonKeywords: ["ために"], distractors: ["のに", "ながら", "ので"], note: "「〜ために」diễn tả mục đích (để làm gì) hoặc nguyên nhân." },
+  { pattern: "ように", lessonKeywords: ["ように"], distractors: ["のに", "ながら", "ので"], note: "「〜ように」diễn tả mục tiêu trạng thái (sao cho / để có thể)." },
+  { pattern: "ながら", lessonKeywords: ["ながら"], distractors: ["ので", "のに", "たら"], note: "「Vます＋ながら」diễn tả 2 hành động làm song song cùng lúc." },
+  { pattern: "によって", lessonKeywords: ["によって"], distractors: ["について", "にとって", "として"], note: "「〜によって」＝ tùy theo / nhờ vào / bởi." },
+  { pattern: "について", lessonKeywords: ["について"], distractors: ["にとって", "によって", "として"], note: "「〜について」＝ về chủ đề / liên quan tới." },
+  { pattern: "によると", lessonKeywords: ["によると"], distractors: ["について", "によって", "として"], note: "「〜によると」＝ theo nguồn tin từ..." },
+  { pattern: "にとって", lessonKeywords: ["にとって"], distractors: ["について", "によって", "によると"], note: "「〜にとって」＝ đối với (lập trường của ai đó)." },
+  { pattern: "ので、", lessonKeywords: ["ので"], distractors: ["のに、", "ながら、", "たり、"], note: "「〜ので、」nối nguyên nhân – kết quả tự nhiên, lịch sự." },
+  { pattern: "のに、", lessonKeywords: ["のに"], distractors: ["ので、", "から、", "ながら、"], note: "「〜のに、」diễn tả sự tương phản trái với kỳ vọng (mặc dù... vậy mà)." },
+  { pattern: "から、", lessonKeywords: ["から"], distractors: ["が、", "と、", "や、"], note: "「〜から、」nêu lý do, nguyên nhân cho vế sau." },
+  { pattern: "ても、", lessonKeywords: ["ても"], distractors: ["ので、", "から、", "たら、"], note: "「〜ても、」diễn tả giả định nhượng bộ (dù... đi nữa cũng)." },
+  { pattern: "たら、", lessonKeywords: ["たら"], distractors: ["のに、", "ながら、", "ても、"], note: "「〜たら、」diễn tả điều kiện giả định hoặc mốc sau khi hoàn thành (nếu / hễ... thì)." },
+  { pattern: "なら、", lessonKeywords: ["なら"], distractors: ["のに、", "ても、", "ながら、"], note: "「〜なら、」đưa ra điều kiện hoặc lời khuyên dựa trên chủ đề người kia nhắc tới." },
+  { pattern: "ています", lessonKeywords: ["ています", "ている"], distractors: ["ていません", "ました", "ません"], note: "「〜ています」diễn tả trạng thái đang diễn ra hoặc thói quen duy trì." },
+  { pattern: "ていました", lessonKeywords: ["ています", "ている"], distractors: ["ていませんでした", "ています", "ませんでした"], note: "「〜ていました」diễn tả trạng thái đang diễn ra trong quá khứ." },
+  { pattern: "てくれました", lessonKeywords: ["てくれます", "てくれる"], distractors: ["てあげました", "てもらいました", "ておきました"], note: "「〜てくれました」＝ ai đó đã làm giúp cho mình (chủ ngữ là người làm)." },
+  { pattern: "てもらいました", lessonKeywords: ["てもらいます", "てもらう"], distractors: ["てあげました", "てくれました", "ておきました"], note: "「〜てもらいました」＝ mình nhận được việc ai đó làm giúp." },
+  { pattern: "てあげました", lessonKeywords: ["てあげます", "てあげる"], distractors: ["てくれました", "てもらいました", "てしまいました"], note: "「〜てあげました」＝ mình đã làm giúp cho ai đó." },
+  { pattern: "てから、", lessonKeywords: ["てから"], distractors: ["て、", "から、", "と、"], note: "「Vて＋から、」diễn tả trình tự thời gian (sau khi làm A rồi mới làm B)." },
+  { pattern: "前に、", lessonKeywords: ["前に", "まえに"], distractors: ["あとで、", "から、", "まで、"], note: "「〜前に、」diễn tả thời điểm trước khi thực hiện hành động." },
+  { pattern: "あとで、", lessonKeywords: ["あとで", "後で"], distractors: ["前に、", "から、", "まで、"], note: "「〜あとで、」diễn tả thời điểm sau khi hoàn thành hành động." },
+  { pattern: "たり、", lessonKeywords: ["たり"], distractors: ["て、", "から、", "と、"], note: "「〜たり、〜たりします」liệt kê các hành động tiêu biểu." },
+  { pattern: "そうです", lessonKeywords: ["そうです", "そうだ"], distractors: ["つもりです", "はずです", "ながら"], note: "「〜そうです」diễn tả phỏng đoán qua vẻ ngoài hoặc truyền đạt lại thông tin." },
+  { pattern: "みたいです", lessonKeywords: ["みたいです", "みたいだ"], distractors: ["つもりです", "はずです", "そうです"], note: "「〜みたいです」diễn tả sự phỏng đoán hoặc ví von (trông có vẻ như)." },
+  { pattern: "やすいです", lessonKeywords: ["やすい"], distractors: ["にくいです", "すぎます", "たいです"], note: "「Vます＋やすいです」＝ dễ làm gì đó." },
+  { pattern: "にくいです", lessonKeywords: ["にくい"], distractors: ["やすいです", "すぎます", "たいです"], note: "「Vます＋にくいです」＝ khó làm gì đó." },
+  { pattern: "すぎます", lessonKeywords: ["すぎます", "すぎる"], distractors: ["やすいです", "にくいです", "たいです"], note: "「〜すぎます」＝ quá mức cho phép." },
+  { pattern: "ませんか。", lessonKeywords: ["ませんか"], distractors: ["ましょうか。", "ています。", "ませんでした。"], note: "「〜ませんか。」dùng để rủ rê lịch sự (bạn có muốn cùng... không?)." },
+  { pattern: "ましょう。", lessonKeywords: ["ましょう"], distractors: ["ません。", "ましたか。", "ませんでした。"], note: "「〜ましょう。」dùng để đề nghị cùng làm gì đó." },
+  { pattern: "ください。", lessonKeywords: ["てください", "ください"], distractors: ["ませんか。", "ましょう。", "ませんでした。"], note: "「Vて＋ください。」dùng để yêu cầu / hướng dẫn lịch sự." },
+  { pattern: "たいです。", lessonKeywords: ["たいです", "たい"], distractors: ["ています。", "ました。", "ませんか。"], note: "「Vます＋たいです。」diễn tả mong muốn của bản thân." },
+  { pattern: "ではありません", lessonKeywords: ["ではありません", "じゃありません", "です"], distractors: ["です", "でした", "ですか"], note: "「〜ではありません」là dạng phủ định lịch sự của 「〜です」." },
+  { pattern: "じゃありません", lessonKeywords: ["じゃありません", "ではありません", "です"], distractors: ["です", "でした", "ですか"], note: "「〜じゃありません」là dạng phủ định lịch sự trong giao tiếp hằng ngày." },
+  { pattern: "でした。", lessonKeywords: ["でした"], distractors: ["です。", "ではありません。", "ます。"], note: "「〜でした。」diễn tả thì quá khứ khẳng định của danh từ / tính từ đuôi な." },
 ];
+
+function isGrammarTargetInLesson(lessonKeywords: string[], normalizedGrammarPatterns: string): boolean {
+  // Loại bỏ tạm chuỗi dài dễ gây trùng con (VD: 「なくてもいい」 không được kích hoạt 「てもいい」/「ても」; 「ようにしています/ようになりました」 không kích hoạt 「ように」 riêng lẻ)
+  const withoutNakutemo = normalizedGrammarPatterns.replace(/なくてもいい/g, "");
+  const withoutYouniLong = normalizedGrammarPatterns.replace(/ように(しています|する|なりました|なる)/g, "");
+  const withoutTekara = normalizedGrammarPatterns.replace(/てから/g, "");
+
+  return lessonKeywords.some((rawKw) => {
+    const kw = rawKw.replace(/[～〜・\s]/g, "");
+    if (!kw) return false;
+    if (kw === "てもいい" || kw === "ても") return withoutNakutemo.includes(kw);
+    if (kw === "ように") return withoutYouniLong.includes(kw);
+    if (kw === "から") return withoutTekara.includes(kw);
+    return normalizedGrammarPatterns.includes(kw);
+  });
+}
 
 /** Tách một câu Dokkai tự nhiên thành (before, 4 cụm bunsetsu, after) để tạo câu sắp xếp ★ chuẩn JLPT */
 function splitSentenceIntoStarChunks(sentence: string): {
@@ -566,24 +630,38 @@ function buildKanjiWritingDetail(
 const EXAM_CACHE = new Map<string, PracticeExamQuestion[]>();
 
 export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-L${lesson.lessonNumber}-practice30-v1`;
+  const cacheKey = `${lesson.bookSlug}-L${lesson.lessonNumber}-practice30-v2`;
   const cached = EXAM_CACHE.get(cacheKey);
   if (cached) return cached;
 
   const rng = createSeededRng(hashSeed(cacheKey));
   const passages = getLessonDokkaiList(lesson.bookSlug, lesson.lessonNumber);
   const dokkaiSentences = extractDokkaiSentences(passages);
-  const lessonWords = collectLessonWords(lesson, passages);
-  const lessonWordSet = new Set(lessonWords.map((w) => w.word));
-  const lessonKanjiChars = Array.from(
-    new Set([
-      ...lesson.kanji.map((k) => k.char),
-      ...lessonWords.flatMap((w) => Array.from(w.word).filter((ch) => CJK_RE.test(ch))),
-    ])
+
+  // Trần Kanji đã học tính đến đúng bài hiện tại (KHÔNG bao giờ kéo Kanji bài sau hay ngoài chương trình)
+  const book = getBookBySlug(lesson.bookSlug);
+  const soCapBook = lesson.bookSlug === "so-trung-cap" ? getBookBySlug("so-cap") : undefined;
+  const taughtKanjiUpToHere = new Set<string>([
+    ...(soCapBook ? soCapBook.lessons.flatMap((l) => l.kanji.map((k) => k.char)) : []),
+    ...(book
+      ? book.lessons
+          .filter((l) => l.lessonNumber <= lesson.lessonNumber)
+          .flatMap((l) => l.kanji.map((k) => k.char))
+      : lesson.kanji.map((k) => k.char)),
+  ]);
+
+  const { strictLessonVocab, strictLessonKanjiWords } = collectStrictLessonPools(
+    lesson,
+    taughtKanjiUpToHere
   );
-  const lessonGrammarBlob = lesson.grammar
-    .map((g) => `${g.pattern} ${g.meaning} ${g.explanation}`)
-    .join(" ");
+  const strictVocabWordSet = new Set(strictLessonVocab.map((w) => w.word));
+  // KHOÁ CHẶT: chỉ dùng danh sách chữ Hán được dạy chính thức trong `lesson.kanji` của bài này!
+  const lessonKanjiChars = Array.from(new Set(lesson.kanji.map((k) => k.char)));
+  const strictLessonKanjiSet = new Set(lessonKanjiChars);
+  // KHOÁ CHẶT: chỉ so khớp theo `g.pattern` (tuyệt đối không khớp `g.explanation` hay `g.meaning`)
+  const strictGrammarPatterns = lesson.grammar
+    .map((g) => g.pattern.replace(/[～〜・\s]/g, ""))
+    .join(" | ");
   const dialogueLines = (lesson.dialogues ?? []).flatMap((track) => track.lines);
 
   const usedWords = new Set<string>();
@@ -635,9 +713,9 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
     return null;
   };
 
-  // Danh sách từ có Kanji + cách đọc chuẩn của CHÍNH bài học
+  // Danh sách từ có Kanji + cách đọc chuẩn THUỘC CHÍNH BẢNG KANJI CỦA BÀI NÀY
   const kanjiWords = seededShuffle(
-    lessonWords.filter((w) => w.hasKanji && !KANA_ONLY_RE.test(w.word) && w.reading.length >= 2),
+    strictLessonKanjiWords.filter((w) => w.hasKanji && !KANA_ONLY_RE.test(w.word) && w.reading.length >= 2),
     rng
   );
   // Ưu tiên từ có sẵn câu mới trong PRACTICE_FRESH_SENTENCES hoặc Dokkai
@@ -651,7 +729,13 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   // PHẦN 1: 問題1 • ĐỌC KANJI → HIRAGANA (4 CÂU)
   // =========================================================================
   const p1Questions: PracticeExamQuestion[] = [];
-  const lessonReadingsPool = lessonWords.map((w) => w.reading).filter((r) => r.length >= 2);
+  const lessonReadingsPool = Array.from(
+    new Set(
+      [...strictLessonKanjiWords, ...strictLessonVocab]
+        .map((w) => w.reading)
+        .filter((r) => r.length >= 2)
+    )
+  );
 
   for (const entry of kanjiWords) {
     if (p1Questions.length >= 4) break;
@@ -736,18 +820,20 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   // PHẦN 2: 問題2 • HIRAGANA → CHỌN CHỮ HÁN (5 CÂU)
   // =========================================================================
   const p2Questions: PracticeExamQuestion[] = [];
-  for (const entry of kanjiWords) {
-    if (p2Questions.length >= 5) break;
-    if (usedWords.has(entry.word)) continue;
+  const p2UsedWords = new Set<string>();
+  const addP2Question = (entry: LessonWordEntry, allowCrossSectionReuse: boolean): boolean => {
+    if (p2UsedWords.has(entry.word)) return false;
+    if (!allowCrossSectionReuse && usedWords.has(entry.word)) return false;
 
     const traps = generateCompoundKanjiTraps(entry.word, rng, lessonKanjiChars);
-    const sameLengthFallback = lessonWords
+    const sameLengthFallback = strictLessonKanjiWords
       .filter((w) => w.hasKanji && w.word !== entry.word && w.reading !== entry.reading)
       .map((w) => w.word);
     const { options, correctIndex } = buildShuffledOptions(entry.word, [...traps, ...sameLengthFallback], rng);
     const sent = findFreshSentenceForWord(entry.word);
 
     usedWords.add(entry.word);
+    p2UsedWords.add(entry.word);
     if (sent) usedSentences.add(sent.fullJp);
 
     const detail = buildKanjiWritingDetail(
@@ -782,19 +868,34 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       explanation: detail.coreReason,
       explanationDetail: detail,
     });
+    return true;
+  };
+
+  for (const entry of kanjiWords) {
+    if (p2Questions.length >= 5) break;
+    addP2Question(entry, false);
+  }
+  if (p2Questions.length < 5) {
+    for (const entry of kanjiWords) {
+      if (p2Questions.length >= 5) break;
+      addP2Question(entry, true);
+    }
   }
 
   // =========================================================================
   // PHẦN 3: SO SÁNH & PHÂN BIỆT CHỮ HÁN GẦN GIỐNG NÉT (4 CÂU)
   // =========================================================================
   const p3Questions: PracticeExamQuestion[] = [];
-  const lessonKanjiSet = new Set(lessonKanjiChars);
 
-  // Priority 1: Câu so sánh Kanji thiết kế riêng trong PRACTICE_FRESH_KANJI_COMPARISONS khớp đúng Kanji của bài
+  // Priority 1: Câu so sánh Kanji thiết kế riêng — CHỈ lấy khi ĐÁP ÁN ĐÚNG thực sự thuộc `lesson.kanji` của bài này!
   const matchedComparisons = seededShuffle(
-    PRACTICE_FRESH_KANJI_COMPARISONS.filter((item) =>
-      item.matchKanji.some((k) => lessonKanjiSet.has(k))
-    ),
+    PRACTICE_FRESH_KANJI_COMPARISONS.filter((item) => {
+      const answerKanji = item.options[item.correctIndex];
+      return (
+        strictLessonKanjiSet.has(answerKanji) &&
+        item.matchKanji.some((k) => strictLessonKanjiSet.has(k))
+      );
+    }),
     rng
   );
 
@@ -947,10 +1048,10 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   }
 
   // =========================================================================
-  // PHẦN 4: 問題3 • TỪ VỰNG THEO NGỮ CẢNH (5 CÂU)
+  // PHẦN 4: 問題3 • TỪ VỰNG THEO NGỮ CẢNH (5 CÂU — 100% TỪ `lesson.vocab`)
   // =========================================================================
   const p4Questions: PracticeExamQuestion[] = [];
-  const vocabCandidates = seededShuffle(lessonWords, rng);
+  const vocabCandidates = seededShuffle(strictLessonVocab, rng);
   vocabCandidates.sort((a, b) => {
     const aHas = PRACTICE_FRESH_SENTENCES[a.word] ? 2 : dokkaiSentences.some((s) => findBoundedIndex(s.jp, a.word) !== -1) ? 1 : 0;
     const bHas = PRACTICE_FRESH_SENTENCES[b.word] ? 2 : dokkaiSentences.some((s) => findBoundedIndex(s.jp, b.word) !== -1) ? 1 : 0;
@@ -963,13 +1064,13 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
     if (!sent) return false;
 
     const sameKindDistractors = seededShuffle(
-      lessonWords
+      strictLessonVocab
         .filter((w) => w.word !== entry.word && w.reading !== entry.reading && w.morphKind === entry.morphKind)
         .map((w) => w.word),
       rng
     );
     const otherDistractors = seededShuffle(
-      lessonWords
+      strictLessonVocab
         .filter((w) => w.word !== entry.word && w.reading !== entry.reading)
         .map((w) => w.word),
       rng
@@ -982,7 +1083,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
     usedWords.add(entry.word);
     usedSentences.add(sent.fullJp);
 
-    const wordMap = new Map(lessonWords.map((w) => [w.word, w]));
+    const wordMap = new Map(strictLessonVocab.map((w) => [w.word, w]));
     const optionAnalyses: OptionAnalysisItem[] = options.map((opt, idx) => {
       const meta = wordMap.get(opt);
       if (idx === correctIndex) {
@@ -1042,15 +1143,15 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   }
 
   // =========================================================================
-  // PHẦN 5: 問題4 • TỪ CÙNG NGHĨA / DIỄN ĐẠT TƯƠNG ĐƯƠNG (4 CÂU)
+  // PHẦN 5: 問題4 • TỪ CÙNG NGHĨA / DIỄN ĐẠT TƯƠNG ĐƯƠNG (4 CÂU — 100% TỪ `lesson.vocab`)
   // =========================================================================
   const p5Questions: PracticeExamQuestion[] = [];
+  const p5UsedWords = new Set<string>();
 
-  // Priority 1: Câu đồng nghĩa mới toanh trong PRACTICE_FRESH_SYNONYMS khớp trực tiếp với từ vựng/Dokkai của bài
-  const dokkaiAllText = passages.map((p) => p.paragraphs.join(" ")).join(" ");
+  // Priority 1: Câu đồng nghĩa mới toanh — CHỈ khớp trực tiếp với từ mục tiêu thuộc `lesson.vocab` của bài
   const matchedSynonyms = seededShuffle(
     PRACTICE_FRESH_SYNONYMS.filter((item) =>
-      item.matchWords.some((mw) => lessonWordSet.has(mw) || dokkaiAllText.includes(mw))
+      item.matchWords.some((mw) => strictVocabWordSet.has(mw))
     ),
     rng
   );
@@ -1058,7 +1159,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   for (const item of matchedSynonyms) {
     if (p5Questions.length >= 4) break;
     const fullJp = `${item.before}${item.target}${item.after}`;
-    if (usedSentences.has(fullJp)) continue;
+    if (usedSentences.has(fullJp) || p5UsedWords.has(item.target)) continue;
 
     const indexed = item.options.map((opt, idx) => ({
       opt,
@@ -1069,6 +1170,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
     const correctIndex = shuffled.findIndex((x) => x.isCorrect);
 
     usedSentences.add(fullJp);
+    p5UsedWords.add(item.target);
 
     const detail: StructuredExplanation = {
       fullSentenceJp: fullJp,
@@ -1104,6 +1206,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   // Priority 2: Ghép câu mới/Dokkai của bài + FRESH_JP_SYNONYM_MAP (100% tiếng Nhật ↔ tiếng Nhật)
   for (const entry of vocabCandidates) {
     if (p5Questions.length >= 4) break;
+    if (p5UsedWords.has(entry.word)) continue;
     const synSpec = FRESH_JP_SYNONYM_MAP[entry.word];
     if (!synSpec) continue;
     const sent = findFreshSentenceForWord(entry.word);
@@ -1115,6 +1218,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       rng
     );
     usedSentences.add(sent.fullJp);
+    p5UsedWords.add(entry.word);
 
     const detail: StructuredExplanation = {
       fullSentenceJp: sent.fullJp,
@@ -1152,16 +1256,18 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   // Priority 3: Nếu vẫn thiếu đủ 4 câu đồng nghĩa, lấy câu Dokkai/mới của CHÍNH bài học để chọn cách diễn đạt nghĩa đúng
   for (const entry of vocabCandidates) {
     if (p5Questions.length >= 4) break;
+    if (p5UsedWords.has(entry.word)) continue;
     if (!entry.meaning || entry.meaning.length < 2) continue;
     const sent = findFreshSentenceForWord(entry.word);
     const otherMeanings = seededShuffle(
-      lessonWords
+      strictLessonVocab
         .filter((w) => w.word !== entry.word && w.meaning !== entry.meaning && w.meaning.length >= 2)
         .map((w) => w.meaning),
       rng
     );
     if (otherMeanings.length < 3) continue;
     const { options, correctIndex } = buildShuffledOptions(entry.meaning, otherMeanings, rng);
+    p5UsedWords.add(entry.word);
     if (sent) usedSentences.add(sent.fullJp);
 
     const detail: StructuredExplanation = {
@@ -1205,10 +1311,10 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   // =========================================================================
   const p6Questions: PracticeExamQuestion[] = [];
 
-  // Priority 1: Câu ngữ pháp mới toanh trong PRACTICE_FRESH_GRAMMAR_MCQS khớp đúng ngữ pháp của bài
+  // Priority 1: Câu ngữ pháp mới toanh trong PRACTICE_FRESH_GRAMMAR_MCQS — CHỈ khớp `lesson.grammar.pattern`
   const matchedGrammarMcqs = seededShuffle(
     PRACTICE_FRESH_GRAMMAR_MCQS.filter((item) =>
-      item.matchKeywords.some((kw) => lessonGrammarBlob.includes(kw))
+      isGrammarTargetInLesson(item.matchKeywords, strictGrammarPatterns)
     ),
     rng
   );
@@ -1258,20 +1364,36 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
     });
   }
 
-  // Priority 2: Trích câu ngữ pháp trực tiếp từ 2 bài đọc hiểu JLPT của CHÍNH bài học
+  // Priority 2: Trích câu ngữ pháp trực tiếp từ Dokkai / hội thoại của CHÍNH bài học — CHỈ khớp mẫu có trong `lesson.grammar`
   const usedGrammarPatterns = new Set<string>();
-  for (const ds of seededShuffle(dokkaiSentences, rng)) {
+  const lessonSentencePool: Array<{ jp: string; vi: string }> = [
+    ...seededShuffle(dokkaiSentences, rng).map((d) => ({ jp: d.jp, vi: d.vi })),
+    ...seededShuffle(dialogueLines, rng).map((d) => ({ jp: d.jp, vi: d.vi })),
+  ];
+  for (const ds of lessonSentencePool) {
     if (p6Questions.length >= 5) break;
     if (usedSentences.has(ds.jp)) continue;
 
     let matchedTarget: (typeof DOKKAI_GRAMMAR_TARGETS)[number] | null = null;
     for (const target of DOKKAI_GRAMMAR_TARGETS) {
       if (usedGrammarPatterns.has(target.pattern)) continue;
+      if (!isGrammarTargetInLesson(target.lessonKeywords, strictGrammarPatterns)) continue;
       const idx = ds.jp.indexOf(target.pattern);
-      if (idx > 1) {
-        matchedTarget = target;
-        break;
+      if (idx <= 1) continue;
+      // Chặn cắt ngang cụm dài hơn (VD: không cắt 「てもいいです」 trong 「なくてもいいです」, không cắt 「から、」 trong 「てから、」, không cắt 「ように」 trong 「ようになりました」)
+      if (target.pattern.startsWith("ても") && ds.jp.slice(Math.max(0, idx - 2), idx) === "なく") {
+        continue;
       }
+      const matchEnd = idx + target.pattern.length;
+      const insideLongerTarget = DOKKAI_GRAMMAR_TARGETS.some((longer) => {
+        if (longer.pattern.length <= target.pattern.length) return false;
+        const lIdx = ds.jp.indexOf(longer.pattern);
+        if (lIdx === -1) return false;
+        return lIdx <= idx && lIdx + longer.pattern.length >= matchEnd;
+      });
+      if (insideLongerTarget) continue;
+      matchedTarget = target;
+      break;
     }
     if (!matchedTarget) continue;
 
@@ -1323,17 +1445,19 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
     });
   }
 
-  // Priority 3: Trích trợ từ câu hoàn chỉnh từ Dokkai của bài (nếu vẫn < 5 câu)
+  // Priority 3: Trích trợ từ cơ bản N5 từ Dokkai / hội thoại của CHÍNH bài học (KHÔNG dùng より/ほど/しか vượt cấp)
   const particleFallbacks: Array<{ token: string; distractors: [string, string, string]; note: string }> = [
     { token: "で", distractors: ["に", "を", "へ"], note: "Trợ từ 「で」 chỉ nơi diễn ra hành động, phương tiện hoặc nguyên nhân." },
     { token: "に", distractors: ["を", "で", "は"], note: "Trợ từ 「に」 chỉ thời điểm cụ thể, đích đến hoặc đối tượng hướng tới." },
     { token: "を", distractors: ["が", "に", "で"], note: "Trợ từ 「を」 đánh dấu tân ngữ trực tiếp của ngoại động từ." },
-    { token: "から", distractors: ["まで", "より", "ほど"], note: "「から」 chỉ mốc bắt đầu hoặc nguyên nhân." },
-    { token: "まで", distractors: ["から", "より", "しか"], note: "「まで」 chỉ mốc kết thúc về thời gian hoặc không gian." },
+    { token: "から", distractors: ["まで", "で", "に"], note: "「から」 chỉ mốc bắt đầu hoặc nguyên nhân." },
+    { token: "まで", distractors: ["から", "で", "に"], note: "「まで」 chỉ mốc kết thúc về thời gian hoặc không gian." },
+    { token: "は", distractors: ["を", "に", "で"], note: "Trợ từ 「は」 đánh dấu chủ đề chính của câu." },
+    { token: "が", distractors: ["を", "に", "で"], note: "Trợ từ 「が」 đánh dấu chủ ngữ hoặc đối tượng của tính từ / năng lực." },
   ];
 
   if (p6Questions.length < 5) {
-    for (const ds of seededShuffle(dokkaiSentences, rng)) {
+    for (const ds of lessonSentencePool) {
       if (p6Questions.length >= 5) break;
       if (usedSentences.has(ds.jp)) continue;
       for (const pf of particleFallbacks) {
@@ -1386,10 +1510,10 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   // =========================================================================
   const p7Questions: PracticeExamQuestion[] = [];
 
-  // Priority 1: Câu ★ mới toanh trong PRACTICE_FRESH_GRAMMAR_STARS khớp đúng ngữ pháp của bài
+  // Priority 1: Câu ★ mới toanh trong PRACTICE_FRESH_GRAMMAR_STARS — CHỈ khớp `lesson.grammar.pattern`
   const matchedStars = seededShuffle(
     PRACTICE_FRESH_GRAMMAR_STARS.filter((item) =>
-      item.matchKeywords.some((kw) => lessonGrammarBlob.includes(kw))
+      isGrammarTargetInLesson(item.matchKeywords, strictGrammarPatterns)
     ),
     rng
   );
@@ -1570,91 +1694,91 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   );
 
   // Bảo đảm TỔNG CỘNG ĐÚNG 30 CÂU ngay cả với những bài rất ngắn (VD: Bài 1 ít Kanji/ngữ pháp)
-  // Chỉ bổ sung từ CHÍNH bài học này (KHÔNG bao giờ lấy bài khác hoặc kho N3!)
-  let fillSeq = 1;
-  const fillWords = seededShuffle(lessonWords, rng);
-  while (allQuestions.length < 30 && fillWords.length > 0) {
-    const entry = fillWords[(fillSeq - 1) % fillWords.length];
-    fillSeq += 1;
-    if (fillSeq > fillWords.length * 3) break;
+  // KHOÁ CHẶT 2 kho độc lập: Kanji chỉ bổ sung từ `strictLessonKanjiWords`, Từ vựng chỉ bổ sung từ `strictLessonVocab`!
+  let fillKanjiIdx = 0;
+  const fillKanjiWords = seededShuffle(strictLessonKanjiWords, rng);
+  while (allQuestions.length < 30 && fillKanjiIdx < fillKanjiWords.length) {
+    const entry = fillKanjiWords[fillKanjiIdx];
+    fillKanjiIdx += 1;
+    const alreadyExists = allQuestions.some(
+      (q) => q.section === "p2_hira_to_kanji" && q.focusKanjiWord === entry.word
+    );
+    if (alreadyExists) continue;
+    const traps = generateCompoundKanjiTraps(entry.word, rng, lessonKanjiChars);
+    const fallbackWords = strictLessonKanjiWords
+      .filter((w) => w.hasKanji && w.word !== entry.word)
+      .map((w) => w.word);
+    if (traps.length + fallbackWords.length < 3) continue;
+    const { options, correctIndex } = buildShuffledOptions(entry.word, [...traps, ...fallbackWords], rng);
+    const detail = buildKanjiWritingDetail(
+      undefined,
+      entry.word,
+      entry.reading,
+      entry.meaning,
+      undefined,
+      options,
+      correctIndex,
+      lesson
+    );
+    allQuestions.push({
+      id: `${cacheKey}-fill-k-${allQuestions.length + 1}`,
+      number: 0,
+      section: "p2_hira_to_kanji",
+      badge: "問題2 • Hiragana → Chữ Hán",
+      prompt: "Chọn chữ Hán viết ĐÚNG cho cách đọc sau:",
+      heroMain: entry.reading,
+      speakText: entry.reading,
+      focusKanjiWord: entry.word,
+      options,
+      correctIndex,
+      explanation: detail.coreReason,
+      explanationDetail: detail,
+    });
+  }
 
-    // Ưu tiên bổ sung P1/P2/P4 nếu còn thiếu câu để chạm đúng mốc 30
-    if (entry.hasKanji && !KANA_ONLY_RE.test(entry.word)) {
-      const traps = generateCompoundKanjiTraps(entry.word, rng, lessonKanjiChars);
-      const fallbackWords = lessonWords
-        .filter((w) => w.hasKanji && w.word !== entry.word)
-        .map((w) => w.word);
-      const { options, correctIndex } = buildShuffledOptions(entry.word, [...traps, ...fallbackWords], rng);
-      const alreadyExists = allQuestions.some(
-        (q) => q.section === "p2_hira_to_kanji" && q.focusKanjiWord === entry.word
-      );
-      if (!alreadyExists) {
-        const detail = buildKanjiWritingDetail(
-          undefined,
-          entry.word,
-          entry.reading,
-          entry.meaning,
-          undefined,
-          options,
-          correctIndex,
-          lesson
-        );
-        allQuestions.push({
-          id: `${cacheKey}-fill-k-${allQuestions.length + 1}`,
-          number: 0,
-          section: "p2_hira_to_kanji",
-          badge: "問題2 • Hiragana → Chữ Hán",
-          prompt: "Chọn chữ Hán viết ĐÚNG cho cách đọc sau:",
-          heroMain: entry.reading,
-          speakText: entry.reading,
-          focusKanjiWord: entry.word,
-          options,
-          correctIndex,
-          explanation: detail.coreReason,
-          explanationDetail: detail,
-        });
-        continue;
-      }
-    }
-
+  let fillVocabIdx = 0;
+  const fillVocabWords = seededShuffle(strictLessonVocab, rng);
+  while (allQuestions.length < 30 && fillVocabIdx < fillVocabWords.length) {
+    const entry = fillVocabWords[fillVocabIdx];
+    fillVocabIdx += 1;
+    const alreadyMeaning = allQuestions.some(
+      (q) => q.section === "p5_synonym" && (q.heroMain === entry.word || q.sentenceTarget === entry.word)
+    );
+    if (alreadyMeaning || entry.meaning.length < 2) continue;
     const otherMeanings = seededShuffle(
-      lessonWords
+      strictLessonVocab
         .filter((w) => w.word !== entry.word && w.meaning !== entry.meaning && w.meaning.length >= 2)
         .map((w) => w.meaning),
       rng
     );
-    const alreadyMeaning = allQuestions.some(
-      (q) => q.section === "p5_synonym" && q.heroMain === entry.word
-    );
-    if (!alreadyMeaning && otherMeanings.length >= 3 && entry.meaning.length >= 2) {
-      const { options, correctIndex } = buildShuffledOptions(entry.meaning, otherMeanings, rng);
-      const detail: StructuredExplanation = {
-        readingGuide: `${entry.word}（${entry.reading}）`,
-        coreReason: `「${entry.word}」 (${entry.reading}) mang nghĩa "${entry.meaning}".`,
-        optionAnalyses: options.map((opt, idx) => ({
-          option: opt,
-          isCorrect: idx === correctIndex,
-          reason:
-            idx === correctIndex
-              ? `Đúng nghĩa của 「${entry.word}」.`
-              : `Là nghĩa của từ khác trong bài.`,
-        })),
-      };
-      allQuestions.push({
-        id: `${cacheKey}-fill-v-${allQuestions.length + 1}`,
-        number: 0,
-        section: "p5_synonym",
-        badge: "問題4 • Diễn đạt tương đương",
-        prompt: "Chọn cách diễn đạt nghĩa ĐÚNG của từ sau:",
-        heroMain: entry.word,
-        speakText: entry.reading,
-        focusKanjiWord: entry.hasKanji ? entry.word : undefined,
-        options,
-        correctIndex,
-        explanation: detail.coreReason,
-        explanationDetail: detail,
-      });
-    }
+    if (otherMeanings.length < 3) continue;
+    const { options, correctIndex } = buildShuffledOptions(entry.meaning, otherMeanings, rng);
+    const detail: StructuredExplanation = {
+      readingGuide: `${entry.word}（${entry.reading}）`,
+      coreReason: `「${entry.word}」 (${entry.reading}) mang nghĩa "${entry.meaning}".`,
+      optionAnalyses: options.map((opt, idx) => ({
+        option: opt,
+        isCorrect: idx === correctIndex,
+        reason:
+          idx === correctIndex
+            ? `Đúng nghĩa của 「${entry.word}」.`
+            : `Là nghĩa của từ khác trong bài.`,
+      })),
+    };
+    allQuestions.push({
+      id: `${cacheKey}-fill-v-${allQuestions.length + 1}`,
+      number: 0,
+      section: "p5_synonym",
+      badge: "問題4 • Diễn đạt tương đương",
+      prompt: "Chọn cách diễn đạt nghĩa ĐÚNG của từ sau:",
+      heroMain: entry.word,
+      speakText: entry.reading,
+      focusKanjiWord: entry.hasKanji ? entry.word : undefined,
+      options,
+      correctIndex,
+      explanation: detail.coreReason,
+      explanationDetail: detail,
+    });
   }
 
   // Sắp xếp chuẩn theo thứ tự 7 phần JLPT (P1 → P7) và đánh số 1..30

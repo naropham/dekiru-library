@@ -43,6 +43,7 @@ import {
 } from "@/lib/lessonQuizHistory";
 import { LessonQuizHistoryPanel } from "@/components/study/LessonQuizHistoryPanel";
 import { KanjiTextWithHover } from "@/components/study/KanjiAnatomyHover";
+import { SeraModal } from "@/components/ui/SeraModal";
 import { playSfx, speakJapanese, stopJapaneseSpeech } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
 
@@ -136,6 +137,11 @@ export function SpeakingStudio({
   const [autoSpeakReply, setAutoSpeakReply] = useState(true);
 
   const [micSupported, setMicSupported] = useState(true);
+  const [micPermState, setMicPermState] = useState<"unknown" | "prompt" | "granted" | "denied">(
+    "unknown"
+  );
+  const [micModalOpen, setMicModalOpen] = useState(false);
+  const [requestingMicPerm, setRequestingMicPerm] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [spokenInput, setSpokenInput] = useState("");
   const [interimText, setInterimText] = useState("");
@@ -151,14 +157,59 @@ export function SpeakingStudio({
   const recentIdsRef = useRef<string[]>([]);
   const startedAtRef = useRef<number>(Date.now());
   const savedPackRef = useRef<boolean>(false);
+  const micModalPromptedRef = useRef<boolean>(false);
 
   useEffect(() => {
     gradedMapRef.current = gradedMap;
   }, [gradedMap]);
 
-  // Detect SpeechRecognition support on mount
+  // Detect SpeechRecognition & Microphone permission state on mount -> tự mở Modal xin cấp quyền
   useEffect(() => {
-    setMicSupported(getSpeechRecognitionCtor() !== null);
+    const supported = getSpeechRecognitionCtor() !== null;
+    setMicSupported(supported);
+    if (!supported || typeof navigator === "undefined") return;
+
+    let permStatus: PermissionStatus | null = null;
+    const handlePermChange = () => {
+      if (!permStatus) return;
+      setMicPermState(permStatus.state);
+      if (permStatus.state === "granted") {
+        setMicModalOpen(false);
+        setMicError(null);
+      }
+    };
+
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: "microphone" as PermissionName })
+        .then((status) => {
+          permStatus = status;
+          setMicPermState(status.state);
+          status.addEventListener("change", handlePermChange);
+          if (status.state !== "granted" && !micModalPromptedRef.current) {
+            micModalPromptedRef.current = true;
+            setMicModalOpen(true);
+          }
+        })
+        .catch(() => {
+          // Một số trình duyệt không hỗ trợ query("microphone") -> mở modal xin quyền chủ động
+          setMicPermState("prompt");
+          if (!micModalPromptedRef.current) {
+            micModalPromptedRef.current = true;
+            setMicModalOpen(true);
+          }
+        });
+    } else if (!micModalPromptedRef.current) {
+      micModalPromptedRef.current = true;
+      setMicPermState("prompt");
+      setMicModalOpen(true);
+    }
+
+    return () => {
+      if (permStatus) {
+        permStatus.removeEventListener("change", handlePermChange);
+      }
+    };
   }, []);
 
   const stopMic = useCallback((commitInterim = false) => {
@@ -274,12 +325,7 @@ export function SpeakingStudio({
     [drawMode, fullBank, stopMic]
   );
 
-  const handleToggleMic = useCallback(() => {
-    if (isRecording || recognitionRef.current) {
-      stopMic(true);
-      return;
-    }
-
+  const startSpeechRecognition = useCallback(() => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
       setMicSupported(false);
@@ -301,6 +347,7 @@ export function SpeakingStudio({
 
     rec.onstart = () => {
       setIsRecording(true);
+      setMicPermState("granted");
     };
 
     rec.onresult = (event: BrowserSpeechRecognitionEvent) => {
@@ -321,13 +368,17 @@ export function SpeakingStudio({
 
     rec.onerror = (event: BrowserSpeechRecognitionErrorEvent) => {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        setMicPermState("denied");
+        setMicModalOpen(true);
         setMicError(
-          "Trình duyệt chưa được cấp quyền Micro. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ → Cho phép Micro rồi thử lại."
+          "Trình duyệt đang chặn Micro. Hãy bấm nút 'Cho phép dùng Micro' trong cửa sổ vừa hiện hoặc bật Micro ở biểu tượng ⓘ cạnh localhost:3000."
         );
       } else if (event.error === "no-speech") {
         setMicError("Chưa nghe thấy giọng nói. Hãy nói sát micro hơn và thử lại nhé.");
       } else if (event.error !== "aborted") {
-        setMicError(`Lỗi thu âm (${event.error}). Bạn có thể thử lại hoặc gõ trực tiếp vào ô bên dưới.`);
+        setMicError(
+          `Lỗi thu âm (${event.error}). Bạn có thể thử lại hoặc gõ trực tiếp vào ô bên dưới.`
+        );
       }
       recognitionRef.current = null;
       setIsRecording(false);
@@ -350,7 +401,62 @@ export function SpeakingStudio({
       setIsRecording(false);
       setMicError("Không thể khởi động micro. Vui lòng thử bấm lại.");
     }
-  }, [isRecording, stopMic, spokenInput]);
+  }, [spokenInput]);
+
+  const requestMicrophonePermission = useCallback(
+    async (autoStartRecording = false): Promise<boolean> => {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        setMicModalOpen(false);
+        if (autoStartRecording) startSpeechRecognition();
+        return true;
+      }
+
+      setRequestingMicPerm(true);
+      setMicError(null);
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // Dừng luồng audio test ngay sau khi trình duyệt đã cấp quyền
+        stream.getTracks().forEach((t) => t.stop());
+        setMicPermState("granted");
+        setMicModalOpen(false);
+        setRequestingMicPerm(false);
+        if (autoStartRecording) {
+          startSpeechRecognition();
+        }
+        return true;
+      } catch (err) {
+        setRequestingMicPerm(false);
+        const name = err instanceof DOMException ? err.name : "";
+        if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+          setMicError(
+            "Không tìm thấy thiết bị Micro trên máy tính. Hãy kiểm tra tai nghe/micro hoặc gõ câu tiếng Nhật vào ô bên dưới."
+          );
+        } else {
+          setMicPermState("denied");
+          setMicModalOpen(true);
+          setMicError(
+            "Bạn chưa cho phép quyền Micro (hoặc trình duyệt đang ghi nhớ trạng thái Chặn)."
+          );
+        }
+        return false;
+      }
+    },
+    [startSpeechRecognition]
+  );
+
+  const handleToggleMic = useCallback(async () => {
+    if (isRecording || recognitionRef.current) {
+      stopMic(true);
+      return;
+    }
+
+    if (micPermState !== "granted") {
+      await requestMicrophonePermission(true);
+      return;
+    }
+
+    startSpeechRecognition();
+  }, [isRecording, stopMic, micPermState, requestMicrophonePermission, startSpeechRecognition]);
 
   const persistSessionIfComplete = useCallback(
     (nextMap: Record<string, GradedRecord>) => {
@@ -959,6 +1065,16 @@ export function SpeakingStudio({
                     )}
                   </button>
 
+                  {micSupported && micPermState !== "granted" && (
+                    <button
+                      type="button"
+                      onClick={() => setMicModalOpen(true)}
+                      className="rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-black text-violet-800 hover:bg-violet-100"
+                    >
+                      🎙️ Cấp quyền Micro
+                    </button>
+                  )}
+
                   {(spokenInput || interimText) && !isRecording && (
                     <button
                       type="button"
@@ -1235,6 +1351,77 @@ export function SpeakingStudio({
           </div>
         </div>
       ) : null}
+      {/* Automatic Microphone Permission Modal */}
+      <SeraModal
+        isOpen={micModalOpen}
+        onClose={() => setMicModalOpen(false)}
+        title="Cho phép sử dụng Micro để nói với AI Sensei"
+        description="Dekiru 3D cần quyền truy cập Micro của bạn để thu âm giọng nói tiếng Nhật và chấm điểm phát âm."
+        size="sm"
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setMicModalOpen(false)}
+              className="btn-3d-white text-xs"
+            >
+              Không cho phép (Gõ chữ)
+            </button>
+            <button
+              type="button"
+              disabled={requestingMicPerm}
+              onClick={() => {
+                void requestMicrophonePermission(false);
+              }}
+              className="btn-3d-meadow text-xs disabled:opacity-60"
+            >
+              {requestingMicPerm ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Đang mở hộp thoại...
+                </>
+              ) : (
+                <>
+                  <Mic className="h-3.5 w-3.5" /> Cho phép dùng Micro
+                </>
+              )}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3 text-xs text-zinc-700">
+          <div className="flex items-start gap-3 rounded-xl border border-violet-200 bg-violet-50/70 p-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
+              <Mic className="h-4 w-4" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-black text-zinc-900">Bấm &ldquo;Cho phép dùng Micro&rdquo; bên dưới</p>
+              <p className="leading-relaxed text-zinc-600">
+                Trình duyệt sẽ bật hộp thoại xác nhận ở góc trên bên trái — bạn chỉ cần bấm{" "}
+                <strong>Cho phép (Allow)</strong> là có thể nói tiếng Nhật trực tiếp ngay.
+              </p>
+            </div>
+          </div>
+
+          {micPermState === "denied" && (
+            <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950">
+              <p className="font-black">Trình duyệt đang ghi nhớ trạng thái Chặn Micro:</p>
+              <ol className="list-decimal space-y-1 pl-4 font-medium">
+                <li>
+                  Bấm vào biểu tượng <strong>ⓘ</strong> ngay sát bên trái chữ{" "}
+                  <code>localhost:3000</code> trên thanh địa chỉ Chrome.
+                </li>
+                <li>
+                  Bật công tắc <strong>Micrô (Microphone) → Cho phép</strong> (hoặc bấm{" "}
+                  <em>Đặt lại quyền</em>).
+                </li>
+                <li>
+                  Tải lại trang (<strong>F5</strong>) rồi bấm <strong>Cho phép dùng Micro</strong>.
+                </li>
+              </ol>
+            </div>
+          )}
+        </div>
+      </SeraModal>
     </div>
   );
 }

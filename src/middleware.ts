@@ -27,7 +27,7 @@ function applySecurityHeaders(res: NextResponse): NextResponse {
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   res.headers.set(
     "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    "camera=(), microphone=(self), geolocation=(), payment=(), usb=()"
   );
   if (IS_HTTPS_PROD) {
     res.headers.set(

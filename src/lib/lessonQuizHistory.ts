@@ -1,6 +1,6 @@
 import type { BookSlug } from "@/types/dekiru";
 
-export type LessonQuizCategory = "vocab" | "kanji" | "grammar" | "practice" | "listening";
+export type LessonQuizCategory = "vocab" | "kanji" | "grammar" | "practice" | "listening" | "speaking";
 
 export interface LessonQuizWrongSnapshot {
   prompt: string;

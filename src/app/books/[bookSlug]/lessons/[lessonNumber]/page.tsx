@@ -20,6 +20,7 @@ import {
   NotebookPen,
   Sparkles,
   Headphones,
+  Mic,
 } from "lucide-react";
 import { LessonData } from "@/types/dekiru";
 import {
@@ -98,8 +99,20 @@ const LessonPracticeExam30 = dynamic(
   () => import("@/components/study/LessonPracticeExam30").then((m) => m.LessonPracticeExam30),
   { ssr: false, loading: TabLoader }
 );
+const SpeakingStudio = dynamic(
+  () => import("@/components/study/SpeakingStudio").then((m) => m.SpeakingStudio),
+  { ssr: false, loading: TabLoader }
+);
 
-type LessonTab = "vocab" | "kanji" | "grammar" | "dialogue" | "dokkai" | "practice" | "test";
+type LessonTab =
+  | "vocab"
+  | "kanji"
+  | "grammar"
+  | "dialogue"
+  | "dokkai"
+  | "speaking"
+  | "practice"
+  | "test";
 
 export default function LessonStudioPage() {
   const params = useParams<{ bookSlug: string; lessonNumber: string }>();
@@ -362,11 +375,20 @@ export default function LessonStudioPage() {
                   icon: <FileText className="h-3.5 w-3.5" />,
                 },
                 {
+                  id: "speaking",
+                  label:
+                    book.slug === "so-cap" || book.slug === "so-trung-cap"
+                      ? "6. Luyện nói AI"
+                      : "5. Luyện nói AI",
+                  count: 20,
+                  icon: <Mic className="h-3.5 w-3.5" />,
+                },
+                {
                   id: "practice",
                   label:
                     book.slug === "so-cap" || book.slug === "so-trung-cap"
-                      ? "6. Luyện tập"
-                      : "5. Luyện tập",
+                      ? "7. Luyện tập"
+                      : "6. Luyện tập",
                   count: 30,
                   icon: <BookOpen className="h-3.5 w-3.5" />,
                   done: prog.practiceDone,
@@ -375,8 +397,8 @@ export default function LessonStudioPage() {
                   id: "test",
                   label:
                     book.slug === "so-cap" || book.slug === "so-trung-cap"
-                      ? "7. Kiểm tra & PDF"
-                      : "6. Kiểm tra & PDF",
+                      ? "8. Kiểm tra & PDF"
+                      : "7. Kiểm tra & PDF",
                   icon: <ClipboardCheck className="h-3.5 w-3.5" />,
                   done: prog.testScore !== undefined,
                 },
@@ -981,6 +1003,23 @@ export default function LessonStudioPage() {
                     bookSlug: book.slug,
                     lessonNumber: lesson.lessonNumber,
                     section: "dokkai",
+                  });
+                }
+              }}
+            />
+          )}
+
+          {/* TAB AI SPEAKING STUDIO: 20-ITEM BANK PER LESSON, DRAW 5 RANDOM */}
+          {tab === "speaking" && (
+            <SpeakingStudio
+              lesson={lesson}
+              bookSlug={book.slug}
+              onCompleteSpeaking={(avgScore) => {
+                if (avgScore >= 65) {
+                  addXp(25, {
+                    bookSlug: book.slug,
+                    lessonNumber: lesson.lessonNumber,
+                    section: "speaking",
                   });
                 }
               }}

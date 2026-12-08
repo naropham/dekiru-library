@@ -9,7 +9,7 @@ import {
 } from "@/lib/apiSecurity";
 
 const ALLOWED_BOOK_SLUGS = new Set(["so-cap", "so-trung-cap", "trung-cap"]);
-const ALLOWED_SECTIONS = new Set(["vocab", "kanji", "grammar", "practice", "dialogue", "dokkai"]);
+const ALLOWED_SECTIONS = new Set(["vocab", "kanji", "grammar", "practice", "dialogue", "dokkai", "speaking"]);
 const MAX_BODY_BYTES = 4 * 1024; // 4 KB
 const MAX_XP_PER_REQUEST = 100;
 

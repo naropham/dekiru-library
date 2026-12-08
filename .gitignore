@@ -19,3 +19,6 @@ data_sources/**/*
 # Temporary dev extraction dumps
 src/data/so-trung-cap/kanji-pptx-extracted.json
 src/data/so-trung-cap/dialogue-slides-extracted.json
+
+# Large locally generated VOICEVOX WAV audio (keep git repo lightweight)
+public/audio/listening/**/*.wav

@@ -74,8 +74,8 @@ const WritingCanvas = dynamic(
   () => import("@/components/study/WritingCanvas").then((m) => m.WritingCanvas),
   { ssr: false }
 );
-const DialoguePlayer = dynamic(
-  () => import("@/components/study/DialoguePlayer").then((m) => m.DialoguePlayer),
+const ListeningStudio = dynamic(
+  () => import("@/components/study/ListeningStudio").then((m) => m.ListeningStudio),
   { ssr: false, loading: TabLoader }
 );
 const PdfExamStudio = dynamic(
@@ -342,24 +342,31 @@ export default function LessonStudioPage() {
                   icon: <Layers className="h-3.5 w-3.5" />,
                   done: prog.grammarDone,
                 },
-                ...(book.slug === "so-trung-cap"
+                ...(book.slug === "so-cap" || book.slug === "so-trung-cap"
                   ? [
                       {
                         id: "dialogue" as LessonTab,
-                        label: "4. Nghe hội thoại",
+                        label: "4. Nghe & Hội thoại",
+                        count: 5,
                         icon: <Headphones className="h-3.5 w-3.5" />,
                       },
                     ]
                   : []),
                 {
                   id: "dokkai",
-                  label: book.slug === "so-trung-cap" ? "5. Đọc hiểu JLPT" : "4. Đọc hiểu JLPT",
+                  label:
+                    book.slug === "so-cap" || book.slug === "so-trung-cap"
+                      ? "5. Đọc hiểu JLPT"
+                      : "4. Đọc hiểu JLPT",
                   count: book.slug === "so-cap" || book.slug === "so-trung-cap" ? 2 : undefined,
                   icon: <FileText className="h-3.5 w-3.5" />,
                 },
                 {
                   id: "practice",
-                  label: book.slug === "so-trung-cap" ? "6. Luyện tập" : "5. Luyện tập",
+                  label:
+                    book.slug === "so-cap" || book.slug === "so-trung-cap"
+                      ? "6. Luyện tập"
+                      : "5. Luyện tập",
                   count: 30,
                   icon: <BookOpen className="h-3.5 w-3.5" />,
                   done: prog.practiceDone,
@@ -367,7 +374,9 @@ export default function LessonStudioPage() {
                 {
                   id: "test",
                   label:
-                    book.slug === "so-trung-cap" ? "7. Kiểm tra & PDF" : "6. Kiểm tra & PDF",
+                    book.slug === "so-cap" || book.slug === "so-trung-cap"
+                      ? "7. Kiểm tra & PDF"
+                      : "6. Kiểm tra & PDF",
                   icon: <ClipboardCheck className="h-3.5 w-3.5" />,
                   done: prog.testScore !== undefined,
                 },
@@ -944,20 +953,20 @@ export default function LessonStudioPage() {
             </div>
           )}
 
-          {/* TAB DIALOGUE (SO TRUNG CAP ONLY): SLIDE AUDIO & DIALOGUE SHADOWING */}
-          {tab === "dialogue" && book.slug === "so-trung-cap" && (
-            <DialoguePlayer
-              lessonNumber={lesson.lessonNumber}
-              lessonTitle={`${lesson.titleJp} — ${lesson.titleVi}`}
-              dialogues={lesson.dialogues ?? []}
-              grammar={lesson.grammar}
-              onCompleteListening={() =>
-                addXp(25, {
-                  bookSlug: book.slug,
-                  lessonNumber: lesson.lessonNumber,
-                  section: "dialogue",
-                })
-              }
+          {/* TAB LISTENING & KAIWA (ALL 30 LESSONS): 2 KAIWA + 3 JLPT CHOUKAI + MP3/CD */}
+          {tab === "dialogue" && (book.slug === "so-cap" || book.slug === "so-trung-cap") && (
+            <ListeningStudio
+              lesson={lesson}
+              bookSlug={book.slug}
+              onCompleteListening={(scorePct) => {
+                if (scorePct === undefined || scorePct >= 66) {
+                  addXp(25, {
+                    bookSlug: book.slug,
+                    lessonNumber: lesson.lessonNumber,
+                    section: "dialogue",
+                  });
+                }
+              }}
             />
           )}
 

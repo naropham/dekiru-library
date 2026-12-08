@@ -34,7 +34,7 @@ export function stopJapaneseSpeech() {
 }
 
 export function speakJapaneseDialogue(
-  lines: Array<{ speaker: "narrator" | "M" | "F"; text: string }>,
+  lines: Array<{ speaker: "narrator" | "M" | "F"; speakerName?: string; text: string }>,
   options?: {
     rate?: number;
     onLineChange?: (index: number) => void;
@@ -51,10 +51,31 @@ export function speakJapaneseDialogue(
 
   const voices = window.speechSynthesis.getVoices();
   const jaVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("ja"));
-  const maleVoice =
-    jaVoices.find((v) => /keita|otoya|ichiro|male/i.test(v.name)) || pickBestJapaneseVoice();
-  const femaleVoice =
-    jaVoices.find((v) => /nanami|kyoko|haruka|female/i.test(v.name)) || pickBestJapaneseVoice();
+  const maleVoices = jaVoices.filter((v) => /keita|otoya|ichiro|daichi|naoki|male/i.test(v.name));
+  const femaleVoices = jaVoices.filter((v) => /nanami|kyoko|haruka|ayumi|sayaka|mayu|aoi|female/i.test(v.name));
+  const defaultVoice = pickBestJapaneseVoice();
+
+  // Gán vai giọng riêng biệt cho từng speakerName để kể cả hội thoại 2 Nam hoặc 2 Nữ vẫn nghe rõ 2 người
+  const slotMap = new Map<string, "M1" | "M2" | "F1" | "F2">();
+  let maleIdx = 0;
+  let femaleIdx = 0;
+
+  const getRoleSlot = (line: { speaker: "narrator" | "M" | "F"; speakerName?: string }) => {
+    if (line.speaker === "narrator") return "narrator" as const;
+    const key = `${line.speaker}:${line.speakerName ?? "default"}`;
+    const existing = slotMap.get(key);
+    if (existing) return existing;
+    if (line.speaker === "M") {
+      maleIdx += 1;
+      const slot = maleIdx === 1 ? "M1" : "M2";
+      slotMap.set(key, slot);
+      return slot;
+    }
+    femaleIdx += 1;
+    const slot = femaleIdx === 1 ? "F1" : "F2";
+    slotMap.set(key, slot);
+    return slot;
+  };
 
   let i = 0;
   const playNext = () => {
@@ -65,25 +86,37 @@ export function speakJapaneseDialogue(
       return;
     }
     const line = lines[i];
+    const slot = getRoleSlot(line);
     options?.onLineChange?.(i);
     const u = new SpeechSynthesisUtterance(line.text);
     u.lang = "ja-JP";
-    u.rate = rate;
-    if (line.speaker === "M") {
-      u.pitch = 0.85;
-      if (maleVoice) u.voice = maleVoice;
-    } else if (line.speaker === "F") {
-      u.pitch = 1.15;
-      if (femaleVoice) u.voice = femaleVoice;
+
+    if (slot === "M1") {
+      u.rate = rate;
+      u.pitch = 0.8;
+      u.voice = maleVoices[0] || defaultVoice;
+    } else if (slot === "M2") {
+      u.rate = Math.max(0.65, rate * 0.94);
+      u.pitch = 0.6;
+      u.voice = maleVoices[1] || maleVoices[0] || defaultVoice;
+    } else if (slot === "F1") {
+      u.rate = rate;
+      u.pitch = 1.2;
+      u.voice = femaleVoices[0] || defaultVoice;
+    } else if (slot === "F2") {
+      u.rate = Math.max(0.65, rate * 0.95);
+      u.pitch = 0.98;
+      u.voice = femaleVoices[1] || femaleVoices[0] || defaultVoice;
     } else {
-      u.pitch = 1.0;
-      const v = pickBestJapaneseVoice();
-      if (v) u.voice = v;
+      u.rate = Math.max(0.65, rate * 0.92);
+      u.pitch = 0.92;
+      u.voice = femaleVoices[2] || defaultVoice;
     }
+
     u.onend = () => {
       if (token !== dialoguePlaybackToken) return;
       i += 1;
-      window.setTimeout(playNext, 320);
+      window.setTimeout(playNext, 340);
     };
     u.onerror = () => {
       if (token !== dialoguePlaybackToken) return;

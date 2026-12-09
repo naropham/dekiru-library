@@ -207,7 +207,7 @@ export function VocabQuizStudio({
         const modeLabel = isRetryWrongMode
           ? "Ôn lại câu sai"
           : `${
-              filterType === "all" ? "Đủ 5 dạng JLPT" : VOCAB_QUESTION_TYPE_META[filterType].shortLabel
+              filterType === "all" ? "Đủ 4 dạng JLPT" : VOCAB_QUESTION_TYPE_META[filterType].shortLabel
             } • ${
               difficulty === "tricky"
                 ? "100% Bẫy JLPT"
@@ -547,7 +547,7 @@ export function VocabQuizStudio({
               </div>
 
               {/* Per-Category Breakdown */}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {categoryBreakdown.map(({ type, total, right }) => {
                   const meta = VOCAB_QUESTION_TYPE_META[type];
                   const pct = Math.round((right / total) * 100);

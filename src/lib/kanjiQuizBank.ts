@@ -154,7 +154,7 @@ const KANJI_BANK_CACHE = new Map<string, KanjiBankQuestion[]>();
  * - 100% chữ & từ thuộc ĐÚNG bài học hiện tại (KHÔNG trộn N3, KHÔNG trộn bài khác, KHÔNG lộ gợi ý).
  */
 export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-k401`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-k402`;
   const cached = KANJI_BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -381,7 +381,7 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         badge: "問題2 • Bẫy chữ Hán trong câu",
         isTricky: true,
         trapNote: "3 đáp án nhiễu có chữ Kanji gần giống nét — soi kỹ bộ thủ!",
-        prompt: `Chọn chữ Hán đúng tương ứng với phần gạch chân 「${matchedAuth.target}」:`,
+        prompt: "＿＿＿の ことばは かんじで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。",
         sentenceBefore: matchedAuth.before,
         sentenceTarget: matchedAuth.target,
         sentenceAfter: matchedAuth.after,
@@ -436,8 +436,8 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         ? "3 đáp án nhiễu bị tráo 1 chữ Kanji giống nét — nhìn kỹ từng bộ thủ!"
         : undefined,
       prompt: hasRealSent
-        ? `Chọn chữ Hán đúng tương ứng với phần gạch chân 「${item.reading}」:`
-        : "Chọn chữ Hán đúng tương ứng với cách đọc sau:",
+        ? "＿＿＿の ことばは かんじで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。"
+        : "つぎの ことばは かんじで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。",
       sentenceBefore: hasRealSent ? item.sentenceBefore : undefined,
       sentenceTarget: hasRealSent ? item.reading : undefined,
       sentenceAfter: hasRealSent ? item.sentenceAfter : undefined,
@@ -542,7 +542,7 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
       trapNote: isTricky
         ? "Cả 4 phương án đều là từ Kanji trong bài cùng loại/gần nghĩa — đọc kỹ toàn câu tiếng Nhật!"
         : undefined,
-      prompt: "Chọn chữ Hán thích hợp nhất để điền vào chỗ trống（　　　）trong câu sau:",
+      prompt: "（　　　）に はいる ただしい かんじを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: item.sentenceBefore ?? "",
       sentenceTarget: "（　　　）",
       sentenceAfter: item.sentenceAfter ?? "",
@@ -622,7 +622,7 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         badge: "問題1 • Bẫy đọc Kanji trong câu",
         isTricky: true,
         trapNote: "Bẫy trường âm, xúc âm và biến âm chuẩn JLPT 問題1!",
-        prompt: "Chọn cách đọc Hiragana đúng của từ Kanji được gạch chân:",
+        prompt: "＿＿＿の ことばは ひらがなで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。",
         sentenceBefore: matchedAuth.before,
         sentenceTarget: matchedAuth.target,
         sentenceAfter: matchedAuth.after,
@@ -673,8 +673,8 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         ? "Bẫy kinh điển JLPT 問題1: thêm/bớt trường âm う・い, xúc âm っ, ảo âm ゃゅょ hoặc biến âm!"
         : undefined,
       prompt: hasRealSent
-        ? "Chọn cách đọc Hiragana đúng của từ Kanji được gạch chân:"
-        : "Chọn cách đọc Hiragana đúng của từ Kanji sau:",
+        ? "＿＿＿の ことばは ひらがなで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。"
+        : "つぎの かんじの よみかたとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: hasRealSent ? item.sentenceBefore : undefined,
       sentenceTarget: hasRealSent ? item.word : undefined,
       sentenceAfter: hasRealSent ? item.sentenceAfter : undefined,
@@ -710,14 +710,37 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
   let m1Counter = 0;
   for (const p of lesson.practice.filter((item) => item.type === "kanji")) {
     m1Counter += 1;
-    const kanjiMatch = p.prompt.match(/「([^」]+)」/)?.[1] ?? lessonKanji[0]?.char ?? "";
+    const allKanjiMatches = Array.from(p.prompt.matchAll(/「([^」]+)」/g)).map((m) => m[1]);
+    const kanjiDisplay = allKanjiMatches.join("・") || lessonKanji[0]?.char || "";
+    const kanjiMatch = allKanjiMatches[0] ?? lessonKanji[0]?.char ?? "";
+    const hasVietnamese = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(p.prompt);
+    const isKanaReadingQuestion = p.options.every((o) =>
+      /^[\u3040-\u309f\u30a0-\u30ffー・\s（）()]+$/.test(o.trim())
+    );
+    const isKanjiWritingQuestion = p.options.some((o) => hasKanji(o));
+
+    let finalPrompt = p.prompt;
+    if (hasVietnamese && kanjiDisplay) {
+      if (isKanaReadingQuestion) {
+        finalPrompt =
+          "つぎの かんじの よみかたとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。";
+      } else if (isKanjiWritingQuestion) {
+        finalPrompt =
+          "つぎの ことばは かんじで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。";
+      } else {
+        finalPrompt =
+          "つぎの かんじの いみとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。";
+      }
+    }
+
     bank.push({
       id: `${cacheKey}-m1-${m1Counter}`,
       type: "mondai1_reading",
       typeLabel: KANJI_QUESTION_TYPE_META.mondai1_reading.label,
       badge: "問題1 • Bài tập trọng tâm bài",
       isTricky: false,
-      prompt: p.prompt,
+      prompt: finalPrompt,
+      heroMain: hasVietnamese && kanjiDisplay ? kanjiDisplay : undefined,
       options: p.options,
       correctIndex: p.correctIndex,
       focusKanjiWord: kanjiMatch,
@@ -779,7 +802,7 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
         badge: "⚡ Soi từ Kanji bị viết SAI",
         isTricky: true,
         trapNote: "4 từ đều từ bài học này, nhưng có ĐÚNG 1 từ bị tráo 1 chữ Kanji giống nét!",
-        prompt: "Trong 4 từ ghép sau, từ nào bị VIẾT SAI mặt chữ Kanji?",
+        prompt: "つぎの ４つの なかで、かんじの かきかたが まちがっている ものを ひとつ えらんで ください。",
         options,
         correctIndex,
         focusKanjiWord: victim.word,
@@ -830,7 +853,7 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
       badge: "⚡ Bẫy 4 chữ giống nét",
       isTricky: true,
       trapNote: "4 chữ Kanji nhìn gần giống hệt nhau — phân biệt qua từng nét bộ thủ!",
-      prompt: "Chọn ĐÚNG chữ Hán tương ứng:",
+      prompt: "つぎの いみに あう ただしい かんじを、１・２・３・４から ひとつ えらんで ください。",
       heroMain: anatomy.hanViet,
       options,
       correctIndex,

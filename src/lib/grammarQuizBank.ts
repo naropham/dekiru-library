@@ -183,11 +183,14 @@ interface CuratedConnectionTrap {
   explanation: string;
 }
 
+const JLPT_GRAMMAR_BLANK_PROMPT =
+  "（　　　）に いれるのに いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。";
+
 // Bộ bẫy chia thể & kết hợp (接続) chuẩn — CHỈ xuất hiện ở ĐÚNG bài học có dạy mẫu ngữ pháp đó!
 const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   {
     matchKeywords: ["まえに", "前に"],
-    prompt: "Chọn mẫu ngữ pháp ĐÚNG khi vế trước chia ở thể từ điển 「寝る」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "昨日、寝る（　　　）日記を書きました。",
     sentenceVi: "Hôm qua, trước khi ngủ tôi đã viết nhật ký.",
     options: ["まえに", "あとで", "ながら", "ときで"],
@@ -196,7 +199,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["まえに", "前に"],
-    prompt: "Chọn dạng động từ ĐÚNG đứng trước 「まえに」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "日本へ（　　　）まえに、日本語を勉強しました。",
     sentenceVi: "Trước khi sang Nhật, tôi đã học tiếng Nhật.",
     options: ["来る", "来た", "来て", "来ます"],
@@ -205,7 +208,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["あとで", "後で"],
-    prompt: "Chọn dạng động từ ĐÚNG đứng trước 「あとで」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "ご飯を（　　　）あとで、薬を飲みます。",
     sentenceVi: "Sau khi ăn cơm xong, tôi sẽ uống thuốc.",
     options: ["食べた", "食べる", "食べて", "食べます"],
@@ -214,7 +217,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["く なります", "くなります", "に なります", "になります"],
-    prompt: "Chọn dạng ĐÚNG khi nối tính từ đuôi -i với 「なりました」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "11月になって、毎日だんだん（　　　）なりました。",
     sentenceVi: "Sang tháng 11, mỗi ngày trời dần trở nên lạnh hơn.",
     options: ["寒く", "寒い", "寒に", "寒くて"],
@@ -223,7 +226,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["ことができます", "可能形", "できます"],
-    prompt: "Chọn trợ từ ĐÚNG đi với động từ chỉ năng lực 「わかります / できます」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "兄は英語（　　　）少しわかります。",
     sentenceVi: "Anh trai tôi hiểu tiếng Anh một chút.",
     options: ["が", "を", "で", "に"],
@@ -232,7 +235,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["ほうがいい"],
-    prompt: "Chọn dạng động từ ĐÚNG cho lời khuyên khẳng định 「〜ほうがいいです」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "風邪をひいたときは、早く（　　　）ほうがいいですよ。",
     sentenceVi: "Khi bị cảm thì bạn nên đi ngủ sớm nhé.",
     options: ["寝た", "寝て", "寝ます", "寝よう"],
@@ -241,7 +244,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["ほうがいい"],
-    prompt: "Chọn dạng động từ ĐÚNG cho lời khuyên PHỦ ĐỊNH 「〜ないほうがいいです」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "熱がありますから、今日は無理を（　　　）ほうがいいですよ。",
     sentenceVi: "Vì đang bị sốt nên hôm nay bạn không nên cố quá sức nhé.",
     options: ["しない", "しなかった", "しなくて", "しません"],
@@ -250,7 +253,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["なくてもいい", "なくても いい"],
-    prompt: "Chọn cấu trúc ĐÚNG diễn tả 'không cần làm cũng được':",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "明日は休みですから、早く（　　　）ですよ。",
     sentenceVi: "Ngày mai được nghỉ nên bạn không cần dậy sớm đâu.",
     options: ["起きなくてもいい", "起きてはいけません", "起きなければなりません", "起きたほうがいい"],
@@ -259,7 +262,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["んです"],
-    prompt: "Chọn cách nối ĐÚNG với 「〜んです」 khi đứng sau Danh từ 「風邪」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "すみません、きのうからちょっと風邪（　　　）。",
     sentenceVi: "Xin lỗi, từ hôm qua tôi bị cảm một chút.",
     options: ["なんです", "んです", "だんです", "のんです"],
@@ -268,7 +271,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["んです"],
-    prompt: "Chọn cách nối ĐÚNG với 「〜んです」 khi đứng sau Tính từ đuôi -i 「痛い」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "どうしたんですか。— 朝から頭が（　　　）。",
     sentenceVi: "Bạn bị làm sao thế? — Từ sáng tôi bị đau đầu.",
     options: ["痛いんです", "痛いなんです", "痛なんです", "痛いですんです"],
@@ -277,7 +280,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["ながら"],
-    prompt: "Chọn dạng động từ ĐÚNG đi với 「〜ながら」(vừa làm A vừa làm B):",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "いつも音楽を（　　　）ながら、勉強します。",
     sentenceVi: "Tôi luôn vừa nghe nhạc vừa học bài.",
     options: ["聞き", "聞く", "聞いて", "聞いた"],
@@ -286,7 +289,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["てはいけません", "ては いけません"],
-    prompt: "Chọn dạng chia ĐÚNG của mẫu cấm đoán 「〜てはいけません」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "図書館の中で大きい声で（　　　）はいけません。",
     sentenceVi: "Không được nói chuyện lớn tiếng trong thư viện.",
     options: ["話して", "話す", "話さない", "話し"],
@@ -295,7 +298,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["ことがあります", "ことが あります"],
-    prompt: "Chọn dạng chia ĐÚNG cho mẫu diễn tả kinh nghiệm 「〜ことがあります」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "私は一度も富士山に（　　　）ことがありません。",
     sentenceVi: "Tôi chưa từng leo núi Phú Sĩ một lần nào.",
     options: ["登った", "登る", "登って", "登り"],
@@ -304,7 +307,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["つもりです"],
-    prompt: "Chọn dạng động từ ĐÚNG cho mẫu dự định 「〜つもりです」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "次の夏休みに国へ（　　　）つもりです。",
     sentenceVi: "Kỳ nghỉ hè tới tôi dự định sẽ về nước.",
     options: ["帰る", "帰ります", "帰って", "帰った"],
@@ -313,7 +316,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["たり"],
-    prompt: "Chọn dạng chia ĐÚNG của mẫu 「〜たり〜たりします」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "日曜日は掃除を（　　　）、映画を見たりします。",
     sentenceVi: "Chủ nhật tôi lúc thì dọn dẹp, lúc thì xem phim.",
     options: ["したり", "するたり", "してたり", "しったり"],
@@ -322,7 +325,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["ために"],
-    prompt: "Phân biệt 「ために」 vs 「ように」 theo tính chủ ý của động từ:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "日本語が上手に（　　　）、毎日ニュースを聞いています。",
     sentenceVi: "Để có thể nói giỏi tiếng Nhật, mỗi ngày tôi đều nghe tin tức.",
     options: ["話せるように", "話せるために", "話すように", "話したために"],
@@ -331,7 +334,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["のに"],
-    prompt: "Chọn dạng kết hợp ĐÚNG với 「〜のに」(mặc dù):",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "今日は（　　　）のに、会社へ行かなければなりません。",
     sentenceVi: "Hôm nay là ngày nghỉ thế mà tôi vẫn phải đi làm.",
     options: ["休みな", "休み", "休みだ", "休みの"],
@@ -340,7 +343,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["すぎます", "すぎる"],
-    prompt: "Chọn dạng ĐÚNG của 「〜すぎる」(quá mức) với tính từ đuôi -i:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "このスープは（　　　）すぎて、飲めません。",
     sentenceVi: "Món súp này nóng quá mức nên tôi không uống được.",
     options: ["熱", "熱い", "熱く", "熱さ"],
@@ -349,7 +352,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["ておきます", "ておく"],
-    prompt: "Phân biệt 「〜ておく」 vs 「〜てある」 vs 「〜てしまう」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "お客さんが来る前に、部屋をきれいに掃除（　　　）。",
     sentenceVi: "Trước khi khách đến, tôi sẽ dọn phòng sạch sẽ sẵn.",
     options: ["しておきます", "してあります", "してしまいます", "してみます"],
@@ -358,7 +361,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["てくれます", "てくれる", "てもらいます", "てあげます"],
-    prompt: "Phân biệt 「〜てくれる」 vs 「〜てあげる」 vs 「〜てもらう」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "重い荷物を持っていたら、知らない人が手伝っ（　　　）。",
     sentenceVi: "Khi tôi đang xách hành lý nặng thì một người lạ đã giúp đỡ tôi.",
     options: ["てくれました", "てあげました", "てもらいました", "てやりました"],
@@ -367,7 +370,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["によると", "伝聞", "nghe nói"],
-    prompt: "Phân biệt 「〜そうだ」(trông có vẻ) vs 「〜そうだ」(nghe nói):",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "天気予報によると、明日は雨が（　　　）そうです。",
     sentenceVi: "Theo dự báo thời tiết thì nghe nói ngày mai trời sẽ mưa.",
     options: ["降る", "降り", "降って", "降ろう"],
@@ -376,7 +379,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["ようにしています", "ようになります", "ようにします"],
-    prompt: "Phân biệt 「〜ようになる」 vs 「〜ようにする」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "健康のために、毎日30分歩く（　　　）。",
     sentenceVi: "Vì sức khỏe, tôi cố gắng duy trì thói quen mỗi ngày đi bộ 30 phút.",
     options: ["ようにしています", "ようになりました", "ことにしました", "ところでした"],
@@ -385,7 +388,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["やすい", "にくい"],
-    prompt: "Chọn dạng ĐÚNG đứng trước 「〜やすい / 〜にくい」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "この辞書は字が大きくて、とても（　　　）やすいです。",
     sentenceVi: "Cuốn từ điển này chữ to nên rất dễ nhìn.",
     options: ["見", "見る", "見て", "見た"],
@@ -394,7 +397,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["申します", "いらっしゃいます", "まいります", "尊敬語", "謙譲語", "Kính ngữ"],
-    prompt: "Chọn Khiêm nhường ngữ ĐÚNG khi tự giới thiệu tên:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "はじめまして、私はベトナムから来たミンと（　　　）。",
     sentenceVi: "Rất hân hạnh được gặp, tôi là Minh đến từ Việt Nam.",
     options: ["申します", "おっしゃいます", "いらっしゃいます", "なさいます"],
@@ -403,7 +406,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["かどうか"],
-    prompt: "Chọn cấu trúc ĐÚNG với 「〜かどうか」(liệu có... hay không):",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "田中さんがパーティーに（　　　）かどうか、まだ分かりません。",
     sentenceVi: "Tôi vẫn chưa biết liệu anh Tanaka có đến bữa tiệc hay không.",
     options: ["来る", "来ます", "来て", "来るの"],
@@ -412,7 +415,7 @@ const CURATED_JLPT_TRAPS: CuratedConnectionTrap[] = [
   },
   {
     matchKeywords: ["によって", "によると"],
-    prompt: "Phân biệt 「〜によって」 vs 「〜によると」:",
+    prompt: JLPT_GRAMMAR_BLANK_PROMPT,
     passageJp: "国（　　　）、食事のマナーが違います。",
     sentenceVi: "Tùy theo mỗi quốc gia mà phép lịch sự trong ăn uống lại khác nhau.",
     options: ["によって", "によると", "について", "にとって"],
@@ -532,7 +535,7 @@ const GRAMMAR_BANK_CACHE = new Map<string, GrammarBankQuestion[]>();
  * - Chỉ nạp câu bẫy kinh điển (`CURATED_JLPT_TRAPS`) khi khớp đúng mẫu ngữ pháp đang dạy trong bài này.
  */
 export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-g301`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-g302`;
   const cached = GRAMMAR_BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -666,6 +669,48 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
   curatedPracticeGrammar.forEach((p, idx) => {
     m1Counter += 1;
     const isTricky = idx % 2 === 1;
+    const hasBlank = p.prompt.includes("（") || p.prompt.includes("(");
+    const hasVietnamese = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(p.prompt);
+    const bracketJpBlank = p.prompt.match(/「([^」]*[（(][^」]*)」/)?.[1];
+    const extractedJp = p.prompt.match(/「([^」]+)」/)?.[1];
+    const viNote = bracketJpBlank
+      ? p.prompt.replace(/「[^」]*」/g, "").replace(/[:：]\s*$/, "").trim()
+      : undefined;
+
+    let finalPrompt = p.prompt;
+    let finalPassage = p.promptKana;
+    let finalHint: string | undefined;
+
+    if (bracketJpBlank) {
+      finalPrompt = JLPT_GRAMMAR_BLANK_PROMPT;
+      finalPassage = bracketJpBlank;
+      finalHint = viNote || undefined;
+    } else if (hasBlank && !hasVietnamese) {
+      finalPrompt = JLPT_GRAMMAR_BLANK_PROMPT;
+      finalPassage = p.prompt;
+    } else if (extractedJp && hasVietnamese) {
+      const lower = p.prompt.toLowerCase();
+      if (lower.includes("khả năng")) {
+        finalPrompt = `「${extractedJp}」の かのうけい（可能形）として ただしい ものを、１・２・３・４から ひとつ えらんで ください。`;
+      } else if (lower.includes("bị động")) {
+        finalPrompt = `「${extractedJp}」の うけみけい（受身形）として ただしい ものを、１・２・３・４から ひとつ えらんで ください。`;
+      } else if (lower.includes("sai khiến")) {
+        finalPrompt = `「${extractedJp}」の しえきけい（使役形）として ただしい ものを、１・２・３・４から ひとつ えらんで ください。`;
+      } else if (lower.includes("ý chí")) {
+        finalPrompt = `「${extractedJp}」の いこうけい（意向形）として ただしい ものを、１・２・３・４から ひとつ えらんで ください。`;
+      } else if (lower.includes("điều kiện")) {
+        finalPrompt = `「${extractedJp}」の じょうけんけい（条件形）として ただしい ものを、１・２・３・４から ひとつ えらんで ください。`;
+      } else if (lower.includes("thể て") || lower.includes("thể te")) {
+        finalPrompt = `「${extractedJp}」の てけい（て形）として ただしい ものを、１・２・３・４から ひとつ えらんで ください。`;
+      } else if (lower.includes("thể た") || lower.includes("thể ta")) {
+        finalPrompt = `「${extractedJp}」の たけい（た形）として ただしい ものを、１・２・３・４から ひとつ えらんで ください。`;
+      } else if (lower.includes("thể ない") || lower.includes("thể nai")) {
+        finalPrompt = `「${extractedJp}」の ないけい（ない形）として ただしい ものを、１・２・３・４から ひとつ えらんで ください。`;
+      } else {
+        finalPrompt = `「${extractedJp}」に ついて、いちばん いい ものを １・２・３・４から ひとつ えらんで ください。`;
+      }
+    }
+
     bank.push({
       id: `${cacheKey}-m1-${m1Counter}`,
       type: "jlpt_grammar_form",
@@ -673,8 +718,9 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       badge: isTricky ? "問題1 • Bẫy bài tập trọng tâm" : "問題1 • Vận dụng ngữ pháp bài",
       isTricky,
       trapNote: isTricky ? "Câu luyện trọng tâm của bài — cẩn thận dạng chia thể!" : undefined,
-      prompt: p.prompt,
-      passageJp: p.promptKana,
+      prompt: finalPrompt,
+      passageJp: finalPassage,
+      hintVi: finalHint,
       options: p.options,
       correctIndex: p.correctIndex,
       explanation: p.explanation,
@@ -714,9 +760,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       trapNote: isTricky
         ? "4 phương án đều thuộc cùng họ ngữ pháp / trợ từ dễ gây nhầm lẫn!"
         : undefined,
-      prompt: isTricky
-        ? "Chọn ngữ pháp / trợ từ CHÍNH XÁC nhất điền vào（　　　）(cẩn thận bẫy cùng nhóm):"
-        : "Chọn từ / cụm ngữ pháp thích hợp để hoàn thành câu sau:",
+      prompt: JLPT_GRAMMAR_BLANK_PROMPT,
       passageJp: `${item.before}（　　　）${item.after}`,
       hintVi: `Ý nghĩa câu: "${item.vi}"`,
       audioText: item.fullJp,
@@ -774,7 +818,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       trapNote: isTricky
         ? "Hãy ghép đúng trật tự ngữ pháp của câu trong bài rồi chọn cụm ở vị trí ★!"
         : undefined,
-      prompt: "Sắp xếp 4 cụm từ dưới đây thành câu đúng rồi chọn cụm nằm ở vị trí ★:",
+      prompt: "つぎの ぶんの ★ に はいる いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
       passageJp: `${item.prefix}${slots}${item.suffix}`,
       hintVi: `Nghĩa câu mục tiêu: "${item.vi}"`,
       starSlotIndex: starSlot,
@@ -841,7 +885,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       typeLabel: GRAMMAR_QUESTION_TYPE_META.jlpt_connection_trap.label,
       badge: "Cấu trúc kết hợp chuẩn",
       isTricky: false,
-      prompt: `Cách kết hợp (接続) ĐÚNG của mẫu ngữ pháp 「${g.pattern}」 trong bài là gì?`,
+      prompt: `「${g.pattern}」の せつぞく（つくりかた）として ただしい ものを、１・２・３・４から ひとつ えらんで ください。`,
       options: formShuffled.options,
       correctIndex: formShuffled.correctIndex,
       explanation: `Mẫu 「${g.pattern}」 (${g.meaning}) kết hợp chuẩn: ${g.formation}.`,
@@ -877,7 +921,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
         typeLabel: GRAMMAR_QUESTION_TYPE_META.jlpt_connection_trap.label,
         badge: "Ý nghĩa mẫu ngữ pháp",
         isTricky: false,
-        prompt: `Mẫu ngữ pháp 「${g.pattern}」 trong bài diễn tả ý nghĩa chính nào?`,
+        prompt: `「${g.pattern}」の いみとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。`,
         options: meanShuffled.options,
         correctIndex: meanShuffled.correctIndex,
         explanation: `「${g.pattern}」 = ${g.meaning}. ${g.explanation}`,
@@ -919,7 +963,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
         badge: "⚡ Bẫy kết hợp (接続)",
         isTricky: true,
         trapNote: "Các đáp án nhiễu cố tình đảo Vる↔Vた, Vます↔Vて hoặc な↔だ!",
-        prompt: `Chọn công thức kết hợp CHÍNH XÁC cho 「${g.pattern}」 (cẩn thận bẫy chia thể):`,
+        prompt: `「${g.pattern}」の せつぞく（つくりかた）として ただしい ものを、１・２・３・４から ひとつ えらんで ください。`,
         options: trapShuffled.options,
         correctIndex: trapShuffled.correctIndex,
         explanation: `Kết hợp chuẩn của 「${g.pattern}」: ${g.formation}.${g.note ? ` Lưu ý: ${g.note}` : ""}`,
@@ -1032,7 +1076,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
         typeLabel: GRAMMAR_QUESTION_TYPE_META.jlpt_grammar_context.label,
         badge: "問題3 • Hiểu sắc thái câu",
         isTricky: false,
-        prompt: "Câu tiếng Nhật trong bài sau diễn đạt sắc thái / ý nghĩa nào đúng nhất?",
+        prompt: "つぎの にほんごの いみとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
         passageJp: item.ex.jp,
         audioText: item.ex.jp,
         options,
@@ -1068,7 +1112,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
         typeLabel: GRAMMAR_QUESTION_TYPE_META.jlpt_grammar_context.label,
         badge: "問題3 • Chọn câu đúng ngữ cảnh",
         isTricky: false,
-        prompt: `Để diễn đạt ý "${item.ex.vi}", câu tiếng Nhật nào sau đây đúng nhất?`,
+        prompt: `「${item.ex.vi}」を あらわす にほんごとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。`,
         audioText: item.ex.jp,
         options,
         correctIndex,
@@ -1122,7 +1166,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       badge: "⚡ Bẫy sắc thái mẫu câu",
       isTricky: true,
       trapNote: "Các đáp án nhiễu lấy ưu tiên từ các mẫu ngữ pháp ngay trong bài học này!",
-      prompt: "Câu hội thoại sau đang vận dụng đúng mẫu ngữ pháp và sắc thái nào?",
+      prompt: "つぎの かいわで つかわれている ぶんぽうとして ただしい ものを、１・２・３・４から ひとつ えらんで ください。",
       passageJp: `A：「${item.ex.jp}」`,
       audioText: item.ex.jp,
       options,
@@ -1159,7 +1203,7 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
       badge: "⚡ Bẫy chọn mẫu theo tình huống",
       isTricky: true,
       trapNote: "Chọn chính xác mẫu ngữ pháp của bài phù hợp với sắc thái & quy tắc dùng!",
-      prompt: `Tình huống cần diễn đạt: "${g.meaning}". Ghi chú ngữ cảnh: ${g.note || g.explanation}`,
+      prompt: `「${g.meaning}」を あらわす ぶんぽうとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。`,
       options,
       correctIndex,
       explanation: `Mẫu phù hợp chính xác là 「${g.pattern}」.${sampleEx ? ` Ví dụ chuẩn: 「${sampleEx.jp}」 ("${sampleEx.vi}").` : ""}`,

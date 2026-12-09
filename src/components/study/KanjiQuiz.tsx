@@ -643,7 +643,7 @@ export function KanjiQuiz({
 
               {/* JLPT Question Box */}
               <div className="rounded-2xl border border-rose-200/70 bg-rose-50/50 p-5 sm:p-6">
-                <p className="text-xs font-bold text-rose-800">{currentQ.prompt}</p>
+                <p className="font-jp text-sm font-bold leading-relaxed text-rose-900">{currentQ.prompt}</p>
 
                 {currentQ.sentenceTarget ? (
                   <p className="font-jp mt-3 rounded-xl border border-rose-200/80 bg-white px-4 py-4 text-lg font-black leading-relaxed text-zinc-950 sm:text-xl">
@@ -668,9 +668,9 @@ export function KanjiQuiz({
                 ) : currentQ.heroMain ? (
                   <div className="mt-3 text-center">
                     <p
-                      className={`font-black text-zinc-950 ${
+                      className={`font-jp font-black text-zinc-950 ${
                         currentQ.heroMain.length <= 2
-                          ? "font-jp text-6xl sm:text-7xl"
+                          ? "text-6xl sm:text-7xl"
                           : "text-3xl text-rose-700"
                       }`}
                     >

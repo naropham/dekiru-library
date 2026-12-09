@@ -755,6 +755,10 @@ export function TopicQuizRunner({
           )}
         </div>
 
+        <p className="font-jp mb-2 text-xs font-bold leading-relaxed text-zinc-600 sm:text-sm">
+          （　　　）に いれるのに いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。
+        </p>
+
         <p className="font-jp text-xl font-black leading-relaxed text-zinc-950 sm:text-2xl">
           {currentQ.beforeJp}
           {currentRec ? (

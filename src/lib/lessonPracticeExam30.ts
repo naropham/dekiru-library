@@ -630,7 +630,7 @@ function buildKanjiWritingDetail(
 const EXAM_CACHE = new Map<string, PracticeExamQuestion[]>();
 
 export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-L${lesson.lessonNumber}-practice30-v2`;
+  const cacheKey = `${lesson.bookSlug}-L${lesson.lessonNumber}-practice30-v3`;
   const cached = EXAM_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -771,8 +771,8 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       section: "p1_kanji_to_hira",
       badge: "問題1 • Đọc Kanji → Hiragana",
       prompt: sent
-        ? "Chọn cách đọc Hiragana ĐÚNG của từ gạch chân trong câu sau:"
-        : "Chọn cách đọc Hiragana ĐÚNG của từ sau:",
+        ? "＿＿＿の ことばは ひらがなで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。"
+        : "つぎの かんじの よみかたとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: sent?.before,
       sentenceTarget: sent ? entry.word : undefined,
       sentenceAfter: sent?.after,
@@ -804,7 +804,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
         number: 0,
         section: "p1_kanji_to_hira",
         badge: "問題1 • Đọc Kanji → Hiragana",
-        prompt: "Chọn cách đọc Hiragana ĐÚNG của chữ Hán sau:",
+        prompt: "つぎの かんじの よみかたとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
         heroMain: k.char,
         speakText: reading,
         focusKanjiWord: k.char,
@@ -853,8 +853,8 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       section: "p2_hira_to_kanji",
       badge: "問題2 • Hiragana → Chữ Hán",
       prompt: sent
-        ? "Chọn chữ Hán viết ĐÚNG cho phần gạch chân trong câu sau:"
-        : "Chọn chữ Hán viết ĐÚNG cho cách đọc sau:",
+        ? "＿＿＿の ことばは かんじで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。"
+        : "つぎの ことばは かんじで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。",
       sentenceBefore: sent?.before,
       sentenceTarget: sent ? entry.reading : undefined,
       sentenceAfter: sent?.after,
@@ -935,7 +935,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p3_kanji_compare",
       badge: "So sánh chữ Hán gần giống nét",
-      prompt: "So sánh kỹ các chữ Hán gần giống nét và chọn từ ĐÚNG điền vào chỗ trống:",
+      prompt: "（　　　）に はいる ただしい かんじを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: item.before,
       sentenceAfter: item.after,
       isBlank: true,
@@ -980,7 +980,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p3_kanji_compare",
       badge: "So sánh chữ Hán gần giống nét",
-      prompt: "So sánh kỹ mặt chữ gần giống nét và chọn chữ Hán ĐÚNG điền vào chỗ trống:",
+      prompt: "（　　　）に はいる ただしい かんじを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: sent.before,
       sentenceAfter: sent.after,
       isBlank: true,
@@ -1036,7 +1036,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p3_kanji_compare",
       badge: "So sánh chữ Hán gần giống nét",
-      prompt: `So sánh 4 chữ Hán gần giống nét dưới đây và chọn chữ mang nghĩa 「${k.meaning}」:`,
+      prompt: `「${k.meaning}」を あらわす ただしい かんじを、１・２・３・４から ひとつ えらんで ください。`,
       focusKanjiWord: k.char,
       options,
       correctIndex,
@@ -1117,7 +1117,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p4_vocab_context",
       badge: "問題3 • Điền từ theo ngữ cảnh",
-      prompt: "Chọn từ vựng thích hợp nhất để điền vào chỗ trống （　　　）:",
+      prompt: "（　　　）に なにを いれますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。",
       sentenceBefore: sent.before,
       sentenceAfter: sent.after,
       isBlank: true,
@@ -1190,7 +1190,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p5_synonym",
       badge: "問題4 • Từ cùng nghĩa",
-      prompt: "Chọn từ/cụm từ có nghĩa GẦN NHẤT với phần gạch chân trong câu sau:",
+      prompt: "＿＿＿の ことばと だいたい おなじ いみの ものを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: item.before,
       sentenceTarget: item.target,
       sentenceAfter: item.after,
@@ -1240,7 +1240,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p5_synonym",
       badge: "問題4 • Từ cùng nghĩa",
-      prompt: "Chọn cách diễn đạt tiếng Nhật có nghĩa GẦN NHẤT với phần gạch chân:",
+      prompt: "＿＿＿の ことばと だいたい おなじ いみの ものを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: sent.before,
       sentenceTarget: entry.word,
       sentenceAfter: sent.after,
@@ -1291,8 +1291,8 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       section: "p5_synonym",
       badge: "問題4 • Diễn đạt tương đương",
       prompt: sent
-        ? "Chọn cách diễn đạt nghĩa GẦN NHẤT với phần gạch chân trong câu sau:"
-        : "Chọn cách diễn đạt nghĩa ĐÚNG của từ sau:",
+        ? "＿＿＿の ことばと だいたい おなじ いみの ものを、１・２・３・４から ひとつ えらんで ください。"
+        : "つぎの ことばの いみとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: sent?.before,
       sentenceTarget: sent ? entry.word : undefined,
       sentenceAfter: sent?.after,
@@ -1351,7 +1351,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p6_grammar_mcq",
       badge: "Ngữ pháp 問題1 • Chọn dạng ngữ pháp",
-      prompt: "Chọn mẫu ngữ pháp / dạng chia thể ĐÚNG điền vào chỗ trống （　　　）:",
+      prompt: "（　　　）に いれるのに いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: item.before,
       sentenceAfter: item.after,
       isBlank: true,
@@ -1433,7 +1433,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p6_grammar_mcq",
       badge: "Ngữ pháp 問題1 • Chọn dạng ngữ pháp",
-      prompt: "Chọn mẫu ngữ pháp / trợ từ thích hợp nhất điền vào chỗ trống （　　　）:",
+      prompt: "（　　　）に いれるのに いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: before,
       sentenceAfter: after,
       isBlank: true,
@@ -1490,7 +1490,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
           number: 0,
           section: "p6_grammar_mcq",
           badge: "Ngữ pháp 問題1 • Trợ từ & Cấu trúc",
-          prompt: "Chọn trợ từ thích hợp nhất điền vào chỗ trống （　　　）:",
+          prompt: "（　　　）に いれるのに いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
           sentenceBefore: before,
           sentenceAfter: after,
           isBlank: true,
@@ -1556,7 +1556,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p7_grammar_star",
       badge: "Ngữ pháp 問題2 • Sắp xếp câu ★",
-      prompt: "Sắp xếp 4 cụm từ vào các ô trống sao cho thành câu đúng và chọn cụm nằm ở vị trí ★:",
+      prompt: "つぎの ぶんの ★ に はいる いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: item.before,
       sentenceAfter: item.after,
       isStarOrder: true,
@@ -1612,7 +1612,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p7_grammar_star",
       badge: "Ngữ pháp 問題2 • Sắp xếp câu ★",
-      prompt: "Sắp xếp 4 cụm từ vào các ô trống sao cho thành câu đúng và chọn cụm nằm ở vị trí ★:",
+      prompt: "つぎの ぶんの ★ に はいる いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
       sentenceBefore: split.before,
       sentenceAfter: split.after,
       isStarOrder: true,
@@ -1665,7 +1665,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
         number: 0,
         section: "p7_grammar_star",
         badge: "Ngữ pháp 問題2 • Sắp xếp câu ★",
-        prompt: "Sắp xếp 4 cụm từ vào các ô trống sao cho thành câu đúng và chọn cụm nằm ở vị trí ★:",
+        prompt: "つぎの ぶんの ★ に はいる いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
         sentenceBefore: split.before,
         sentenceAfter: split.after,
         isStarOrder: true,
@@ -1725,7 +1725,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p2_hira_to_kanji",
       badge: "問題2 • Hiragana → Chữ Hán",
-      prompt: "Chọn chữ Hán viết ĐÚNG cho cách đọc sau:",
+      prompt: "つぎの ことばは かんじで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。",
       heroMain: entry.reading,
       speakText: entry.reading,
       focusKanjiWord: entry.word,
@@ -1770,7 +1770,7 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
       number: 0,
       section: "p5_synonym",
       badge: "問題4 • Diễn đạt tương đương",
-      prompt: "Chọn cách diễn đạt nghĩa ĐÚNG của từ sau:",
+      prompt: "つぎの ことばの いみとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
       heroMain: entry.word,
       speakText: entry.reading,
       focusKanjiWord: entry.hasKanji ? entry.word : undefined,

@@ -477,9 +477,8 @@ export function N3GrammarModule({ showKana }: N3GrammarModuleProps) {
             <span className="text-emerald-700">Đúng: {starScore}</span>
           </div>
 
-          <p className="text-xs font-semibold text-zinc-500">
-            Bấm lần lượt 4 mảnh bên dưới theo đúng thứ tự câu hoàn chỉnh để tìm mảnh nằm ở vị trí{" "}
-            <strong className="text-amber-600">★</strong> (bấm lại mảnh trong ô để gỡ ra):
+          <p className="font-jp text-xs font-bold leading-relaxed text-zinc-700 sm:text-sm">
+            次の 文の <strong className="text-amber-600">★</strong> に 入る 最も よい ものを、１・２・３・４から 一つ 選びなさい。
           </p>
 
           {/* Sentence with 4 interactive slots */}

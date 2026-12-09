@@ -942,7 +942,7 @@ export function GrammarCheckStudio({
 
               {/* Prompt Box */}
               <div className="space-y-3 rounded-2xl border border-purple-200/70 bg-purple-50/40 p-5">
-                <p className="text-sm font-black text-zinc-900 sm:text-base">{currentQ.prompt}</p>
+                <p className="font-jp text-sm font-black leading-relaxed text-zinc-900 sm:text-base">{currentQ.prompt}</p>
 
                 {currentQ.passageJp && (
                   <div className="font-jp rounded-xl border border-purple-200/80 bg-white px-4 py-4 text-base font-black leading-relaxed text-zinc-950 sm:text-lg">

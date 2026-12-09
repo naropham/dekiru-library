@@ -781,10 +781,10 @@ export function N3KanjiModule() {
                 <span className="rounded-lg bg-zinc-900 px-2.5 py-1 text-white">
                   Câu {bIdx + 1} / {blitzQs.length}
                 </span>
-                <span className="rounded-lg bg-amber-100 px-2.5 py-1 text-amber-900">
+                <span className="font-jp rounded-lg bg-amber-100 px-2.5 py-1 text-amber-900">
                   {currentBlitzQ.mode === "reading"
-                    ? "Chọn cách đọc Hiragana đúng"
-                    : "Chọn nghĩa tiếng Việt đúng"}
+                    ? "ただしい よみかたを えらんで ください。"
+                    : "ただしい いみを えらんで ください。"}
                 </span>
                 <span className="text-emerald-700">Đúng: {blitzCorrectCount}</span>
               </div>

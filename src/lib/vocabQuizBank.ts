@@ -292,7 +292,7 @@ const BANK_CACHE = new Map<string, VocabQuizQuestion[]>();
  * - Tỷ lệ cân bằng ~50% Chuẩn + ~50% Bẫy lắt léo, chống trùng lặp, không ghép câu giả.
  */
 export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
-  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-v303`;
+  const cacheKey = `${lesson.bookSlug}-${lesson.lessonNumber}-v304`;
   const cached = BANK_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -489,14 +489,40 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
   for (const p of lesson.practice.filter((item) => item.type === "vocab")) {
     ctxCounter += 1;
     const correctOpt = p.options[p.correctIndex];
+    const hasBlank = p.prompt.includes("（") || p.prompt.includes("(");
+    const hasVietnamese = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(p.prompt);
+    const bracketJpBlank = p.prompt.match(/「([^」]*[（(][^」]*)」/)?.[1];
+    const extractedJp = p.prompt.match(/「([^」]+)」/)?.[1];
+    const viNote = bracketJpBlank
+      ? p.prompt.replace(/「[^」]*」/g, "").replace(/[()（）:：]/g, "").trim()
+      : undefined;
+
+    let finalPrompt = p.prompt;
+    let finalPassage = p.promptKana;
+    let finalHint: string | undefined;
+
+    if (bracketJpBlank) {
+      finalPrompt = "（　　　）に なにを いれますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。";
+      finalPassage = bracketJpBlank;
+      finalHint = viNote || undefined;
+    } else if (hasBlank && !hasVietnamese) {
+      finalPrompt = "（　　　）に なにを いれますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。";
+      finalPassage = p.prompt;
+    } else if (extractedJp && hasVietnamese) {
+      finalPrompt = `「${extractedJp}」について、いちばん いい ものを １・２・３・４から ひとつ えらんで ください。`;
+    } else if (hasVietnamese) {
+      finalPrompt = `つぎの ばめんに いちばん あう ことばを、１・２・３・４から ひとつ えらんで ください。（${p.prompt}）`;
+    }
+
     bank.push({
       id: `${cacheKey}-ctx-${ctxCounter}`,
       type: "jlpt_context",
       typeLabel: VOCAB_QUESTION_TYPE_META.jlpt_context.label,
       badge: "問題3 • Bài tập trọng tâm bài",
       isTricky: false,
-      prompt: p.prompt,
-      passageJp: p.promptKana,
+      prompt: finalPrompt,
+      passageJp: finalPassage,
+      passageHint: finalHint,
       options: p.options,
       correctIndex: p.correctIndex,
       explanation: p.explanation,
@@ -549,7 +575,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
       trapNote: isTricky
         ? "Cả 4 đáp án đều lấy ngay trong bài này — đọc kỹ ngữ cảnh câu trước khi chọn!"
         : undefined,
-      prompt: "Chọn từ vựng phù hợp nhất để điền vào chỗ trống（　　　）:",
+      prompt: "（　　　）に なにを いれますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。",
       passageJp: entry.passageJp,
       passageHint: isTricky ? `Gợi ý nghĩa câu: "${entry.sentenceVi}"` : entry.hint,
       audioText: entry.audio,
@@ -609,7 +635,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
       badge: "問題3 • Bẫy ngữ cảnh chuẩn JLPT",
       isTricky: true,
       trapNote: "Bẫy chuẩn đề thi JLPT cho từ vựng trọng tâm của bài học này!",
-      prompt: "Chọn từ thích hợp nhất điền vào chỗ trống（　　　）:",
+      prompt: "（　　　）に なにを いれますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。",
       passageJp,
       passageHint: `Dịch câu: "${item.translationVi}"`,
       audioText: fullSentenceJp,
@@ -668,7 +694,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
       typeLabel: VOCAB_QUESTION_TYPE_META.jlpt_reading_trap.label,
       badge: "問題1 • Cách đọc từ",
       isTricky: false,
-      prompt: `Cách đọc Hiragana đúng của từ 「${surf}」 là gì?`,
+      prompt: `「${surf}」は ひらがなで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。`,
       passageJp: hasRealExample ? v.exampleJp : undefined,
       passageHint: `Nghĩa tiếng Việt: "${v.meaning}".`,
       audioText: cleanKana,
@@ -713,7 +739,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
       typeLabel: VOCAB_QUESTION_TYPE_META.jlpt_reading_trap.label,
       badge: "Từ vựng → Nghĩa",
       isTricky: false,
-      prompt: `Từ 「${displayWord(v)}」 có nghĩa tiếng Việt là gì?`,
+      prompt: `「${displayWord(v)}」の いみとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。`,
       passageJp: v.exampleJp || undefined,
       audioText: cleanKana,
       options,
@@ -762,7 +788,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
       badge: "問題1 • Bẫy trường âm / xúc âm",
       isTricky: true,
       trapNote: "Bẫy chuẩn JLPT: thêm/bớt trường âm う・い, xúc âm っ hoặc biến âm đục!",
-      prompt: `Chọn cách đọc CHÍNH XÁC của 「${surf}」 (cẩn thận trường âm, xúc âm và biến âm):`,
+      prompt: `「${surf}」の よみかたとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。`,
       passageJp: hasRealExample ? v.exampleJp : undefined,
       passageHint: `Nghĩa tiếng Việt: "${v.meaning}".`,
       audioText: cleanKana,
@@ -811,7 +837,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
       badge: "問題2 • Bẫy mặt chữ Kanji",
       isTricky: true,
       trapNote: "Các đáp án nhiễu cố tình đổi 1 chữ Kanji giống nét — soi kỹ từng bộ thủ!",
-      prompt: `Chọn chữ Kanji viết ĐÚNG cho từ 「${cleanKana}」 (${v.meaning}):`,
+      prompt: `「${cleanKana}」は かんじで どう かきますか。１・２・３・４から いちばん いい ものを ひとつ えらんで ください。`,
       passageJp: hasRealExample ? v.exampleJp!.replace(surf, `【${cleanKana}】`) : undefined,
       passageHint: hasRealExample ? `Dịch câu: "${v.exampleVi}"` : `Nghĩa của từ: "${v.meaning}".`,
       audioText: cleanKana,
@@ -894,7 +920,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
         typeLabel: VOCAB_QUESTION_TYPE_META.jlpt_synonym.label,
         badge: "Nghĩa câu trong bài",
         isTricky: false,
-        prompt: "Câu tiếng Nhật trong bài học dưới đây có nghĩa sát nhất là gì?",
+        prompt: "つぎの にほんごの いみとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。",
         passageJp: sent.jp,
         passageHint: `Trọng tâm bài học: ${sent.focus}`,
         audioText: sent.jp,
@@ -941,7 +967,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
       badge: "問題4 • Đồng nghĩa chuẩn JLPT",
       isTricky: true,
       trapNote: "Đề 問題4 chuẩn JLPT cho từ vựng thuộc bài học này!",
-      prompt: `Từ/cụm từ nào có nghĩa GẦN NHẤT với phần trong ngoặc 【${item.target}】?`,
+      prompt: `【${item.target}】の ことばと だいたい おなじ いみの ものを、１・２・３・４から ひとつ えらんで ください。`,
       passageJp,
       passageHint: `Dịch câu: "${item.translationVi}"`,
       audioText: fullSentenceJp,
@@ -983,7 +1009,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
       typeLabel: VOCAB_QUESTION_TYPE_META.jlpt_synonym.label,
       badge: "Nghĩa Việt → Từ tiếng Nhật",
       isTricky: false,
-      prompt: `Từ tiếng Nhật nào trong bài học mang nghĩa "${v.meaning}"?`,
+      prompt: `「${v.meaning}」を あらわす にほんごとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。`,
       audioText: v.kana,
       options,
       correctIndex,
@@ -1028,7 +1054,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
         badge: "⚡ Bẫy chọn từ trong bài",
         isTricky: true,
         trapNote: "Cả 4 từ đều là từ vựng trong bài này và không kèm cách đọc!",
-        prompt: `Chọn đúng từ tiếng Nhật trong bài mang nghĩa "${v.meaning}":`,
+        prompt: `「${v.meaning}」を あらわす にほんごとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。`,
         audioText: v.kana,
         options,
         correctIndex,
@@ -1066,7 +1092,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
         badge: "⚡ Bẫy nghĩa trong bài",
         isTricky: true,
         trapNote: "4 đáp án nghĩa đều lấy từ các từ vựng ngay trong bài — đọc kỹ để tránh nhầm!",
-        prompt: `Từ 「${surf}」 có nghĩa CHÍNH XÁC nhất là gì?`,
+        prompt: `「${surf}」の いみとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。`,
         passageJp: v.exampleJp || undefined,
         audioText: v.kana,
         options,
@@ -1117,7 +1143,7 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
       badge: "問題5 • Cách dùng từ chuẩn bài học",
       isTricky: true,
       trapNote: "Đề 問題5 chuẩn JLPT cho đúng từ vựng xuất hiện trong bài học này!",
-      prompt: `Chọn câu sử dụng ĐÚNG nhất từ 「${item.word}」 (${item.reading}) theo chuẩn JLPT 問題5:`,
+      prompt: `「${item.word}」（${item.reading}）の つかいかたとして いちばん いい ものを、１・２・３・４から ひとつ えらんで ください。`,
       passageHint: `Gợi ý nghĩa: "${item.meaningVi}"`,
       audioText: item.reading,
       options: shuffled,

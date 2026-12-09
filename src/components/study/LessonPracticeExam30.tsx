@@ -696,7 +696,7 @@ export function LessonPracticeExam30({
 
           {/* Question Stem Box (ZERO INLINE HINTS!) */}
           <div className="space-y-3 rounded-2xl border border-zinc-200/90 bg-gradient-to-b from-zinc-50/90 to-white p-5">
-            <p className="text-xs font-black text-rose-800 sm:text-sm">{currentQ.prompt}</p>
+            <p className="font-jp text-sm font-black leading-relaxed text-rose-900 sm:text-base">{currentQ.prompt}</p>
 
             {/* Type A: Sentence with Underline / Blank / Star Reordering */}
             {(currentQ.sentenceBefore !== undefined || currentQ.sentenceAfter !== undefined) && (

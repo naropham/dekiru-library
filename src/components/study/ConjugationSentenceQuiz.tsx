@@ -1288,8 +1288,8 @@ export function ConjugationSentenceQuiz({ groupFilter }: ConjugationSentenceQuiz
       <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/75 p-5 sm:p-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-zinc-900 px-2.5 py-0.5 text-[11px] font-bold text-white">
-              Chọn cách chia phù hợp
+            <span className="font-jp rounded-md bg-zinc-900 px-2.5 py-0.5 text-xs font-bold text-white">
+              （　　　）に いれる ただしい かたちを えらんで ください。
             </span>
             <span
               className={`rounded-md border px-2 py-0.5 text-[11px] font-black ${getLevelBadgeClass(currentQ.level)}`}

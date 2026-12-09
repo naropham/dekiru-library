@@ -622,21 +622,21 @@ export function GrammarCheckStudio({
 
           {subMode === "mcq" && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-black text-amber-900">
-                <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                {bankTrickyCount} câu Bẫy JLPT
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FAF7F0] px-2 py-1 text-[11px] font-semibold text-stone-700">
+                <ShieldAlert className="h-3.5 w-3.5 text-[#B07A28]" />
+                {bankTrickyCount} câu nâng cao
               </span>
-              <div className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5">
-                <span className="px-2 text-[11px] font-bold text-zinc-400">Gói:</span>
+              <div className="flex items-center gap-0.5 rounded-lg border border-[#E5DFD3] bg-[#F4EFE5] p-0.5">
+                <span className="px-2 text-[11px] font-medium text-stone-500">Số câu:</span>
                 {PACK_SIZES.map((sz) => (
                   <button
                     key={sz}
                     type="button"
                     onClick={() => setPackSize(sz)}
-                    className={`rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                    className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
                       packSize === sz && !isRetryWrongMode
-                        ? "bg-zinc-900 text-white"
-                        : "text-zinc-600 hover:bg-zinc-100"
+                        ? "bg-white text-stone-900 shadow-sm"
+                        : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
                     {sz}
@@ -646,7 +646,7 @@ export function GrammarCheckStudio({
               <button
                 type="button"
                 onClick={() => startNewPack(packSize, filterType, difficulty)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-purple-700"
+                className="btn-3d-torii px-3 py-1.5 text-xs"
               >
                 <Shuffle className="h-3.5 w-3.5" /> Trộn đề mới
               </button>
@@ -656,25 +656,23 @@ export function GrammarCheckStudio({
 
         {/* Difficulty & JLPT Format Filters (MCQ only) */}
         {subMode === "mcq" && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EFEAE0] pt-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { id: "balanced", label: "50% Chuẩn + 50% Bẫy" },
-                  { id: "tricky", label: `⚡ Chỉ Bẫy (${bankTrickyCount})` },
-                  { id: "standard", label: `Chỉ Chuẩn (${fullBank.length - bankTrickyCount})` },
+                  { id: "balanced", label: "Cân bằng (Chuẩn + Nâng cao)" },
+                  { id: "tricky", label: `Nâng cao (${bankTrickyCount})` },
+                  { id: "standard", label: `Cơ bản (${fullBank.length - bankTrickyCount})` },
                 ] as const
               ).map((d) => (
                 <button
                   key={d.id}
                   type="button"
                   onClick={() => setDifficulty(d.id)}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition-colors ${
+                  className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                     difficulty === d.id
-                      ? d.id === "tricky"
-                        ? "border-amber-500 bg-amber-500 text-white"
-                        : "border-zinc-900 bg-zinc-900 text-white"
-                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                      ? "border-[#1C1917] bg-[#1C1917] text-white"
+                      : "border-[#E5DFD3] bg-white text-stone-600 hover:border-stone-400 hover:text-stone-900"
                   }`}
                 >
                   {d.label}
@@ -686,13 +684,13 @@ export function GrammarCheckStudio({
               <button
                 type="button"
                 onClick={() => setFilterType("all")}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                   filterType === "all"
-                    ? "border-purple-700 bg-purple-700 text-white"
-                    : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                    ? "border-[#1F4B73] bg-[#1F4B73] text-white"
+                    : "border-[#E5DFD3] bg-white text-stone-600 hover:border-stone-400 hover:text-stone-900"
                 }`}
               >
-                Tất cả dạng ({fullBank.length})
+                Tất cả ({fullBank.length})
               </button>
               {ALL_GRAMMAR_QUESTION_TYPES.map((t) => {
                 const countInBank = fullBank.filter((q) => q.type === t).length;
@@ -703,10 +701,10 @@ export function GrammarCheckStudio({
                     key={t}
                     type="button"
                     onClick={() => setFilterType(t)}
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                       filterType === t
-                        ? "border-purple-700 bg-purple-700 text-white"
-                        : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                        ? "border-[#1F4B73] bg-[#1F4B73] text-white"
+                        : "border-[#E5DFD3] bg-white text-stone-600 hover:border-stone-400 hover:text-stone-900"
                     }`}
                   >
                     {meta.shortLabel} ({countInBank})

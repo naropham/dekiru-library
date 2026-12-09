@@ -1,5 +1,6 @@
 import { LessonData, VocabItem } from "@/types/dekiru";
-import { getBookBySlug } from "@/data/books";
+import { getCachedEarlierLessons } from "@/data/booksLoader";
+import { getTaughtKanjiUpTo } from "@/data/taughtKanjiIndex";
 import {
   buildShuffledOptions,
   cleanReadingBase,
@@ -299,13 +300,11 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
   const vocab = lesson.vocab;
   if (!vocab.length) return [];
 
-  const book = getBookBySlug(lesson.bookSlug);
-  // ONLY earlier lessons of the SAME book are ever allowed as last-resort distractor fallback (NEVER as question targets, NEVER future lessons, NEVER N3!)
-  const earlierLessonsVocab: VocabItem[] = book
-    ? book.lessons
-        .filter((l) => l.lessonNumber < lesson.lessonNumber)
-        .flatMap((l) => l.vocab)
-    : [];
+  // ONLY earlier lessons already cached from the SAME book may serve as last-resort distractor fallback (zero full-book static bundle!)
+  const earlierLessonsVocab: VocabItem[] = getCachedEarlierLessons(
+    lesson.bookSlug,
+    lesson.lessonNumber
+  ).flatMap((l) => l.vocab);
   const distractorFallbackPool: VocabItem[] = [...vocab, ...earlierLessonsVocab];
 
   const dedupBySurface = (list: VocabItem[]): VocabItem[] => {
@@ -343,15 +342,11 @@ export function getVocabQuestionBank(lesson: LessonData): VocabQuizQuestion[] {
   const lookupVocabOpt = (opt: string): VocabItem | undefined =>
     vocabBySurface.get(opt) ?? vocabByDisplay.get(opt) ?? vocabBySurface.get(cleanSurface(opt));
 
-  const soCapBook = lesson.bookSlug === "so-trung-cap" ? getBookBySlug("so-cap") : undefined;
-  const taughtKanjiUpToHere = new Set<string>([
-    ...(soCapBook ? soCapBook.lessons.flatMap((l) => l.kanji.map((k) => k.char)) : []),
-    ...(book
-      ? book.lessons
-          .filter((l) => l.lessonNumber <= lesson.lessonNumber)
-          .flatMap((l) => l.kanji.map((k) => k.char))
-      : lesson.kanji.map((k) => k.char)),
-  ]);
+  const taughtKanjiUpToHere = getTaughtKanjiUpTo(
+    lesson.bookSlug,
+    lesson.lessonNumber,
+    lesson.kanji.map((k) => k.char)
+  );
   const lessonKanjiPool = Array.from(new Set(lesson.kanji.map((k) => k.char)));
 
   const seed =

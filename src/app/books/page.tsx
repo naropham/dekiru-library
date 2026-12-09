@@ -1,89 +1,172 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BookOpen, CheckCircle2, Layers } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { DEKIRU_BOOKS_META } from "@/data/booksMeta";
 import { useApp } from "@/context/AppContext";
+import type { BookSlug } from "@/types/dekiru";
+
+const BOOK_EDITORIAL_THEME: Record<
+  BookSlug,
+  { spine: string; stampBg: string; stampText: string; jpLevel: string; jlpt: string }
+> = {
+  "so-cap": {
+    spine: "#B83B3E",
+    stampBg: "#FAF0F0",
+    stampText: "#9E2E31",
+    jpLevel: "初級",
+    jlpt: "N5 → N4",
+  },
+  "so-trung-cap": {
+    spine: "#1F4B73",
+    stampBg: "#EEF3F8",
+    stampText: "#1A3F61",
+    jpLevel: "初中級",
+    jlpt: "N4 → N3",
+  },
+  "trung-cap": {
+    spine: "#2E5D4B",
+    stampBg: "#EEF5F1",
+    stampText: "#23493A",
+    jpLevel: "中級",
+    jlpt: "N3 → N2",
+  },
+};
 
 export default function BooksPage() {
   const { progress } = useApp();
 
   return (
-    <div className="space-y-4">
-      <div className="card-3d flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
-        <h1 className="text-sm font-black text-zinc-900 sm:text-base">
-          3 Quyển Sách Dekiru Nihongo
-        </h1>
+    <div className="space-y-6">
+      {/* Editorial Header */}
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E5DFD3] pb-4">
+        <div>
+          <p className="font-jp text-xs font-medium tracking-widest text-stone-500">
+            できる日本語シリーズ • LỘ TRÌNH GIÁO TRÌNH
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">
+            3 Quyển Giáo Trình Dekiru Nihongo
+          </h1>
+        </div>
+        <p className="max-w-md text-xs leading-relaxed text-stone-500 sm:text-right">
+          Mỗi quyển gồm 15 bài học đồng bộ 8 phân hệ: Từ vựng, Kanji, Ngữ pháp, Nghe hội thoại,
+          Đọc hiểu JLPT, Luyện nói AI, Đề 30 câu và Xuất đề PDF tự luận.
+        </p>
       </div>
 
-      <div className="space-y-6">
+      {/* 3 Textbook-Cover Cards with Spines */}
+      <div className="grid gap-6 lg:grid-cols-3">
         {DEKIRU_BOOKS_META.map((book) => {
+          const theme = BOOK_EDITORIAL_THEME[book.slug];
           const importedCount = book.importedCount;
           let doneCount = 0;
           for (let n = 1; n <= book.totalLessons; n += 1) {
             if ((progress[`${book.slug}-${n}`]?.stars ?? 0) > 0) doneCount += 1;
           }
+          const pct = Math.round((doneCount / book.totalLessons) * 100);
+          const isReady = importedCount > 0;
 
           return (
-            <div
+            <article
               key={book.slug}
-              className="card-3d grid items-center gap-6 p-6 md:grid-cols-12"
+              className="group relative flex overflow-hidden rounded-xl border border-[#DFD8CA] bg-[#FFFEFB] transition-all duration-200 hover:-translate-y-0.5 hover:border-stone-400"
+              style={{
+                boxShadow:
+                  "0 1px 2px rgba(28, 25, 23, 0.05), 0 10px 24px -16px rgba(28, 25, 23, 0.14)",
+              }}
             >
-              <div className="flex items-center gap-4 md:col-span-8">
-                <div
-                  className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-3xl text-white shadow-lg"
-                  style={{ backgroundColor: book.accentColor }}
-                >
-                  <BookOpen className="h-7 w-7" />
-                  <span className="mt-0.5 text-xs font-black">Quyển {book.order}</span>
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-black text-slate-600">
-                      Quyển {book.order}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-extrabold text-emerald-700">
-                      <Layers className="h-3.5 w-3.5" /> {book.totalLessons} bài học
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-3 py-0.5 text-xs font-extrabold text-sky-700">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Đã nạp {importedCount}/{book.totalLessons} bài
-                    </span>
-                  </div>
-                  <h2 className="mt-1.5 text-2xl font-black text-slate-800">{book.title}</h2>
-                  <p className="font-jp text-sm font-bold text-slate-400">{book.subtitle}</p>
-                  <p className="mt-2 text-sm font-semibold text-slate-600">
-                    {book.description}
-                  </p>
-                </div>
+              {/* Book Spine */}
+              <div
+                className="relative flex w-3.5 shrink-0 flex-col items-center justify-between py-4"
+                style={{ backgroundColor: theme.spine }}
+              >
+                <span className="h-6 w-[1px] bg-white/35" />
+                <span className="h-6 w-[1px] bg-white/35" />
               </div>
 
-              <div className="flex flex-col items-stretch gap-3 md:col-span-4 md:items-end">
-                <div className="w-full space-y-1">
-                  <div className="flex justify-between text-xs font-extrabold text-slate-500">
-                    <span>Tiến độ hoàn thành</span>
+              {/* Subtle Book Crease Shadow */}
+              <div
+                aria-hidden="true"
+                className="w-1.5 shrink-0 bg-gradient-to-r from-stone-900/[0.06] to-transparent"
+              />
+
+              {/* Cover Body */}
+              <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                        <span>Quyển {book.order}</span>
+                        <span className="text-stone-300">•</span>
+                        <span>{theme.jlpt}</span>
+                      </div>
+                      <h2 className="text-xl font-bold leading-snug tracking-tight text-stone-900">
+                        {book.title}
+                      </h2>
+                      <p className="font-jp text-xs font-medium text-stone-500">{book.subtitle}</p>
+                    </div>
+
+                    {/* Vertical Japanese Textbook Stamp */}
+                    <div
+                      className="font-jp flex shrink-0 items-center justify-center rounded border px-1.5 py-2 text-xs font-bold tracking-widest"
+                      style={{
+                        backgroundColor: theme.stampBg,
+                        color: theme.stampText,
+                        borderColor: `${theme.spine}30`,
+                        writingMode: "vertical-rl",
+                      }}
+                    >
+                      {theme.jpLevel}
+                    </div>
+                  </div>
+
+                  <p className="mt-4 text-sm leading-relaxed text-stone-600">{book.description}</p>
+                </div>
+
+                {/* Metadata + Progress + CTA */}
+                <div className="mt-6 space-y-4 border-t border-[#EFEAE0] pt-4">
+                  <div className="flex items-center justify-between text-xs text-stone-500">
                     <span>
-                      {doneCount}/{book.totalLessons} bài
+                      Học liệu:{" "}
+                      <strong className="font-semibold text-stone-800">
+                        {importedCount}/{book.totalLessons} bài
+                      </strong>
+                    </span>
+                    <span>
+                      Tiến độ:{" "}
+                      <strong className="font-semibold text-stone-800">
+                        {doneCount}/{book.totalLessons} ({pct}%)
+                      </strong>
                     </span>
                   </div>
-                  <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFEAE0]">
                     <div
-                      className="h-full rounded-full"
+                      className="h-full rounded-full transition-all duration-300"
                       style={{
-                        width: `${Math.max(Math.round((doneCount / book.totalLessons) * 100), 5)}%`,
-                        backgroundColor: book.accentColor,
+                        width: `${doneCount > 0 ? Math.max(pct, 4) : 0}%`,
+                        backgroundColor: theme.spine,
                       }}
                     />
                   </div>
+
+                  <Link
+                    href={`/books/${book.slug}`}
+                    prefetch={false}
+                    className={`flex w-full items-center justify-between rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors ${
+                      isReady
+                        ? "border-[#1C1917] bg-[#1C1917] text-white hover:bg-[#2E2925]"
+                        : "border-[#DDD6C8] bg-[#FAF7F0] text-stone-600 hover:border-stone-400 hover:text-stone-900"
+                    }`}
+                  >
+                    <span>
+                      {isReady ? `Mở mục lục ${book.totalLessons} bài` : "Xem khung 15 bài học"}
+                    </span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
                 </div>
-                <Link
-                  href={`/books/${book.slug}`}
-                  className="btn-3d-meadow w-full text-sm md:w-auto"
-                >
-                  Vào học {book.totalLessons} bài
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
               </div>
-            </div>
+            </article>
           );
         })}
       </div>

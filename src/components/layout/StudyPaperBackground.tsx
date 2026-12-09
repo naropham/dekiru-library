@@ -2,24 +2,24 @@
 
 import React from "react";
 
-export function StudyPaperBackground() {
+export const StudyPaperBackground = React.memo(function StudyPaperBackground() {
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden select-none print:hidden"
       style={{
-        backgroundColor: "#F3ECE0",
+        backgroundColor: "#F6F2EA",
         backgroundImage:
-          "radial-gradient(circle at 20% 20%, rgba(255, 252, 245, 0.85) 0%, rgba(243, 236, 224, 0.45) 55%, rgba(229, 217, 198, 0.75) 100%)",
+          "radial-gradient(circle at 20% 15%, rgba(255, 254, 250, 0.9) 0%, rgba(246, 242, 234, 0.5) 55%, rgba(235, 227, 213, 0.65) 100%)",
       }}
     >
-      {/* Fine Tactile Beige Washi Paper Grain Texture */}
-      <svg className="absolute inset-0 h-full w-full opacity-[0.42] mix-blend-multiply">
+      {/* Lightweight Tactile Washi Paper Grain (2 octaves for fast compositing) */}
+      <svg className="absolute inset-0 h-full w-full opacity-[0.3] mix-blend-multiply">
         <filter id="beige-paper-grain">
           <feTurbulence
             type="fractalNoise"
-            baseFrequency="0.78"
-            numOctaves="4"
+            baseFrequency="0.72"
+            numOctaves={2}
             stitchTiles="stitch"
           />
           <feColorMatrix
@@ -129,4 +129,4 @@ export function StudyPaperBackground() {
       </div>
     </div>
   );
-}
+});

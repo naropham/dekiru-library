@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { useApp } from "@/context/AppContext";
+import { useAppSettings } from "@/context/AppContext";
 import { StudyPaperBackground } from "@/components/layout/StudyPaperBackground";
 
 // Lazy-load heavy 3D / full-screen animated Canvas backgrounds ONLY when needed on "/"
@@ -25,7 +25,7 @@ const LivingFloral3DBackground = dynamic(
 
 export function BackgroundManager() {
   const pathname = usePathname();
-  const { bgMode, resolvedTimeOfDay } = useApp();
+  const { bgMode, resolvedTimeOfDay } = useAppSettings();
 
   const isSubpage = pathname !== "/";
 

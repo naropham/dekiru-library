@@ -17,7 +17,6 @@ import {
   ClipboardCheck,
   FileDown,
   FileText,
-  NotebookPen,
   Sparkles,
   Headphones,
   Mic,
@@ -30,7 +29,6 @@ import {
 } from "@/data/booksLoader";
 import { speakJapanese, stopJapaneseSpeech, playSfx } from "@/lib/speech";
 import { useApp } from "@/context/AppContext";
-import { SeraDocTabs } from "@/components/ui/SeraDocTabs";
 import { SeraTabs } from "@/components/ui/SeraTabs";
 import { SeraModal } from "@/components/ui/SeraModal";
 import { SeraButton } from "@/components/ui/SeraButton";
@@ -259,37 +257,135 @@ export default function LessonStudioPage() {
     }
   };
 
+  const bookAccent =
+    book.slug === "so-cap"
+      ? "#B83B3E"
+      : book.slug === "so-trung-cap"
+        ? "#1F4B73"
+        : "#2E5D4B";
+
+  const hasListeningBook = book.slug === "so-cap" || book.slug === "so-trung-cap";
+
+  const navGroups: Array<{
+    heading: string;
+    items: Array<{
+      id: LessonTab;
+      label: string;
+      count?: number;
+      icon: React.ReactNode;
+      done?: boolean;
+    }>;
+  }> = [
+    {
+      heading: "Kiến thức nền",
+      items: [
+        {
+          id: "vocab",
+          label: "Từ vựng",
+          count: lesson.vocab.length,
+          icon: <Volume2 className="h-3.5 w-3.5" />,
+          done: prog.vocabDone,
+        },
+        {
+          id: "kanji",
+          label: "Kanji",
+          count: lesson.kanji.length,
+          icon: <PenTool className="h-3.5 w-3.5" />,
+          done: prog.kanjiDone,
+        },
+        {
+          id: "grammar",
+          label: "Ngữ pháp",
+          count: lesson.grammar.length,
+          icon: <Layers className="h-3.5 w-3.5" />,
+          done: prog.grammarDone,
+        },
+      ],
+    },
+    {
+      heading: "Kỹ năng giao tiếp",
+      items: [
+        ...(hasListeningBook
+          ? [
+              {
+                id: "dialogue" as LessonTab,
+                label: "Nghe & Hội thoại",
+                count: 5,
+                icon: <Headphones className="h-3.5 w-3.5" />,
+              },
+            ]
+          : []),
+        {
+          id: "dokkai",
+          label: "Đọc hiểu JLPT",
+          count: hasListeningBook ? 2 : undefined,
+          icon: <FileText className="h-3.5 w-3.5" />,
+        },
+        {
+          id: "speaking",
+          label: "Luyện nói AI",
+          count: 20,
+          icon: <Mic className="h-3.5 w-3.5" />,
+        },
+      ],
+    },
+    {
+      heading: "Luyện đề & Đánh giá",
+      items: [
+        {
+          id: "practice",
+          label: "Luyện tập JLPT",
+          count: 30,
+          icon: <BookOpen className="h-3.5 w-3.5" />,
+          done: prog.practiceDone,
+        },
+        {
+          id: "test",
+          label: "Kiểm tra & PDF",
+          icon: <ClipboardCheck className="h-3.5 w-3.5" />,
+          done: prog.testScore !== undefined,
+        },
+      ],
+    },
+  ];
+  const flatNavItems = navGroups.flatMap((g) => g.items);
+
   return (
-    <div className="space-y-3.5">
-      {/* Slim Compact Lesson Header Bar */}
-      <div className="card-3d flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2 print:hidden">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Link
-            href={`/books/${book.slug}`}
-            title={`Quay lại ${book.title}`}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200/80 bg-white/80 px-2 py-1 text-[11px] font-bold text-zinc-600 transition-colors hover:border-sky-300 hover:text-sky-700"
-          >
-            <ArrowLeft className="h-3 w-3" /> {book.title.replace("Dekiru Nihongo ", "")}
-          </Link>
-          <span className="rounded-lg bg-[#58CC02] px-2 py-0.5 text-[11px] font-black text-white">
-            Bài {lesson.lessonNumber}
-          </span>
-          <h1 className="font-jp truncate text-sm font-black text-zinc-900 sm:text-base">
-            {lesson.titleJp} — {lesson.titleVi}
+    <div className="space-y-5">
+      {/* Editorial Lesson Header */}
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E5DFD3] pb-3.5 print:hidden">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
+            <Link
+              href={`/books/${book.slug}`}
+              title={`Quay lại ${book.title}`}
+              className="inline-flex items-center gap-1 font-medium text-stone-500 transition-colors hover:text-stone-900"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> {book.title.replace("Dekiru Nihongo ", "")}
+            </Link>
+            <span className="text-stone-300">/</span>
+            <span className="font-jp font-semibold" style={{ color: bookAccent }}>
+              第{lesson.lessonNumber}課
+            </span>
+          </div>
+          <h1 className="font-jp text-lg font-bold tracking-tight text-stone-900 sm:text-xl">
+            {lesson.titleJp}{" "}
+            <span className="font-sans font-medium text-stone-500">— {lesson.titleVi}</span>
           </h1>
         </div>
 
-        {/* Slim Speech Speed Control */}
-        <div className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200/80 bg-white/80 px-2 py-1">
-          <Volume2 className="h-3.5 w-3.5 text-sky-600" />
+        {/* Clean Speech Speed Control */}
+        <div className="flex shrink-0 items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2 py-1">
+          <Volume2 className="h-3.5 w-3.5 text-stone-400" />
           {[0.75, 0.95, 1.2].map((r) => (
             <button
               key={r}
+              type="button"
               onClick={() => setSpeechRate(r)}
-              className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors ${
+              className={`rounded px-1.5 py-0.5 text-[11px] font-semibold transition-colors ${
                 speechRate === r
-                  ? "bg-zinc-900 text-white"
-                  : "text-zinc-600 hover:bg-zinc-100"
+                  ? "bg-[#1C1917] text-white"
+                  : "text-stone-500 hover:bg-[#F3EEE4] hover:text-stone-900"
               }`}
             >
               {r === 0.95 ? "1x" : `${r}x`}
@@ -301,171 +397,192 @@ export default function LessonStudioPage() {
       {/* Empty placeholder state if lesson not imported yet */}
       {!lesson.isImported ? (
         <div className="card-3d p-10 text-center">
-          <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-100 text-amber-600">
-            <Sparkles className="h-8 w-8" />
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[#E5DFD3] bg-[#FAF7F0] text-stone-600">
+            <Sparkles className="h-5 w-5" />
           </div>
-          <h2 className="text-2xl font-black text-slate-800">
-            Bài {lesson.lessonNumber} đã sẵn sàng chờ nạp dữ liệu sách Dekiru!
+          <h2 className="text-xl font-bold text-stone-900">
+            Bài {lesson.lessonNumber} chưa được nạp dữ liệu
           </h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm font-semibold text-slate-600">
-            Hãy đặt 3 file quyển <strong>{book.title}</strong> (Giáo trình, Từ vựng tổng hợp,
-            Kanji theo bài) vào thư mục{" "}
-            <code className="rounded bg-slate-100 px-2 py-0.5 text-rose-600">
-              data_sources/01-so-cap/
+          <p className="mx-auto mt-2 max-w-xl text-sm text-stone-600">
+            Đặt tài liệu quyển <strong>{book.title}</strong> vào thư mục{" "}
+            <code className="rounded bg-[#F3EEE4] px-1.5 py-0.5 text-xs text-stone-800">
+              data_sources/
             </code>{" "}
-            để hệ thống tự động nạp đầy đủ Từ vựng, Kanji, Ngữ pháp, Luyện tập và Đề PDF cho
-            Bài {lesson.lessonNumber}.
+            để hệ thống ánh xạ Từ vựng, Kanji, Ngữ pháp và Luyện tập cho Bài {lesson.lessonNumber}.
           </p>
           <div className="mt-6 flex justify-center gap-3">
-            <Link href="/books/so-cap/lessons/1" className="btn-3d-meadow text-sm">
-              Trải nghiệm ngay Bài 1 (Đã có mẫu đủ 5 phần)
+            <Link href="/books/so-cap/lessons/1" className="btn-3d-torii text-xs">
+              Mở Bài 1 Sơ cấp
             </Link>
-            <Link href={`/books/${book.slug}`} className="btn-3d-white text-sm">
-              Quay lại danh sách bài
+            <Link href={`/books/${book.slug}`} className="btn-3d-white text-xs">
+              Quay lại mục lục
             </Link>
           </div>
         </div>
       ) : (
-        <>
-          {/* 5/6-Pillar Sera UI DocTabs */}
-          <div className="print:hidden">
-            <SeraDocTabs<LessonTab>
-              layoutId="lesson-doc-tabs"
-              value={tab}
-              onChange={setTab}
-              items={[
-                {
-                  id: "vocab",
-                  label: "1. Từ vựng",
-                  count: lesson.vocab.length,
-                  icon: <Volume2 className="h-3.5 w-3.5" />,
-                  done: prog.vocabDone,
-                },
-                {
-                  id: "kanji",
-                  label: "2. Kanji",
-                  count: lesson.kanji.length,
-                  icon: <PenTool className="h-3.5 w-3.5" />,
-                  done: prog.kanjiDone,
-                },
-                {
-                  id: "grammar",
-                  label: "3. Ngữ pháp",
-                  count: lesson.grammar.length,
-                  icon: <Layers className="h-3.5 w-3.5" />,
-                  done: prog.grammarDone,
-                },
-                ...(book.slug === "so-cap" || book.slug === "so-trung-cap"
-                  ? [
-                      {
-                        id: "dialogue" as LessonTab,
-                        label: "4. Nghe & Hội thoại",
-                        count: 5,
-                        icon: <Headphones className="h-3.5 w-3.5" />,
-                      },
-                    ]
-                  : []),
-                {
-                  id: "dokkai",
-                  label:
-                    book.slug === "so-cap" || book.slug === "so-trung-cap"
-                      ? "5. Đọc hiểu JLPT"
-                      : "4. Đọc hiểu JLPT",
-                  count: book.slug === "so-cap" || book.slug === "so-trung-cap" ? 2 : undefined,
-                  icon: <FileText className="h-3.5 w-3.5" />,
-                },
-                {
-                  id: "speaking",
-                  label:
-                    book.slug === "so-cap" || book.slug === "so-trung-cap"
-                      ? "6. Luyện nói AI"
-                      : "5. Luyện nói AI",
-                  count: 20,
-                  icon: <Mic className="h-3.5 w-3.5" />,
-                },
-                {
-                  id: "practice",
-                  label:
-                    book.slug === "so-cap" || book.slug === "so-trung-cap"
-                      ? "7. Luyện tập"
-                      : "6. Luyện tập",
-                  count: 30,
-                  icon: <BookOpen className="h-3.5 w-3.5" />,
-                  done: prog.practiceDone,
-                },
-                {
-                  id: "test",
-                  label:
-                    book.slug === "so-cap" || book.slug === "so-trung-cap"
-                      ? "8. Kiểm tra & PDF"
-                      : "7. Kiểm tra & PDF",
-                  icon: <ClipboardCheck className="h-3.5 w-3.5" />,
-                  done: prog.testScore !== undefined,
-                },
-              ]}
-            />
+        <div className="grid gap-6 lg:grid-cols-[216px_minmax(0,1fr)] lg:items-start">
+          {/* Desktop Sticky Textbook Index Sidebar */}
+          <aside className="hidden space-y-5 lg:sticky lg:top-16 lg:block print:hidden">
+            <nav className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-3">
+              <div className="space-y-4">
+                {navGroups.map((group) => (
+                  <div key={group.heading}>
+                    <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                      {group.heading}
+                    </p>
+                    <div className="space-y-0.5">
+                      {group.items.map((item) => {
+                        const isActive = tab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setTab(item.id)}
+                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
+                              isActive
+                                ? "bg-[#1C1917] font-semibold text-white"
+                                : "font-medium text-stone-600 hover:bg-[#F4EFE5] hover:text-stone-950"
+                            }`}
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span
+                                className={
+                                  isActive ? "text-stone-300" : "text-stone-400"
+                                }
+                              >
+                                {item.icon}
+                              </span>
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1.5">
+                              {item.done && (
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    isActive ? "bg-emerald-400" : "bg-[#2F6B4F]"
+                                  }`}
+                                  title="Đã hoàn thành"
+                                />
+                              )}
+                              {item.count !== undefined && (
+                                <span
+                                  className={`text-[11px] tabular-nums ${
+                                    isActive ? "text-stone-300" : "text-stone-400"
+                                  }`}
+                                >
+                                  {item.count}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </nav>
+
+            {lesson.canDo && (
+              <div className="rounded-xl border border-[#E5DFD3] bg-[#FAF7F0] p-3.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                  Mục tiêu bài học
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-stone-600">{lesson.canDo}</p>
+              </div>
+            )}
+          </aside>
+
+          {/* Mobile / Tablet Compact Horizontal Section Strip */}
+          <div className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-1.5 lg:hidden print:hidden">
+            {flatNavItems.map((item) => {
+              const isActive = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors ${
+                    isActive
+                      ? "bg-[#1C1917] font-semibold text-white"
+                      : "font-medium text-stone-600 hover:bg-[#F4EFE5]"
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.count !== undefined && (
+                    <span className={`text-[10px] ${isActive ? "text-stone-300" : "text-stone-400"}`}>
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
+
+          {/* Main Study Content Area */}
+          <div className="min-w-0 space-y-5">
 
           {/* TAB 1: VOCABULARY */}
           {tab === "vocab" && (
-            <div className="space-y-5">
+            <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() => setVocabView("list")}
-                    className={vocabView === "list" ? "btn-3d-sky text-xs" : "btn-3d-white text-xs"}
-                  >
-                    Danh sách từ vựng
-                  </button>
-                  <button
-                    onClick={() => setVocabView("flashcard")}
-                    className={
-                      vocabView === "flashcard" ? "btn-3d-lavender text-xs" : "btn-3d-white text-xs"
-                    }
-                  >
-                    Flashcard 3D + SRS
-                  </button>
-                  <button
-                    onClick={() => setVocabView("quiz")}
-                    className={
-                      vocabView === "quiz" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"
-                    }
-                  >
-                    <ClipboardCheck className="h-3.5 w-3.5" /> Trắc nghiệm theo bài (JLPT)
-                  </button>
+                {/* Clean Segmented Sub-Mode Switcher */}
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#F3EEE4] p-1">
+                  {(
+                    [
+                      { id: "list", label: "Danh sách từ vựng" },
+                      { id: "flashcard", label: "Flashcard 3D" },
+                      { id: "quiz", label: "Trắc nghiệm JLPT" },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setVocabView(mode.id)}
+                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        vocabView === mode.id
+                          ? "bg-white text-stone-900 shadow-sm"
+                          : "text-stone-600 hover:text-stone-900"
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
+                    type="button"
                     onClick={handleToggleAutoPlay}
-                    className={isAutoPlaying ? "btn-3d-torii text-xs" : "btn-3d-sun text-xs"}
+                    className={isAutoPlaying ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"}
                   >
                     {isAutoPlaying ? (
                       <>
-                        <Square className="h-3.5 w-3.5" /> Dừng đọc tự động
+                        <Square className="h-3.5 w-3.5" /> Dừng đọc
                       </>
                     ) : (
                       <>
-                        <Play className="h-3.5 w-3.5" /> Nghe thụ động cả bài
+                        <Play className="h-3.5 w-3.5" /> Nghe cả bài
                       </>
                     )}
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       markSectionDone(book.slug, lesson.lessonNumber, "vocab", 25);
                       playSfx("correct");
                     }}
                     className="btn-3d-meadow text-xs"
                   >
-                    <CheckCircle2 className="h-4 w-4" /> Hoàn thành Từ vựng (+25 XP)
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Đánh dấu xong
                   </button>
                 </div>
               </div>
 
               {vocabView === "list" ? (
-                <div className="space-y-4">
-                  {/* Small Topic Filter + Quick Search */}
-                  <div className="card-3d flex flex-wrap items-center justify-between gap-3 p-3.5">
+                <div className="overflow-hidden rounded-xl border border-[#E5DFD3] bg-[#FFFEFB]">
+                  {/* Integrated Filter & Search Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFEAE0] bg-[#FAF7F0] px-4 py-3">
                     <div className="flex flex-wrap gap-1.5">
                       {["all", ...Array.from(new Set(lesson.vocab.map((v) => v.pos)))].map(
                         (topic) => (
@@ -473,10 +590,10 @@ export default function LessonStudioPage() {
                             key={topic}
                             type="button"
                             onClick={() => setVocabTopic(topic)}
-                            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                               vocabTopic === topic
-                                ? "bg-zinc-900 text-white"
-                                : "bg-white/80 text-zinc-600 hover:bg-white"
+                                ? "bg-[#1C1917] text-white"
+                                : "border border-[#E5DFD3] bg-white text-stone-600 hover:border-stone-400 hover:text-stone-900"
                             }`}
                           >
                             {topic === "all" ? `Tất cả (${lesson.vocab.length})` : topic}
@@ -484,21 +601,17 @@ export default function LessonStudioPage() {
                         )
                       )}
                     </div>
-                    <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-                      <span className="text-[11px] font-medium text-zinc-400">
-                        Di chuột vào từ Kanji để xem cấu tạo & cách nhớ
-                      </span>
-                      <input
-                        type="text"
-                        value={vocabSearch}
-                        onChange={(e) => setVocabSearch(e.target.value)}
-                        placeholder="Tìm từ vựng, kana hoặc nghĩa..."
-                        className="w-full rounded-xl border border-zinc-200 bg-white/90 px-3 py-1.5 text-xs font-medium text-zinc-800 outline-none focus:border-zinc-900 sm:w-64"
-                      />
-                    </div>
+                    <input
+                      type="text"
+                      value={vocabSearch}
+                      onChange={(e) => setVocabSearch(e.target.value)}
+                      placeholder="Tìm Kanji, kana hoặc nghĩa..."
+                      className="w-full rounded-lg border border-[#DDD6C8] bg-white px-3 py-1.5 text-xs text-stone-800 outline-none transition-colors focus:border-stone-700 sm:w-60"
+                    />
                   </div>
 
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {/* Clean Textbook Ruled Vocabulary Table */}
+                  <div className="divide-y divide-[#F0EBE1]">
                     {lesson.vocab
                       .filter((v) => {
                         const matchTopic = vocabTopic === "all" || v.pos === vocabTopic;
@@ -510,68 +623,82 @@ export default function LessonStudioPage() {
                           v.meaning.toLowerCase().includes(q);
                         return matchTopic && matchQuery;
                       })
-                      .map((v) => (
+                      .map((v, rowIdx) => (
                         <div
                           key={v.id}
-                          className="card-3d flex flex-col justify-between gap-2.5 p-4 hover:border-sky-300"
+                          className="group grid items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAF7F0] sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto]"
                         >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
+                          {/* Column 1: Word & Furigana */}
+                          <div className="min-w-0">
+                            <div className="flex items-baseline gap-2">
+                              <span className="w-5 shrink-0 text-[11px] tabular-nums text-stone-300">
+                                {String(rowIdx + 1).padStart(2, "0")}
+                              </span>
+                              <div className="min-w-0">
                                 <KanjiAnatomyHover
                                   word={v.kanji}
                                   reading={v.kana}
                                   meaning={v.meaning}
                                   lessonKanji={lesson.kanji}
-                                  className="font-jp text-xl font-bold text-zinc-900"
+                                  className="font-jp text-lg font-bold text-stone-900"
                                 />
-                                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
-                                  {v.pos}
-                                </span>
+                                {showFurigana && v.kana !== v.kanji && (
+                                  <p className="font-jp text-xs text-stone-500">{v.kana}</p>
+                                )}
                               </div>
-                              {showFurigana && v.kana !== v.kanji && (
-                                <p className="font-jp text-xs font-medium text-sky-700">
-                                  {v.kana}
-                                </p>
-                              )}
-                              <p className="mt-1 text-sm font-semibold text-emerald-700">
-                                {v.meaning}
-                              </p>
+                            </div>
+                          </div>
+
+                          {/* Column 2: Meaning + Example */}
+                          <div className="min-w-0 space-y-1.5 pl-7 sm:pl-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-semibold text-stone-800">{v.meaning}</p>
+                              <span className="rounded bg-[#F3EEE4] px-1.5 py-0.5 text-[10px] font-medium text-stone-500">
+                                {v.pos}
+                              </span>
                             </div>
 
+                            {v.exampleJp && (
+                              <div className="flex items-start justify-between gap-2 border-l-2 border-[#E5DFD3] pl-2.5 text-xs">
+                                <div className="min-w-0">
+                                  <p className="font-jp font-medium text-stone-800">
+                                    <KanjiTextWithHover
+                                      text={v.exampleJp}
+                                      lessonKanji={lesson.kanji}
+                                    />
+                                  </p>
+                                  {showFurigana && v.exampleKana && (
+                                    <p className="font-jp text-[11px] text-stone-400">
+                                      {v.exampleKana}
+                                    </p>
+                                  )}
+                                  <p className="text-stone-500">{v.exampleVi}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => speakJapanese(v.exampleJp, { rate: speechRate })}
+                                  title="Nghe câu ví dụ"
+                                  className="shrink-0 rounded p-1 text-stone-400 transition-colors hover:bg-[#EFEAE0] hover:text-stone-800"
+                                >
+                                  <Volume2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Column 3: Quiet Audio Button */}
+                          <div className="flex justify-end pl-7 sm:pl-0">
                             <button
+                              type="button"
                               onClick={() =>
                                 speakJapanese(v.kana, { rate: speechRate, audioUrl: v.audioUrl })
                               }
                               title="Đọc từ vựng"
-                              className="btn-3d-sky shrink-0 px-2.5 py-2"
+                              className="rounded-lg border border-[#E5DFD3] bg-white p-2 text-stone-600 transition-colors hover:border-stone-400 hover:bg-[#F3EEE4] hover:text-stone-950"
                             >
                               <Volume2 className="h-4 w-4" />
                             </button>
                           </div>
-
-                          {v.exampleJp && (
-                            <div className="flex items-center justify-between gap-2 rounded-xl bg-white/70 p-2.5">
-                              <div className="text-xs">
-                                <p className="font-jp font-semibold text-zinc-800">
-                                  <KanjiTextWithHover
-                                    text={v.exampleJp}
-                                    lessonKanji={lesson.kanji}
-                                  />
-                                </p>
-                                {showFurigana && v.exampleKana && (
-                                  <p className="font-jp text-zinc-500">{v.exampleKana}</p>
-                                )}
-                                <p className="mt-0.5 font-medium text-zinc-600">{v.exampleVi}</p>
-                              </div>
-                              <button
-                                onClick={() => speakJapanese(v.exampleJp, { rate: speechRate })}
-                                className="shrink-0 rounded-lg bg-white p-1.5 text-sky-600 shadow-sm hover:bg-sky-50"
-                              >
-                                <Volume2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          )}
                         </div>
                       ))}
                   </div>
@@ -604,60 +731,42 @@ export default function LessonStudioPage() {
           {/* TAB 2: KANJI */}
           {tab === "kanji" && (
             <div className="space-y-5">
-              {/* Sub-mode switcher: Detail / Flashcard 3D / Quiz */}
+              {/* Sub-mode switcher: Clean Editorial Segmented Control */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setKanjiView("detail")}
-                    className={kanjiView === "detail" ? "btn-3d-sky text-xs" : "btn-3d-white text-xs"}
-                  >
-                    Chi tiết & Tập viết
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setKanjiView("flashcard")}
-                    className={
-                      kanjiView === "flashcard" ? "btn-3d-lavender text-xs" : "btn-3d-white text-xs"
-                    }
-                  >
-                    Flashcard Kanji 3D ({lesson.kanji.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setKanjiView("quiz")}
-                    className={kanjiView === "quiz" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"}
-                  >
-                    Trắc nghiệm Kanji theo bài (JLPT)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setKanjiView("writing-exam")}
-                    className={
-                      kanjiView === "writing-exam" ? "btn-3d-sun text-xs" : "btn-3d-white text-xs"
-                    }
-                  >
-                    <PenTool className="h-3.5 w-3.5" /> Kiểm tra viết tự luận
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setKanjiView("notebook")}
-                    className={
-                      kanjiView === "notebook" ? "btn-3d-sky text-xs" : "btn-3d-white text-xs"
-                    }
-                  >
-                    <NotebookPen className="h-3.5 w-3.5" /> Notebook (10 trang)
-                  </button>
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#F3EEE4] p-1">
+                  {(
+                    [
+                      { id: "detail", label: "Chi tiết & Tập viết" },
+                      { id: "flashcard", label: `Flashcard (${lesson.kanji.length})` },
+                      { id: "quiz", label: "Trắc nghiệm JLPT" },
+                      { id: "writing-exam", label: "Viết tự luận" },
+                      { id: "notebook", label: "Sổ tay Kanji" },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setKanjiView(mode.id)}
+                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        kanjiView === mode.id
+                          ? "bg-white text-stone-900 shadow-sm"
+                          : "text-stone-600 hover:text-stone-900"
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => {
                     markSectionDone(book.slug, lesson.lessonNumber, "kanji", 25);
                     playSfx("correct");
                   }}
                   className="btn-3d-meadow text-xs"
                 >
-                  <CheckCircle2 className="h-4 w-4" /> Hoàn thành Kanji (+25 XP)
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Đánh dấu xong
                 </button>
               </div>
 
@@ -872,31 +981,40 @@ export default function LessonStudioPage() {
           {tab === "grammar" && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2">
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#F3EEE4] p-1">
                   <button
                     type="button"
                     onClick={() => setGrammarView("theory")}
-                    className={grammarView === "theory" ? "btn-3d-lavender text-xs" : "btn-3d-white text-xs"}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      grammarView === "theory"
+                        ? "bg-white text-stone-900 shadow-sm"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
                   >
                     Lý thuyết & Ví dụ ({lesson.grammar.length} mẫu)
                   </button>
                   <button
                     type="button"
                     onClick={() => setGrammarView("check")}
-                    className={grammarView === "check" ? "btn-3d-torii text-xs" : "btn-3d-white text-xs"}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      grammarView === "check"
+                        ? "bg-white text-stone-900 shadow-sm"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
                   >
-                    Kiểm tra 200 câu JLPT & Tự luận
+                    Luyện tập JLPT & Tự luận
                   </button>
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => {
                     markSectionDone(book.slug, lesson.lessonNumber, "grammar", 25);
                     playSfx("correct");
                   }}
                   className="btn-3d-meadow text-xs"
                 >
-                  <CheckCircle2 className="h-4 w-4" /> Hoàn thành Ngữ pháp (+25 XP)
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Đánh dấu xong
                 </button>
               </div>
 
@@ -1155,7 +1273,8 @@ export default function LessonStudioPage() {
               )}
             </div>
           )}
-        </>
+          </div>
+        </div>
       )}
     </div>
   );

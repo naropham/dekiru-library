@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useSession } from "next-auth/react";
 import {
   BookSlug,
@@ -130,12 +130,6 @@ const EMPTY_STUDY_DATA: UserStudyData = {
   mistakes: [],
 };
 
-const INITIAL_STATE: AppState = {
-  ...DEFAULT_PREFS,
-  ...EMPTY_STUDY_DATA,
-  userName: null,
-};
-
 function readPrefsFromStorage(): UiPreferences {
   try {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
@@ -190,11 +184,25 @@ function readStudyDataFromStorage(userScope: string): UserStudyData {
   return { ...EMPTY_STUDY_DATA };
 }
 
+interface SettingsContextValue extends UiPreferences {
+  resolvedTimeOfDay: TimeOfDay;
+  toggleFurigana: () => void;
+  toggle3D: () => void;
+  setBgMode: (mode: "floral" | "3d") => void;
+  setTimeMode: (mode: TimeMode) => void;
+  setSpeechRate: (rate: number) => void;
+}
+
+const SettingsContext = createContext<SettingsContextValue | null>(null);
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
-  const [state, setState] = useState<AppState>(INITIAL_STATE);
+  const [prefs, setPrefs] = useState<UiPreferences>(DEFAULT_PREFS);
+  const [study, setStudy] = useState<UserStudyData & { userName: string | null }>({
+    ...EMPTY_STUDY_DATA,
+    userName: null,
+  });
   const [activeScope, setActiveScope] = useState<string | null>(null);
   const [systemTime, setSystemTime] = useState<TimeOfDay>("morning");
   const prevScopeRef = useRef<string | null>(null);
@@ -229,7 +237,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? `user:${session.user.id}`
         : "guest";
 
-    const prefs = readPrefsFromStorage();
+    const loadedPrefs = readPrefsFromStorage();
     const scopedStudy = readStudyDataFromStorage(nextScope);
     const displayName =
       status === "authenticated" && session?.user
@@ -238,8 +246,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     prevScopeRef.current = nextScope;
     setActiveScope(nextScope);
-    setState({
-      ...prefs,
+    setPrefs(loadedPrefs);
+    setStudy({
       ...scopedStudy,
       userName: displayName,
     });
@@ -266,7 +274,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         if (data?.synced && data.user) {
-          setState((prev) => {
+          setStudy((prev) => {
             const mergedProgress = { ...prev.progress };
             for (const p of data.progress ?? []) {
               const key = `${p.bookSlug}-${p.lessonNumber}`;
@@ -296,31 +304,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [session?.user?.id, session?.user?.name, session?.user?.username, status]);
 
-  // Persist non-sensitive UI preferences separately and study data strictly under active user scope (never storing email/userName)
+  // Persist UI preferences only when preferences actually change
   useEffect(() => {
     if (!activeScope || prevScopeRef.current !== activeScope) return;
     try {
-      const prefs: UiPreferences = {
-        showFurigana: state.showFurigana,
-        enable3D: state.enable3D,
-        bgMode: state.bgMode,
-        timeMode: state.timeMode,
-        speechRate: state.speechRate,
-      };
-      const studyData: UserStudyData = {
-        xp: state.xp,
-        streak: state.streak,
-        lastStudyDate: state.lastStudyDate,
-        progress: state.progress,
-        srs: state.srs,
-        mistakes: state.mistakes,
-      };
       localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [prefs, activeScope]);
+
+  // Persist user-scoped study data independently of UI preferences
+  useEffect(() => {
+    if (!activeScope || prevScopeRef.current !== activeScope) return;
+    try {
+      const studyData: UserStudyData = {
+        xp: study.xp,
+        streak: study.streak,
+        lastStudyDate: study.lastStudyDate,
+        progress: study.progress,
+        srs: study.srs,
+        mistakes: study.mistakes,
+      };
       localStorage.setItem(getStudyStorageKey(activeScope), JSON.stringify(studyData));
     } catch {
       // ignore storage quota errors
     }
-  }, [state, activeScope]);
+  }, [study, activeScope]);
 
   const syncToCloud = useCallback(
     (payload: {
@@ -341,11 +351,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleFurigana = useCallback(() => {
-    setState((prev) => ({ ...prev, showFurigana: !prev.showFurigana }));
+    setPrefs((prev) => ({ ...prev, showFurigana: !prev.showFurigana }));
   }, []);
 
   const toggle3D = useCallback(() => {
-    setState((prev) => ({
+    setPrefs((prev) => ({
       ...prev,
       enable3D: !prev.enable3D,
       bgMode: prev.bgMode === "3d" ? "floral" : "3d",
@@ -353,7 +363,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setBgMode = useCallback((mode: "floral" | "3d") => {
-    setState((prev) => ({
+    setPrefs((prev) => ({
       ...prev,
       bgMode: mode,
       enable3D: mode === "3d",
@@ -361,11 +371,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setTimeMode = useCallback((mode: TimeMode) => {
-    setState((prev) => ({ ...prev, timeMode: mode }));
+    setPrefs((prev) => ({ ...prev, timeMode: mode }));
   }, []);
 
   const setSpeechRate = useCallback((rate: number) => {
-    setState((prev) => ({ ...prev, speechRate: rate }));
+    setPrefs((prev) => ({ ...prev, speechRate: rate }));
   }, []);
 
   const addXp = useCallback(
@@ -373,7 +383,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       amount: number,
       meta?: { bookSlug?: BookSlug; lessonNumber?: number; section?: string; testScore?: number }
     ) => {
-      setState((prev) => {
+      setStudy((prev) => {
         const s = computeNextStreak(prev.streak, prev.lastStudyDate);
         return {
           ...prev,
@@ -395,7 +405,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       xpReward = 25
     ) => {
       const key = `${bookSlug}-${lessonNumber}`;
-      setState((prev) => {
+      setStudy((prev) => {
         const cur = prev.progress[key] ?? { ...DEFAULT_PROGRESS };
         const alreadyDone =
           (section === "vocab" && cur.vocabDone) ||
@@ -436,7 +446,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (bookSlug: BookSlug, lessonNumber: number, score: number) => {
       const key = `${bookSlug}-${lessonNumber}`;
       const xpEarned = Math.max(20, Math.round(score * 0.6));
-      setState((prev) => {
+      setStudy((prev) => {
         const cur = prev.progress[key] ?? { ...DEFAULT_PROGRESS };
         const stars = score >= 90 ? 3 : score >= 70 ? 2 : 1;
         const s = computeNextStreak(prev.streak, prev.lastStudyDate);
@@ -461,7 +471,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const rateSrsCard = useCallback((itemKey: string, rating: SrsRating) => {
-    setState((prev) => {
+    setStudy((prev) => {
       const s = computeNextStreak(prev.streak, prev.lastStudyDate);
       return {
         ...prev,
@@ -477,7 +487,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addMistake = useCallback((mistake: Omit<MistakeRecord, "id" | "createdAt">) => {
-    setState((prev) => {
+    setStudy((prev) => {
       const exists = prev.mistakes.some((m) => m.prompt === mistake.prompt);
       if (exists) return prev;
       return {
@@ -495,7 +505,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resolveMistake = useCallback((id: string) => {
-    setState((prev) => ({
+    setStudy((prev) => ({
       ...prev,
       xp: prev.xp + 10,
       mistakes: prev.mistakes.filter((m) => m.id !== id),
@@ -504,36 +514,75 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const getLessonProgress = useCallback(
     (bookSlug: BookSlug, lessonNumber: number) => {
-      return state.progress[`${bookSlug}-${lessonNumber}`] ?? DEFAULT_PROGRESS;
+      return study.progress[`${bookSlug}-${lessonNumber}`] ?? DEFAULT_PROGRESS;
     },
-    [state.progress]
+    [study.progress]
   );
 
   const resolvedTimeOfDay: TimeOfDay =
-    state.timeMode === "auto" ? systemTime : state.timeMode;
+    prefs.timeMode === "auto" ? systemTime : prefs.timeMode;
+
+  const settingsValue = useMemo<SettingsContextValue>(
+    () => ({
+      ...prefs,
+      resolvedTimeOfDay,
+      toggleFurigana,
+      toggle3D,
+      setBgMode,
+      setTimeMode,
+      setSpeechRate,
+    }),
+    [prefs, resolvedTimeOfDay, toggleFurigana, toggle3D, setBgMode, setTimeMode, setSpeechRate]
+  );
+
+  const appValue = useMemo<AppContextValue>(
+    () => ({
+      ...prefs,
+      ...study,
+      resolvedTimeOfDay,
+      toggleFurigana,
+      toggle3D,
+      setBgMode,
+      setTimeMode,
+      setSpeechRate,
+      addXp,
+      markSectionDone,
+      recordTestScore,
+      rateSrsCard,
+      addMistake,
+      resolveMistake,
+      getLessonProgress,
+    }),
+    [
+      prefs,
+      study,
+      resolvedTimeOfDay,
+      toggleFurigana,
+      toggle3D,
+      setBgMode,
+      setTimeMode,
+      setSpeechRate,
+      addXp,
+      markSectionDone,
+      recordTestScore,
+      rateSrsCard,
+      addMistake,
+      resolveMistake,
+      getLessonProgress,
+    ]
+  );
 
   return (
-    <AppContext.Provider
-      value={{
-        ...state,
-        resolvedTimeOfDay,
-        toggleFurigana,
-        toggle3D,
-        setBgMode,
-        setTimeMode,
-        setSpeechRate,
-        addXp,
-        markSectionDone,
-        recordTestScore,
-        rateSrsCard,
-        addMistake,
-        resolveMistake,
-        getLessonProgress,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+    <SettingsContext.Provider value={settingsValue}>
+      <AppContext.Provider value={appValue}>{children}</AppContext.Provider>
+    </SettingsContext.Provider>
   );
+}
+
+export function useAppSettings() {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) throw new Error("useAppSettings must be used inside AppProvider");
+  return ctx;
 }
 
 export function useApp() {

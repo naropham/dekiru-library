@@ -1,5 +1,5 @@
 import type { GrammarPoint, LessonData } from "@/types/dekiru";
-import { getBookBySlug } from "@/data/books";
+import { getCachedEarlierLessons } from "@/data/booksLoader";
 import {
   buildShuffledOptions,
   createSeededRng,
@@ -542,13 +542,11 @@ export function getGrammarQuestionBank(lesson: LessonData): GrammarBankQuestion[
   const lessonGrammar = lesson.grammar;
   if (!lessonGrammar.length && !lesson.practice.length) return [];
 
-  const book = getBookBySlug(lesson.bookSlug);
-  // ONLY earlier lessons of the SAME book may serve as fallback wrong distractors when a lesson has < 4 grammar points
-  const earlierLessonsGrammar: GrammarPoint[] = book
-    ? book.lessons
-        .filter((l) => l.lessonNumber < lesson.lessonNumber)
-        .flatMap((l) => l.grammar)
-    : [];
+  // ONLY earlier lessons already cached from the SAME book serve as fallback wrong distractors (zero static 30-lesson bundle!)
+  const earlierLessonsGrammar: GrammarPoint[] = getCachedEarlierLessons(
+    lesson.bookSlug,
+    lesson.lessonNumber
+  ).flatMap((l) => l.grammar);
   const distractorGrammarPool: GrammarPoint[] = [...lessonGrammar, ...earlierLessonsGrammar];
 
   const grammarByPattern = new Map<string, GrammarPoint>();

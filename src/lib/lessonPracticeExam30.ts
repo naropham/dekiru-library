@@ -1,5 +1,5 @@
 import type { LessonData } from "@/types/dekiru";
-import { getBookBySlug } from "@/data/books";
+import { getTaughtKanjiUpTo } from "@/data/taughtKanjiIndex";
 import { getLessonDokkaiList, type DokkaiPassage } from "@/data/dokkai";
 import {
   PRACTICE_FRESH_GRAMMAR_MCQS,
@@ -638,17 +638,12 @@ export function getLessonPracticeExam30(lesson: LessonData): PracticeExamQuestio
   const passages = getLessonDokkaiList(lesson.bookSlug, lesson.lessonNumber);
   const dokkaiSentences = extractDokkaiSentences(passages);
 
-  // Trần Kanji đã học tính đến đúng bài hiện tại (KHÔNG bao giờ kéo Kanji bài sau hay ngoài chương trình)
-  const book = getBookBySlug(lesson.bookSlug);
-  const soCapBook = lesson.bookSlug === "so-trung-cap" ? getBookBySlug("so-cap") : undefined;
-  const taughtKanjiUpToHere = new Set<string>([
-    ...(soCapBook ? soCapBook.lessons.flatMap((l) => l.kanji.map((k) => k.char)) : []),
-    ...(book
-      ? book.lessons
-          .filter((l) => l.lessonNumber <= lesson.lessonNumber)
-          .flatMap((l) => l.kanji.map((k) => k.char))
-      : lesson.kanji.map((k) => k.char)),
-  ]);
+  // Trần Kanji đã học tính đến đúng bài hiện tại (dùng chỉ mục nhẹ ~2KB thay vì import toàn bộ 30 bài)
+  const taughtKanjiUpToHere = getTaughtKanjiUpTo(
+    lesson.bookSlug,
+    lesson.lessonNumber,
+    lesson.kanji.map((k) => k.char)
+  );
 
   const { strictLessonVocab, strictLessonKanjiWords } = collectStrictLessonPools(
     lesson,

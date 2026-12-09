@@ -1,5 +1,6 @@
 import type { KanjiItem, LessonData } from "@/types/dekiru";
-import { getBookBySlug } from "@/data/books";
+import { getCachedEarlierLessons } from "@/data/booksLoader";
+import { getTaughtKanjiUpTo } from "@/data/taughtKanjiIndex";
 import {
   buildShuffledOptions,
   cleanReadingBase,
@@ -162,15 +163,18 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
   const lessonVocab = lesson.vocab;
   if (!lessonKanji.length && !lessonVocab.length) return [];
 
-  const book = getBookBySlug(lesson.bookSlug);
-  // ONLY earlier lessons of the SAME book may supply fallback distractors when current lesson has < 4 items
-  const earlierLessonsKanji: KanjiItem[] = book
-    ? book.lessons
-        .filter((l) => l.lessonNumber < lesson.lessonNumber)
-        .flatMap((l) => l.kanji)
-    : [];
+  // ONLY earlier lessons already cached from the SAME book supply fallback distractors (zero static 30-lesson bundle!)
+  const earlierLessonsKanji: KanjiItem[] = getCachedEarlierLessons(
+    lesson.bookSlug,
+    lesson.lessonNumber
+  ).flatMap((l) => l.kanji);
   const distractorKanjiPool: KanjiItem[] = [...lessonKanji, ...earlierLessonsKanji];
-  const distractorKanjiChars = Array.from(new Set(distractorKanjiPool.map((k) => k.char)));
+  const taughtKanjiSet = getTaughtKanjiUpTo(
+    lesson.bookSlug,
+    lesson.lessonNumber,
+    lessonKanji.map((k) => k.char)
+  );
+  const distractorKanjiChars = Array.from(taughtKanjiSet);
 
   const kanjiItemMap = new Map<string, KanjiItem>();
   for (const k of distractorKanjiPool) {
@@ -283,12 +287,6 @@ export function getKanjiQuestionBank(lesson: LessonData): KanjiBankQuestion[] {
   };
 
   const lessonKanjiCharSet = new Set(lessonKanji.map((k) => k.char));
-  const soCapBook = lesson.bookSlug === "so-trung-cap" ? getBookBySlug("so-cap") : undefined;
-  const taughtKanjiSet = new Set([
-    ...lessonKanjiCharSet,
-    ...earlierLessonsKanji.map((k) => k.char),
-    ...(soCapBook ? soCapBook.lessons.flatMap((l) => l.kanji.map((k) => k.char)) : []),
-  ]);
 
   for (const k of lessonKanji) {
     for (const c of k.compounds) {

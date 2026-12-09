@@ -54,6 +54,23 @@ export function getCachedBookLessons(bookSlug: string): LessonData[] | undefined
 }
 
 /**
+ * Returns any already-loaded earlier lessons (`lessonNumber < currentLesson`) from memory cache
+ * without importing the full 30-lesson static bundle (`@/data/books`).
+ */
+export function getCachedEarlierLessons(bookSlug: BookSlug, lessonNumber: number): LessonData[] {
+  const fromBook = bookLessonsCache.get(bookSlug);
+  if (fromBook) {
+    return fromBook.filter((l) => l.lessonNumber < lessonNumber);
+  }
+  const out: LessonData[] = [];
+  for (let n = 1; n < lessonNumber; n += 1) {
+    const cached = lessonCache.get(`${bookSlug}:${n}`);
+    if (cached) out.push(cached);
+  }
+  return out;
+}
+
+/**
  * Dynamically loads ONLY the 3-lesson chunk containing the requested lesson
  * (~90% smaller bundle than importing all 30 lessons at once).
  */

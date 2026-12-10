@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useSession } from "next-auth/react";
 import confetti from "canvas-confetti";
 import {
@@ -294,7 +294,7 @@ export function KanjiQuiz({
 
   if (!fullBank.length) {
     return (
-      <div className="card-3d p-8 text-center text-sm font-semibold text-zinc-500">
+      <div className="card-3d p-8 text-center text-sm font-medium text-stone-500">
         Bài học này chưa có dữ liệu Kanji để tạo ngân hàng câu hỏi.
       </div>
     );
@@ -418,7 +418,7 @@ export function KanjiQuiz({
 
       {/* HISTORY VIEW */}
       {viewMode === "history" ? (
-        <div className="card-3d rounded-2xl p-5 sm:p-6">
+        <div className="card-3d p-5 sm:p-6">
           <LessonQuizHistoryPanel
             title={`Kanji Bài ${lessonNumber}`}
             history={history}
@@ -434,17 +434,17 @@ export function KanjiQuiz({
           />
         </div>
       ) : (
-        <div className="card-3d rounded-2xl p-5 sm:p-6">
+        <div className="card-3d p-5 sm:p-6">
           {/* Question Number Navigator */}
-          <div className="mb-5 space-y-2.5 border-b border-zinc-200/80 pb-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-              <span className="text-zinc-500">
+          <div className="mb-5 space-y-2.5 border-b border-[#EFEAE0] pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+              <span className="text-stone-500">
                 {isRetryWrongMode
                   ? `Đang ôn lại ${questions.length} câu sai`
-                  : `Gói ${questions.length} câu (${packTrickyStats.total} câu Bẫy cực lừa) • Phím 1–4 chọn, Enter tiếp`}
+                  : `Gói ${questions.length} câu (${packTrickyStats.total} câu nâng cao) · Phím 1–4 chọn, Enter tiếp`}
               </span>
               <div className="flex items-center gap-2">
-                <span className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700">
+                <span className="rounded-md border border-[#E5DFD3] bg-[#FAF7F0] px-2.5 py-1 text-stone-700">
                   Đúng: {correctCount}/{questions.length}
                 </span>
                 {answeredCount > 0 && (
@@ -457,7 +457,7 @@ export function KanjiQuiz({
                         setShowSummary((s) => !s);
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700 hover:border-zinc-900"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#DDD6C8] bg-white px-2.5 py-1 text-stone-700 hover:border-stone-500 hover:text-stone-950"
                   >
                     <ClipboardCheck className="h-3.5 w-3.5" />
                     {showSummary ? "Quay lại bài" : "Xem tổng kết"}
@@ -471,10 +471,10 @@ export function KanjiQuiz({
                 const rec = answers[idx];
                 const isActive = !showSummary && idx === qIdx;
                 let cls =
-                  "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 hover:text-zinc-900";
-                if (rec?.isCorrect) cls = "border-emerald-600 bg-emerald-600 text-white";
-                else if (rec && !rec.isCorrect) cls = "border-rose-500 bg-rose-500 text-white";
-                if (isActive) cls += " ring-2 ring-zinc-900 ring-offset-1";
+                  "border-[#E5DFD3] bg-white text-stone-600 hover:border-stone-500 hover:text-stone-900";
+                if (rec?.isCorrect) cls = "border-[#2F6B4F] bg-[#2F6B4F] text-white";
+                else if (rec && !rec.isCorrect) cls = "border-[#B83B3E] bg-[#B83B3E] text-white";
+                if (isActive) cls += " ring-2 ring-[#1C1917] ring-offset-1";
                 return (
                   <button
                     key={`${q.id}-${idx}`}
@@ -484,11 +484,11 @@ export function KanjiQuiz({
                       setQIdx(idx);
                       setShowSummary(false);
                     }}
-                    className={`relative flex h-7 w-7 items-center justify-center rounded-lg border text-xs font-bold transition-all ${cls}`}
+                    className={`relative flex h-7 w-7 items-center justify-center rounded-md border text-xs font-semibold transition-all ${cls}`}
                   >
                     {idx + 1}
                     {q.isTricky && !rec && (
-                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400" />
+                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#B07A28]" />
                     )}
                   </button>
                 );
@@ -499,21 +499,21 @@ export function KanjiQuiz({
           {showSummary ? (
             /* Summary & Wrong Review */
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E5DFD3] bg-[#FAF7F0] p-5">
                 <div className="flex items-center gap-4">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900 text-amber-400">
-                    <Trophy className="h-7 w-7" />
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1C1917] text-amber-300">
+                    <Trophy className="h-6 w-6" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                       Hoàn thành Kiểm tra Kanji Bài {lessonNumber}
                     </p>
-                    <p className="mt-0.5 text-2xl font-black text-zinc-950">
+                    <p className="mt-0.5 text-2xl font-bold text-stone-900">
                       {correctCount} / {questions.length} câu đúng ({scorePct}%)
                     </p>
-                    <p className="mt-0.5 text-xs font-bold text-amber-800">
-                      Vượt Bẫy Kanji: {packTrickyStats.right}/{packTrickyStats.total} câu • Đã lưu
-                      vào Lịch sử!
+                    <p className="mt-0.5 text-xs font-medium text-[#6B5437]">
+                      Vượt câu nâng cao: {packTrickyStats.right}/{packTrickyStats.total} câu · Đã lưu
+                      vào Lịch sử
                     </p>
                   </div>
                 </div>
@@ -523,7 +523,7 @@ export function KanjiQuiz({
                     <button
                       type="button"
                       onClick={() => startRound(packSize, filterType, difficulty, wrongQuestions)}
-                      className="btn-3d-torii px-4 py-2.5 text-xs sm:text-sm"
+                      className="btn-3d-white px-4 py-2 text-xs sm:text-sm"
                     >
                       <RotateCcw className="h-4 w-4" /> Ôn lại {wrongQuestions.length} câu sai
                     </button>
@@ -531,7 +531,7 @@ export function KanjiQuiz({
                   <button
                     type="button"
                     onClick={() => startRound(packSize, filterType, difficulty)}
-                    className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
+                    className="btn-3d-torii px-5 py-2 text-xs sm:text-sm"
                   >
                     <Shuffle className="h-4 w-4" /> Rút gói {packSize} câu mới
                   </button>
@@ -546,35 +546,33 @@ export function KanjiQuiz({
                   return (
                     <div
                       key={`${q.id}-krev-${idx}`}
-                      className={`rounded-xl border p-3.5 text-xs ${
+                      className={`rounded-lg border p-3.5 text-xs ${
                         isRight
-                          ? "border-emerald-200 bg-emerald-50/50"
+                          ? "border-[#CFE3D7] bg-[#F4FAF6]"
                           : isWrong
-                            ? "border-rose-200 bg-rose-50/50"
-                            : "border-zinc-200 bg-white"
+                            ? "border-[#ECD0D1] bg-[#FDF5F5]"
+                            : "border-[#E5DFD3] bg-[#FFFEFB]"
                       }`}
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono font-bold text-zinc-400">#{idx + 1}</span>
+                        <span className="font-mono font-semibold text-stone-400">
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
                         {isRight ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          <CheckCircle2 className="h-4 w-4 text-[#2F6B4F]" />
                         ) : isWrong ? (
-                          <XCircle className="h-4 w-4 text-rose-500" />
+                          <XCircle className="h-4 w-4 text-[#B83B3E]" />
                         ) : null}
-                        <span
-                          className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
-                            KANJI_QUESTION_TYPE_META[q.type].color
-                          }`}
-                        >
+                        <span className="rounded border border-[#E5DFD3] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">
                           {q.badge}
                         </span>
                         {q.isTricky && (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-900">
-                            ⚡ Bẫy JLPT
+                          <span className="rounded border border-[#E6DAC4] bg-[#FBF6EC] px-1.5 py-0.5 text-[10px] font-semibold text-[#6B5437]">
+                            Bẫy JLPT
                           </span>
                         )}
                       </div>
-                      <p className="font-jp mt-1.5 font-bold text-zinc-900">
+                      <p className="font-jp mt-1.5 font-bold text-stone-900">
                         <KanjiTextWithHover
                           text={
                             q.sentenceTarget
@@ -587,16 +585,16 @@ export function KanjiQuiz({
                         />
                       </p>
                       {isWrong && rec && (
-                        <p className="font-jp mt-1 font-semibold text-rose-700 line-through">
+                        <p className="font-jp mt-1 font-medium text-[#9E2E31] line-through">
                           Bạn chọn:{" "}
                           <KanjiAnatomyHover word={q.options[rec.selectedIndex]} lessonKanji={items} />
                         </p>
                       )}
-                      <p className="font-jp mt-1 font-bold text-emerald-800">
+                      <p className="font-jp mt-1 font-semibold text-[#23533C]">
                         Đáp án:{" "}
                         <KanjiAnatomyHover word={q.options[q.correctIndex]} lessonKanji={items} />
                       </p>
-                      <p className="mt-1 font-medium text-zinc-600">
+                      <p className="mt-1 text-stone-600">
                         <KanjiTextWithHover text={q.explanation} lessonKanji={items} />
                       </p>
                     </div>
@@ -609,19 +607,15 @@ export function KanjiQuiz({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
+                  <span className="rounded-md bg-[#1C1917] px-2.5 py-1 text-xs font-semibold text-white">
                     Câu {qIdx + 1} / {questions.length}
                   </span>
-                  <span
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
-                      KANJI_QUESTION_TYPE_META[currentQ.type].color
-                    }`}
-                  >
+                  <span className="rounded-md border border-[#E5DFD3] bg-[#FAF7F0] px-2.5 py-1 text-xs font-semibold text-stone-700">
                     {currentQ.badge}
                   </span>
                   {currentQ.isTricky && (
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-950">
-                      <ShieldAlert className="h-3.5 w-3.5 text-amber-600" /> Bẫy cực lừa
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#E6DAC4] bg-[#FBF6EC] px-2.5 py-1 text-xs font-semibold text-[#6B5437]">
+                      <ShieldAlert className="h-3.5 w-3.5 text-[#B07A28]" /> Câu nâng cao
                     </span>
                   )}
                 </div>
@@ -630,7 +624,7 @@ export function KanjiQuiz({
                   <button
                     type="button"
                     onClick={() => speakJapanese(currentQ.speakText!, { rate: speechRate })}
-                    className="btn-3d-sky px-3 py-1.5 text-xs"
+                    className="btn-3d-white px-3 py-1.5 text-xs"
                   >
                     <Volume2 className="h-3.5 w-3.5" /> Nghe phát âm
                   </button>
@@ -638,24 +632,24 @@ export function KanjiQuiz({
               </div>
 
               {/* JLPT Question Box */}
-              <div className="rounded-2xl border border-rose-200/70 bg-rose-50/50 p-5 sm:p-6">
-                <p className="font-jp text-sm font-bold leading-relaxed text-rose-900">{currentQ.prompt}</p>
+              <div className="rounded-xl border border-[#E5DFD3] bg-[#FAF7F0] p-5 sm:p-6">
+                <p className="font-jp text-sm font-bold leading-relaxed text-stone-800">{currentQ.prompt}</p>
 
                 {currentQ.sentenceTarget ? (
-                  <p className="font-jp mt-3 rounded-xl border border-rose-200/80 bg-white px-4 py-4 text-lg font-black leading-relaxed text-zinc-950 sm:text-xl">
+                  <p className="font-jp mt-3 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-4 py-4 text-lg font-bold leading-relaxed text-stone-900 sm:text-xl">
                     {currentQ.sentenceBefore}
                     {currentQ.sentenceTarget === "（　　　）" ? (
                       currentRec ? (
-                        <span className="mx-1 inline-block rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 py-0.5 text-emerald-800">
+                        <span className="mx-1 inline-block rounded-md border border-[#2F6B4F] bg-[#EEF6F1] px-2.5 py-0.5 text-[#23533C]">
                           {currentQ.options[currentQ.correctIndex]}
                         </span>
                       ) : (
-                        <span className="mx-1 inline-block rounded-lg border-2 border-dashed border-rose-400 bg-rose-50 px-3 py-0.5 text-rose-600">
+                        <span className="mx-1 inline-block rounded-md border border-dashed border-stone-400 bg-[#FAF7F0] px-3 py-0.5 text-stone-500">
                           （　？　）
                         </span>
                       )
                     ) : (
-                      <span className="mx-0.5 rounded bg-amber-100 px-1.5 py-0.5 underline decoration-rose-500 decoration-2 underline-offset-4">
+                      <span className="mx-0.5 rounded bg-[#FBF6EC] px-1.5 py-0.5 underline decoration-[#B83B3E] decoration-2 underline-offset-4">
                         {currentQ.sentenceTarget}
                       </span>
                     )}
@@ -664,10 +658,10 @@ export function KanjiQuiz({
                 ) : currentQ.heroMain ? (
                   <div className="mt-3 text-center">
                     <p
-                      className={`font-jp font-black text-zinc-950 ${
+                      className={`font-jp font-bold text-stone-900 ${
                         currentQ.heroMain.length <= 2
                           ? "text-6xl sm:text-7xl"
-                          : "text-3xl text-rose-700"
+                          : "text-3xl text-[#B83B3E]"
                       }`}
                     >
                       {currentQ.heroMain}
@@ -677,20 +671,20 @@ export function KanjiQuiz({
               </div>
 
               {/* 4 Options */}
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 {currentQ.options.map((opt, idx) => {
                   const answered = Boolean(currentRec);
                   const isCorrect = idx === currentQ.correctIndex;
                   const isPicked = currentRec?.selectedIndex === idx;
 
                   let cls =
-                    "border-zinc-200/90 bg-white text-zinc-900 hover:-translate-y-0.5 hover:border-zinc-900 hover:shadow-md";
+                    "border-[#E5DFD3] bg-[#FFFEFB] text-stone-900 hover:border-stone-700 hover:bg-white cursor-pointer";
                   if (answered) {
                     if (isCorrect)
-                      cls = "border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-200";
+                      cls = "border-[#2F6B4F] bg-[#F4FAF6] text-[#1D4632]";
                     else if (isPicked)
-                      cls = "border-rose-500 bg-rose-50 text-rose-950 ring-2 ring-rose-200";
-                    else cls = "border-zinc-200/70 bg-zinc-50/70 text-zinc-400 opacity-75";
+                      cls = "border-[#B83B3E] bg-[#FDF5F5] text-[#8E2629]";
+                    else cls = "border-[#EFEAE0] bg-[#FAF7F0]/60 text-stone-400 opacity-75";
                   }
 
                   return (
@@ -699,22 +693,22 @@ export function KanjiQuiz({
                       type="button"
                       disabled={answered}
                       onClick={() => handleSelect(idx)}
-                      className={`flex items-center justify-between gap-2 rounded-xl border-2 px-4 py-3.5 text-left transition-all ${cls}`}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-3.5 text-left transition-colors ${cls}`}
                     >
                       <div className="flex items-center gap-3">
                         <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-black ${
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-bold ${
                             answered && isCorrect
-                              ? "bg-emerald-600 text-white"
+                              ? "bg-[#2F6B4F] text-white"
                               : answered && isPicked
-                                ? "bg-rose-500 text-white"
-                                : "bg-zinc-100 text-zinc-700"
+                                ? "bg-[#B83B3E] text-white"
+                                : "bg-[#F3EEE4] text-stone-700"
                           }`}
                         >
                           {idx + 1}
                         </span>
                         <span
-                          className={`font-jp font-black ${
+                          className={`font-jp font-bold ${
                             opt.length <= 2 ? "text-2xl" : "text-base sm:text-lg"
                           }`}
                         >
@@ -722,10 +716,10 @@ export function KanjiQuiz({
                         </span>
                       </div>
                       {answered && isCorrect && (
-                        <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                        <CheckCircle2 className="h-5 w-5 shrink-0 text-[#2F6B4F]" />
                       )}
                       {answered && isPicked && !isCorrect && (
-                        <XCircle className="h-5 w-5 shrink-0 text-rose-500" />
+                        <XCircle className="h-5 w-5 shrink-0 text-[#B83B3E]" />
                       )}
                     </button>
                   );
@@ -748,7 +742,7 @@ export function KanjiQuiz({
                       <button
                         type="button"
                         onClick={handleNext}
-                        className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
+                        className="btn-3d-torii px-5 py-2 text-xs sm:text-sm"
                       >
                         {allAnswered ? (
                           <>
@@ -765,23 +759,23 @@ export function KanjiQuiz({
 
                   {/* Anatomy Breakdown Strip right below feedback */}
                   {currentAnatomyBreakdown.length > 0 && (
-                    <div className="grid gap-2 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-3 sm:grid-cols-2">
+                    <div className="grid gap-2 rounded-xl border border-[#E5DFD3] bg-[#FAF7F0] p-3 sm:grid-cols-2">
                       {currentAnatomyBreakdown.map((part) => (
                         <div
                           key={part.char}
-                          className="flex items-start gap-2 rounded-xl border border-zinc-200/80 bg-white p-2.5 text-xs"
+                          className="flex items-start gap-2 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] p-2.5 text-xs"
                         >
-                          <span className="font-jp flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-base font-black text-white">
+                          <span className="font-jp flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#1C1917] text-base font-bold text-white">
                             {part.char}
                           </span>
                           <div className="min-w-0">
-                            <p className="font-black text-zinc-900">
+                            <p className="font-bold text-stone-900">
                               {part.hanViet}{" "}
-                              <span className="font-jp font-semibold text-sky-800">
-                                • {part.components}
+                              <span className="font-jp font-medium text-[#1F4B73]">
+                                · {part.components}
                               </span>
                             </p>
-                            <p className="mt-0.5 text-[11px] leading-snug text-zinc-600">
+                            <p className="mt-0.5 text-[11px] leading-snug text-stone-600">
                               {part.mnemonic}
                             </p>
                           </div>

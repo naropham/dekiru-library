@@ -16,7 +16,6 @@ import {
   Send,
   ShieldAlert,
   Shuffle,
-  Sparkles,
   Trophy,
   Volume2,
   XCircle,
@@ -210,7 +209,7 @@ function renderGrammarPassage(text: string) {
       return (
         <span
           key={idx}
-          className="mx-1 inline-block rounded-md border-2 border-dashed border-sky-400 bg-sky-50 px-3 py-0.5 font-sans text-sm font-black text-sky-700"
+          className="mx-1 inline-block rounded-md border border-dashed border-stone-400 bg-[#FAF7F0] px-3 py-0.5 font-sans text-sm font-semibold text-stone-600"
         >
           （　？　）
         </span>
@@ -220,7 +219,7 @@ function renderGrammarPassage(text: string) {
       return (
         <span
           key={idx}
-          className="mx-1 inline-flex h-8 w-8 items-center justify-center rounded-lg border-2 border-amber-500 bg-amber-100 text-base font-black text-amber-900 shadow-sm"
+          className="mx-1 inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#B07A28] bg-[#FBF6EC] text-sm font-bold text-[#6B5437]"
         >
           ★
         </span>
@@ -587,33 +586,41 @@ export function GrammarCheckStudio({
 
   return (
     <div className="space-y-4">
-      {/* Header Switcher: 200-Q JLPT MCQ vs Typed Essay vs History */}
-      <div className="card-3d space-y-3 rounded-2xl p-4">
+      {/* Header Switcher: JLPT MCQ vs Typed Essay vs History */}
+      <div className="card-3d space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#F3EEE4] p-1">
             <button
               type="button"
               onClick={() => setSubMode("mcq")}
-              className={subMode === "mcq" ? "btn-3d-lavender text-xs" : "btn-3d-white text-xs"}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                subMode === "mcq"
+                  ? "bg-white text-stone-900 shadow-sm"
+                  : "text-stone-600 hover:text-stone-900"
+              }`}
             >
-              <ListChecks className="h-4 w-4" />
+              <ListChecks className="h-3.5 w-3.5" />
               Ngữ pháp Bài {lesson.lessonNumber} ({fullBank.length} câu)
             </button>
             <button
               type="button"
               onClick={() => setSubMode("typed")}
-              className={subMode === "typed" ? "btn-3d-sky text-xs" : "btn-3d-white text-xs"}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                subMode === "typed"
+                  ? "bg-white text-stone-900 shadow-sm"
+                  : "text-stone-600 hover:text-stone-900"
+              }`}
             >
-              <Keyboard className="h-4 w-4" />
+              <Keyboard className="h-3.5 w-3.5" />
               Đánh máy tự luận ({typedList.length} câu)
             </button>
             <button
               type="button"
               onClick={() => setSubMode("history")}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                 subMode === "history"
-                  ? "border-zinc-900 bg-zinc-900 text-white"
-                  : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-900"
+                  ? "bg-white text-stone-900 shadow-sm"
+                  : "text-stone-600 hover:text-stone-900"
               }`}
             >
               <History className="h-3.5 w-3.5" /> Lịch sử ({history.length})
@@ -718,7 +725,7 @@ export function GrammarCheckStudio({
 
       {/* ==================== HISTORY TAB ==================== */}
       {subMode === "history" && (
-        <div className="card-3d rounded-2xl p-5 sm:p-6">
+        <div className="card-3d p-5 sm:p-6">
           <LessonQuizHistoryPanel
             title={`Ngữ pháp Bài ${lesson.lessonNumber}`}
             history={history}
@@ -735,19 +742,19 @@ export function GrammarCheckStudio({
         </div>
       )}
 
-      {/* ==================== MODE 1: 200-Q JLPT GRAMMAR MCQ ==================== */}
+      {/* ==================== MODE 1: JLPT GRAMMAR MCQ ==================== */}
       {subMode === "mcq" && (
-        <div className="card-3d rounded-2xl p-5 sm:p-6">
+        <div className="card-3d p-5 sm:p-6">
           {/* Question Navigator */}
-          <div className="mb-5 space-y-2.5 border-b border-zinc-200/80 pb-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-              <span className="text-zinc-500">
+          <div className="mb-5 space-y-2.5 border-b border-[#EFEAE0] pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+              <span className="text-stone-500">
                 {isRetryWrongMode
                   ? `Đang ôn lại ${questions.length} câu sai`
-                  : `Gói ${questions.length} câu (${packTrickyStats.total} câu Bẫy JLPT)`}
+                  : `Gói ${questions.length} câu (${packTrickyStats.total} câu nâng cao)`}
               </span>
               <div className="flex items-center gap-2">
-                <span className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700">
+                <span className="rounded-md border border-[#E5DFD3] bg-[#FAF7F0] px-2.5 py-1 text-stone-700">
                   Đúng: {correctCount}/{questions.length}
                 </span>
                 {answeredCount > 0 && (
@@ -760,7 +767,7 @@ export function GrammarCheckStudio({
                         setShowSummary((s) => !s);
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700 hover:border-zinc-900"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#DDD6C8] bg-white px-2.5 py-1 text-stone-700 hover:border-stone-500 hover:text-stone-950"
                   >
                     <ClipboardCheck className="h-3.5 w-3.5" />
                     {showSummary ? "Quay lại bài" : "Xem tổng kết"}
@@ -774,10 +781,10 @@ export function GrammarCheckStudio({
                 const rec = answers[idx];
                 const isActive = !showSummary && idx === qIdx;
                 let cls =
-                  "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 hover:text-zinc-900";
-                if (rec?.isCorrect) cls = "border-emerald-600 bg-emerald-600 text-white";
-                else if (rec && !rec.isCorrect) cls = "border-rose-500 bg-rose-500 text-white";
-                if (isActive) cls += " ring-2 ring-zinc-900 ring-offset-1";
+                  "border-[#E5DFD3] bg-white text-stone-600 hover:border-stone-500 hover:text-stone-900";
+                if (rec?.isCorrect) cls = "border-[#2F6B4F] bg-[#2F6B4F] text-white";
+                else if (rec && !rec.isCorrect) cls = "border-[#B83B3E] bg-[#B83B3E] text-white";
+                if (isActive) cls += " ring-2 ring-[#1C1917] ring-offset-1";
                 return (
                   <button
                     key={`${q.id}-${idx}`}
@@ -787,11 +794,11 @@ export function GrammarCheckStudio({
                       setQIdx(idx);
                       setShowSummary(false);
                     }}
-                    className={`relative flex h-7 w-7 items-center justify-center rounded-lg border text-xs font-bold transition-all ${cls}`}
+                    className={`relative flex h-7 w-7 items-center justify-center rounded-md border text-xs font-semibold transition-all ${cls}`}
                   >
                     {idx + 1}
                     {q.isTricky && !rec && (
-                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400" />
+                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#B07A28]" />
                     )}
                   </button>
                 );
@@ -801,21 +808,21 @@ export function GrammarCheckStudio({
 
           {showSummary ? (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-purple-200 bg-purple-50/70 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E5DFD3] bg-[#FAF7F0] p-5">
                 <div className="flex items-center gap-4">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-700 text-amber-300">
-                    <Trophy className="h-7 w-7" />
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1C1917] text-amber-300">
+                    <Trophy className="h-6 w-6" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-purple-700">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                       Hoàn thành Trắc nghiệm Ngữ pháp Bài {lesson.lessonNumber}
                     </p>
-                    <p className="mt-0.5 text-2xl font-black text-zinc-950">
+                    <p className="mt-0.5 text-2xl font-bold text-stone-900">
                       {correctCount} / {questions.length} câu đúng ({scorePct}%)
                     </p>
-                    <p className="mt-0.5 text-xs font-bold text-amber-800">
-                      Vượt Bẫy JLPT: {packTrickyStats.right}/{packTrickyStats.total} câu • Đã tự
-                      động lưu vào Lịch sử!
+                    <p className="mt-0.5 text-xs font-medium text-[#6B5437]">
+                      Vượt câu nâng cao: {packTrickyStats.right}/{packTrickyStats.total} câu · Đã tự
+                      động lưu vào Lịch sử
                     </p>
                   </div>
                 </div>
@@ -825,7 +832,7 @@ export function GrammarCheckStudio({
                     <button
                       type="button"
                       onClick={() => startNewPack(packSize, filterType, difficulty, wrongQuestions)}
-                      className="btn-3d-white px-4 py-2.5 text-xs sm:text-sm"
+                      className="btn-3d-white px-4 py-2 text-xs sm:text-sm"
                     >
                       <RotateCcw className="h-4 w-4" /> Ôn lại {wrongQuestions.length} câu sai
                     </button>
@@ -833,7 +840,7 @@ export function GrammarCheckStudio({
                   <button
                     type="button"
                     onClick={() => startNewPack(packSize, filterType, difficulty)}
-                    className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
+                    className="btn-3d-torii px-5 py-2 text-xs sm:text-sm"
                   >
                     <Shuffle className="h-4 w-4" /> Rút gói {packSize} câu mới
                   </button>
@@ -848,42 +855,40 @@ export function GrammarCheckStudio({
                   return (
                     <div
                       key={`${q.id}-grev-${idx}`}
-                      className={`rounded-xl border p-3.5 text-xs ${
+                      className={`rounded-lg border p-3.5 text-xs ${
                         isRight
-                          ? "border-emerald-200 bg-emerald-50/50"
+                          ? "border-[#CFE3D7] bg-[#F4FAF6]"
                           : isWrong
-                            ? "border-rose-200 bg-rose-50/50"
-                            : "border-zinc-200 bg-white"
+                            ? "border-[#ECD0D1] bg-[#FDF5F5]"
+                            : "border-[#E5DFD3] bg-[#FFFEFB]"
                       }`}
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono font-bold text-zinc-400">#{idx + 1}</span>
+                        <span className="font-mono font-semibold text-stone-400">
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
                         {isRight ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          <CheckCircle2 className="h-4 w-4 text-[#2F6B4F]" />
                         ) : isWrong ? (
-                          <XCircle className="h-4 w-4 text-rose-500" />
+                          <XCircle className="h-4 w-4 text-[#B83B3E]" />
                         ) : null}
-                        <span
-                          className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
-                            GRAMMAR_QUESTION_TYPE_META[q.type].color
-                          }`}
-                        >
+                        <span className="rounded border border-[#E5DFD3] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">
                           {q.badge}
                         </span>
                         {q.isTricky && (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-900">
-                            ⚡ Bẫy JLPT
+                          <span className="rounded border border-[#E6DAC4] bg-[#FBF6EC] px-1.5 py-0.5 text-[10px] font-semibold text-[#6B5437]">
+                            Bẫy JLPT
                           </span>
                         )}
                       </div>
-                      <p className="font-jp mt-1.5 font-bold text-zinc-900">
+                      <p className="font-jp mt-1.5 font-bold text-stone-900">
                         <KanjiTextWithHover
                           text={q.passageJp || q.prompt}
                           lessonKanji={lesson.kanji}
                         />
                       </p>
                       {isWrong && rec && (
-                        <p className="font-jp mt-1 font-semibold text-rose-700 line-through">
+                        <p className="font-jp mt-1 font-medium text-[#9E2E31] line-through">
                           Bạn chọn:{" "}
                           <KanjiTextWithHover
                             text={q.options[rec.selectedIndex]}
@@ -891,14 +896,14 @@ export function GrammarCheckStudio({
                           />
                         </p>
                       )}
-                      <p className="font-jp mt-1 font-bold text-emerald-800">
+                      <p className="font-jp mt-1 font-semibold text-[#23533C]">
                         Đáp án:{" "}
                         <KanjiTextWithHover
                           text={q.options[q.correctIndex]}
                           lessonKanji={lesson.kanji}
                         />
                       </p>
-                      <p className="mt-1 font-medium text-zinc-600">
+                      <p className="mt-1 text-stone-600">
                         <KanjiTextWithHover text={q.explanation} lessonKanji={lesson.kanji} />
                       </p>
                     </div>
@@ -910,19 +915,15 @@ export function GrammarCheckStudio({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
+                  <span className="rounded-md bg-[#1C1917] px-2.5 py-1 text-xs font-semibold text-white">
                     Câu {qIdx + 1} / {questions.length}
                   </span>
-                  <span
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
-                      GRAMMAR_QUESTION_TYPE_META[currentQ.type].color
-                    }`}
-                  >
+                  <span className="rounded-md border border-[#E5DFD3] bg-[#FAF7F0] px-2.5 py-1 text-xs font-semibold text-stone-700">
                     {currentQ.badge}
                   </span>
                   {currentQ.isTricky && (
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-950">
-                      <ShieldAlert className="h-3.5 w-3.5 text-amber-600" /> Câu Bẫy JLPT
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#E6DAC4] bg-[#FBF6EC] px-2.5 py-1 text-xs font-semibold text-[#6B5437]">
+                      <ShieldAlert className="h-3.5 w-3.5 text-[#B07A28]" /> Câu Bẫy JLPT
                     </span>
                   )}
                 </div>
@@ -931,7 +932,7 @@ export function GrammarCheckStudio({
                   <button
                     type="button"
                     onClick={() => speakJapanese(currentQ.audioText!, { rate: speechRate })}
-                    className="btn-3d-sky px-3 py-1.5 text-xs"
+                    className="btn-3d-white px-3 py-1.5 text-xs"
                   >
                     <Volume2 className="h-3.5 w-3.5" /> Nghe câu hoàn chỉnh
                   </button>
@@ -939,11 +940,13 @@ export function GrammarCheckStudio({
               </div>
 
               {/* Prompt Box */}
-              <div className="space-y-3 rounded-2xl border border-purple-200/70 bg-purple-50/40 p-5">
-                <p className="font-jp text-sm font-black leading-relaxed text-zinc-900 sm:text-base">{currentQ.prompt}</p>
+              <div className="space-y-3 rounded-xl border border-[#E5DFD3] bg-[#FAF7F0] p-5">
+                <p className="font-jp text-sm font-bold leading-relaxed text-stone-900 sm:text-base">
+                  {currentQ.prompt}
+                </p>
 
                 {currentQ.passageJp && (
-                  <div className="font-jp rounded-xl border border-purple-200/80 bg-white px-4 py-4 text-base font-black leading-relaxed text-zinc-950 sm:text-lg">
+                  <div className="font-jp rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-4 py-4 text-base font-bold leading-relaxed text-stone-900 sm:text-lg">
                     {renderGrammarPassage(currentQ.passageJp)}
                   </div>
                 )}
@@ -953,14 +956,14 @@ export function GrammarCheckStudio({
                     <button
                       type="button"
                       onClick={() => setShowHint((v) => !v)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 transition-colors hover:border-purple-400 hover:text-purple-700"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#DDD6C8] bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-600 transition-colors hover:border-stone-500 hover:text-stone-950"
                     >
                       <HelpCircle className="h-3.5 w-3.5" />
                       {showHint ? "Ẩn gợi ý" : "Xem gợi ý"}
                     </button>
                     {showHint && (
-                      <p className="mt-2 rounded-lg border border-emerald-200/80 bg-emerald-50/80 px-3 py-1.5 text-xs font-bold text-emerald-800">
-                        💡 {currentQ.hintVi}
+                      <p className="mt-2 rounded-lg border border-[#CBDCEB] bg-[#F2F7FB] px-3 py-1.5 text-xs font-medium text-[#1F4B73]">
+                        Gợi ý: {currentQ.hintVi}
                       </p>
                     )}
                   </div>
@@ -968,20 +971,20 @@ export function GrammarCheckStudio({
               </div>
 
               {/* 4 Options */}
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 {currentQ.options.map((opt, idx) => {
                   const answered = Boolean(currentRec);
                   const isCorrect = idx === currentQ.correctIndex;
                   const isPicked = currentRec?.selectedIndex === idx;
 
                   let cls =
-                    "border-zinc-200/90 bg-white text-zinc-900 hover:-translate-y-0.5 hover:border-purple-600 hover:shadow-md";
+                    "border-[#E5DFD3] bg-[#FFFEFB] text-stone-900 hover:border-stone-700 hover:bg-white cursor-pointer";
                   if (answered) {
                     if (isCorrect)
-                      cls = "border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-200";
+                      cls = "border-[#2F6B4F] bg-[#F4FAF6] text-[#1D4632]";
                     else if (isPicked)
-                      cls = "border-rose-500 bg-rose-50 text-rose-950 ring-2 ring-rose-200";
-                    else cls = "border-zinc-200/70 bg-zinc-50/70 text-zinc-400 opacity-75";
+                      cls = "border-[#B83B3E] bg-[#FDF5F5] text-[#8E2629]";
+                    else cls = "border-[#EFEAE0] bg-[#FAF7F0]/60 text-stone-400 opacity-75";
                   }
 
                   return (
@@ -990,16 +993,16 @@ export function GrammarCheckStudio({
                       type="button"
                       disabled={answered}
                       onClick={() => handlePickOption(idx)}
-                      className={`font-jp flex items-start justify-between gap-2 rounded-xl border-2 px-4 py-3.5 text-left text-sm font-bold transition-all sm:text-base ${cls}`}
+                      className={`font-jp flex items-start justify-between gap-2 rounded-xl border px-4 py-3.5 text-left text-sm font-semibold transition-colors sm:text-base ${cls}`}
                     >
                       <div className="flex items-start gap-3">
                         <span
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-black ${
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold ${
                             answered && isCorrect
-                              ? "bg-emerald-600 text-white"
+                              ? "bg-[#2F6B4F] text-white"
                               : answered && isPicked
-                                ? "bg-rose-500 text-white"
-                                : "bg-zinc-100 text-zinc-700"
+                                ? "bg-[#B83B3E] text-white"
+                                : "bg-[#F3EEE4] text-stone-700"
                           }`}
                         >
                           {idx + 1}
@@ -1007,10 +1010,10 @@ export function GrammarCheckStudio({
                         <span className="leading-snug">{opt}</span>
                       </div>
                       {answered && isCorrect && (
-                        <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                        <CheckCircle2 className="h-5 w-5 shrink-0 text-[#2F6B4F]" />
                       )}
                       {answered && isPicked && !isCorrect && (
-                        <XCircle className="h-5 w-5 shrink-0 text-rose-500" />
+                        <XCircle className="h-5 w-5 shrink-0 text-[#B83B3E]" />
                       )}
                     </button>
                   );
@@ -1032,7 +1035,7 @@ export function GrammarCheckStudio({
                     <button
                       type="button"
                       onClick={handleNext}
-                      className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
+                      className="btn-3d-torii px-5 py-2 text-xs sm:text-sm"
                     >
                       {allAnswered ? (
                         <>
@@ -1056,23 +1059,22 @@ export function GrammarCheckStudio({
       {subMode === "typed" && (
         <div className="space-y-4">
           {typedGrades && (
-            <div className="card-3d flex flex-wrap items-center justify-between gap-4 border-2 border-sky-200 bg-sky-50/70 p-5">
+            <div className="card-3d flex flex-wrap items-center justify-between gap-4 border-[#E5DFD3] bg-[#FAF7F0] p-5">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-16 w-16 flex-col items-center justify-center rounded-2xl bg-sky-600 font-black text-white shadow-sm">
-                  <span className="text-lg leading-none">
+                <div className="flex h-14 w-14 flex-col items-center justify-center rounded-xl bg-[#1C1917] font-bold text-white">
+                  <span className="text-base leading-none">
                     {typedScorePoints}/{typedList.length}
                   </span>
-                  <span className="mt-0.5 text-[10px]">
+                  <span className="mt-1 text-[10px] text-stone-300">
                     {Math.round((typedScorePoints / Math.max(typedList.length, 1)) * 100)}%
                   </span>
                 </div>
                 <div>
-                  <p className="flex items-center gap-1.5 text-base font-black text-zinc-900">
-                    <Sparkles className="h-4 w-4 text-amber-500" />
+                  <p className="text-base font-bold text-stone-900">
                     Kết quả Đánh máy Tự luận Ngữ pháp
                   </p>
-                  <p className="text-xs font-semibold text-zinc-600">
-                    Đã tự động lưu vào Lịch sử làm bài!
+                  <p className="text-xs font-medium text-stone-500">
+                    Đã tự động lưu vào Lịch sử làm bài
                   </p>
                 </div>
               </div>
@@ -1083,7 +1085,7 @@ export function GrammarCheckStudio({
                   setTypedGrades(null);
                   typedStartedAtRef.current = Date.now();
                 }}
-                className="btn-3d-sky text-xs"
+                className="btn-3d-white text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Gõ lại toàn bộ
               </button>
@@ -1098,30 +1100,30 @@ export function GrammarCheckStudio({
             return (
               <div
                 key={item.id}
-                className={`card-3d space-y-3 border-2 p-5 ${
+                className={`card-3d space-y-3 p-5 ${
                   grade?.status === "correct"
-                    ? "border-emerald-200"
+                    ? "border-[#CFE3D7]"
                     : grade?.status === "partial"
-                      ? "border-amber-200"
+                      ? "border-[#E6DAC4]"
                       : grade?.status === "wrong"
-                        ? "border-rose-200"
-                        : "border-transparent"
+                        ? "border-[#ECD0D1]"
+                        : ""
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-lg bg-sky-100 px-2.5 py-0.5 text-[11px] font-black text-sky-700">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-[#1C1917] px-2 py-0.5 text-[11px] font-semibold text-white">
                         Tự luận {idx + 1} / {typedList.length}
                       </span>
-                      <span className="rounded-lg bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600">
+                      <span className="rounded border border-[#E5DFD3] bg-[#FAF7F0] px-2 py-0.5 text-[10.5px] font-semibold text-stone-600">
                         {item.badge}
                       </span>
-                      <span className="rounded-lg bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700">
+                      <span className="font-jp rounded border border-[#E5DFD3] bg-white px-2 py-0.5 text-[10.5px] font-semibold text-stone-700">
                         {item.patternLabel}
                       </span>
                     </div>
-                    <p className="mt-2 text-sm font-extrabold text-zinc-900">{item.prompt}</p>
+                    <p className="mt-2 text-sm font-bold text-stone-900">{item.prompt}</p>
                   </div>
 
                   {item.hint && (
@@ -1133,7 +1135,7 @@ export function GrammarCheckStudio({
                           [item.id]: !prev[item.id],
                         }))
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#DDD6C8] bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-600 hover:border-stone-500 hover:text-stone-950"
                     >
                       <HelpCircle className="h-3.5 w-3.5" />
                       {showHint ? "Ẩn gợi ý" : "Gợi ý"}
@@ -1142,12 +1144,12 @@ export function GrammarCheckStudio({
                 </div>
 
                 {item.sentenceWithBlank && (
-                  <div className="rounded-xl bg-amber-50/80 px-4 py-2.5">
-                    <p className="font-jp text-base font-black text-zinc-900">
+                  <div className="rounded-lg border border-[#E5DFD3] bg-[#FAF7F0] px-4 py-2.5">
+                    <p className="font-jp text-base font-bold text-stone-900">
                       {item.sentenceWithBlank}
                     </p>
                     {item.meaningVi && (
-                      <p className="mt-0.5 text-xs font-bold text-emerald-700">
+                      <p className="mt-0.5 text-xs font-medium text-stone-600">
                         Nghĩa: {item.meaningVi}
                       </p>
                     )}
@@ -1155,8 +1157,8 @@ export function GrammarCheckStudio({
                 )}
 
                 {showHint && item.hint && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-2 text-xs font-semibold text-amber-900">
-                    💡 {item.hint}
+                  <div className="rounded-lg border border-[#CBDCEB] bg-[#F2F7FB] px-3.5 py-2 text-xs font-medium text-[#1F4B73]">
+                    Gợi ý: {item.hint}
                   </div>
                 )}
 
@@ -1169,7 +1171,7 @@ export function GrammarCheckStudio({
                         setTypedInputs((prev) => ({ ...prev, [item.id]: e.target.value }))
                       }
                       placeholder="Gõ phần tiếng Nhật còn thiếu (VD: できます, ために...)..."
-                      className="font-jp w-full rounded-xl border-2 border-zinc-200 bg-white px-4 py-2.5 text-sm font-bold text-zinc-900 outline-none focus:border-sky-500"
+                      className="font-jp w-full rounded-xl border border-[#DDD6C8] bg-white px-4 py-2.5 text-sm font-semibold text-stone-900 outline-none transition-colors focus:border-[#1C1917]"
                     />
                   ) : (
                     <textarea
@@ -1179,47 +1181,47 @@ export function GrammarCheckStudio({
                         setTypedInputs((prev) => ({ ...prev, [item.id]: e.target.value }))
                       }
                       placeholder="Gõ câu trả lời tiếng Nhật của bạn (chấp nhận cả Kanji và Hiragana)..."
-                      className="font-jp w-full rounded-xl border-2 border-zinc-200 bg-white px-4 py-2.5 text-sm font-bold text-zinc-900 outline-none focus:border-sky-500"
+                      className="font-jp w-full rounded-xl border border-[#DDD6C8] bg-white px-4 py-2.5 text-sm font-semibold text-stone-900 outline-none transition-colors focus:border-[#1C1917]"
                     />
                   )}
                 </div>
 
                 {grade && (
                   <div
-                    className={`space-y-2 rounded-xl p-3.5 text-xs ${
+                    className={`space-y-2 rounded-lg border p-3.5 text-xs ${
                       grade.status === "correct"
-                        ? "bg-emerald-50 text-emerald-900"
+                        ? "border-[#CFE3D7] bg-[#F4FAF6] text-[#1D4632]"
                         : grade.status === "partial"
-                          ? "bg-amber-50 text-amber-900"
-                          : "bg-rose-50 text-rose-900"
+                          ? "border-[#E6DAC4] bg-[#FBF6EC] text-[#6B5437]"
+                          : "border-[#ECD0D1] bg-[#FDF5F5] text-[#8E2629]"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-extrabold">
+                      <span className="inline-flex items-center gap-1.5 font-bold">
                         {grade.status === "correct" ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          <CheckCircle2 className="h-4 w-4 text-[#2F6B4F]" />
                         ) : grade.status === "partial" ? (
-                          <BookOpen className="h-4 w-4 text-amber-600" />
+                          <BookOpen className="h-4 w-4 text-[#6B5437]" />
                         ) : (
-                          <XCircle className="h-4 w-4 text-rose-600" />
+                          <XCircle className="h-4 w-4 text-[#B83B3E]" />
                         )}
                         {grade.feedback}
                       </span>
-                      <span className="rounded-lg bg-white/80 px-2 py-0.5 font-black">
+                      <span className="rounded border border-[#E5DFD3] bg-white px-2 py-0.5 font-semibold text-stone-700">
                         Khớp {grade.scorePct}%
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 rounded-lg bg-white/80 px-3 py-2">
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-3 py-2">
                       <div>
-                        <p className="text-[10px] font-bold uppercase text-zinc-500">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
                           Đáp án mẫu chuẩn
                         </p>
-                        <p className="font-jp text-sm font-black text-zinc-900">
+                        <p className="font-jp text-sm font-bold text-stone-900">
                           <KanjiTextWithHover text={item.expectedJp} lessonKanji={lesson.kanji} />
                         </p>
                         {item.expectedKana && (
-                          <p className="font-jp text-[11px] font-semibold text-zinc-500">
+                          <p className="font-jp text-[11px] font-medium text-stone-500">
                             {item.expectedKana}
                           </p>
                         )}
@@ -1227,7 +1229,7 @@ export function GrammarCheckStudio({
                       <button
                         type="button"
                         onClick={() => speakJapanese(item.expectedJp, { rate: speechRate })}
-                        className="rounded-lg bg-sky-100 p-2 text-sky-700 hover:bg-sky-200"
+                        className="rounded-md border border-[#E5DFD3] bg-white p-2 text-stone-600 hover:border-stone-500 hover:text-stone-950"
                         title="Nghe đáp án mẫu"
                       >
                         <Volume2 className="h-4 w-4" />
@@ -1239,10 +1241,10 @@ export function GrammarCheckStudio({
             );
           })}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white/85 p-4">
-            <span className="text-xs font-bold text-zinc-600">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-4">
+            <span className="text-xs font-semibold text-stone-600">
               Đã gõ:{" "}
-              <strong className="text-sky-700">
+              <strong className="text-stone-900">
                 {typedList.filter((t) => (typedInputs[t.id] ?? "").trim().length > 0).length} /{" "}
                 {typedList.length} câu
               </strong>
@@ -1250,7 +1252,7 @@ export function GrammarCheckStudio({
             <button
               type="button"
               onClick={handleSubmitTyped}
-              className="btn-3d-meadow px-5 py-2.5 text-xs font-black"
+              className="btn-3d-torii px-5 py-2 text-xs font-semibold"
             >
               <Send className="h-4 w-4" /> Nộp bài & Chấm câu Tự luận
             </button>

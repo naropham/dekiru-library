@@ -59,7 +59,7 @@ function renderPassageWithBlank(text: string) {
     <React.Fragment key={idx}>
       {part}
       {idx < parts.length - 1 && (
-        <span className="mx-1 inline-block rounded-md border-2 border-dashed border-sky-400 bg-sky-50 px-3 py-0.5 font-sans text-sm font-black text-sky-700">
+        <span className="mx-1 inline-block rounded-md border border-dashed border-stone-400 bg-[#FAF7F0] px-3 py-0.5 font-sans text-sm font-semibold text-stone-600">
           （　？　）
         </span>
       )}
@@ -291,7 +291,7 @@ export function VocabQuizStudio({
 
   if (!fullBank.length) {
     return (
-      <div className="card-3d p-8 text-center text-sm font-semibold text-zinc-500">
+      <div className="card-3d p-8 text-center text-sm font-medium text-stone-500">
         Bài học này chưa có đủ từ vựng để tạo ngân hàng câu hỏi trắc nghiệm.
       </div>
     );
@@ -416,7 +416,7 @@ export function VocabQuizStudio({
 
       {/* HISTORY VIEW */}
       {viewMode === "history" ? (
-        <div className="card-3d rounded-2xl p-5 sm:p-6">
+        <div className="card-3d p-5 sm:p-6">
           <LessonQuizHistoryPanel
             title={`Từ vựng Bài ${lesson.lessonNumber}`}
             history={history}
@@ -433,17 +433,17 @@ export function VocabQuizStudio({
         </div>
       ) : (
         /* MAIN QUIZ AREA OR SUMMARY */
-        <div className="card-3d rounded-2xl p-5 sm:p-6">
+        <div className="card-3d p-5 sm:p-6">
           {/* Status bar + Clickable Question Number Pills */}
-          <div className="mb-5 space-y-2.5 border-b border-zinc-200/80 pb-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-              <span className="text-zinc-500">
+          <div className="mb-5 space-y-2.5 border-b border-[#EFEAE0] pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+              <span className="text-stone-500">
                 {isRetryWrongMode
                   ? `Đang ôn lại ${questions.length} câu sai`
-                  : `Gói ${questions.length} câu (${packTrickyStats.total} câu Bẫy JLPT)`}
+                  : `Gói ${questions.length} câu (${packTrickyStats.total} câu nâng cao)`}
               </span>
               <div className="flex items-center gap-2">
-                <span className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700">
+                <span className="rounded-md border border-[#E5DFD3] bg-[#FAF7F0] px-2.5 py-1 text-stone-700">
                   Đúng: {correctCount}/{questions.length}
                 </span>
                 {answeredCount > 0 && (
@@ -456,7 +456,7 @@ export function VocabQuizStudio({
                         setShowSummary((s) => !s);
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700 hover:border-zinc-900 hover:text-zinc-950"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#DDD6C8] bg-white px-2.5 py-1 text-stone-700 hover:border-stone-500 hover:text-stone-950"
                   >
                     <ClipboardCheck className="h-3.5 w-3.5" />
                     {showSummary ? "Quay lại bài" : "Xem tổng kết"}
@@ -470,14 +470,14 @@ export function VocabQuizStudio({
                 const rec = answers[idx];
                 const isActive = !showSummary && idx === currentIdx;
                 let cls =
-                  "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 hover:text-zinc-900";
+                  "border-[#E5DFD3] bg-white text-stone-600 hover:border-stone-500 hover:text-stone-900";
                 if (rec?.isCorrect) {
-                  cls = "border-emerald-600 bg-emerald-600 text-white";
+                  cls = "border-[#2F6B4F] bg-[#2F6B4F] text-white";
                 } else if (rec && !rec.isCorrect) {
-                  cls = "border-rose-500 bg-rose-500 text-white";
+                  cls = "border-[#B83B3E] bg-[#B83B3E] text-white";
                 }
                 if (isActive) {
-                  cls += " ring-2 ring-zinc-900 ring-offset-1";
+                  cls += " ring-2 ring-[#1C1917] ring-offset-1";
                 }
                 return (
                   <button
@@ -488,11 +488,11 @@ export function VocabQuizStudio({
                       setCurrentIdx(idx);
                       setShowSummary(false);
                     }}
-                    className={`relative flex h-7 w-7 items-center justify-center rounded-lg border text-xs font-bold transition-all ${cls}`}
+                    className={`relative flex h-7 w-7 items-center justify-center rounded-md border text-xs font-semibold transition-all ${cls}`}
                   >
                     {idx + 1}
                     {q.isTricky && !rec && (
-                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400" />
+                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#B07A28]" />
                     )}
                   </button>
                 );
@@ -503,21 +503,21 @@ export function VocabQuizStudio({
           {showSummary ? (
             /* End-of-Pack Summary Dashboard */
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E5DFD3] bg-[#FAF7F0] p-5">
                 <div className="flex items-center gap-4">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900 text-amber-400">
-                    <Trophy className="h-7 w-7" />
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1C1917] text-amber-300">
+                    <Trophy className="h-6 w-6" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                       Kết quả gói {questions.length} câu — Từ vựng Bài {lesson.lessonNumber}
                     </p>
-                    <p className="mt-0.5 text-2xl font-black text-zinc-950">
+                    <p className="mt-0.5 text-2xl font-bold text-stone-900">
                       {correctCount} / {questions.length} câu đúng ({scorePct}%)
                     </p>
-                    <p className="mt-0.5 text-xs font-bold text-amber-800">
-                      Vượt Bẫy JLPT: {packTrickyStats.right}/{packTrickyStats.total} câu • Đã tự
-                      động lưu vào Lịch sử!
+                    <p className="mt-0.5 text-xs font-medium text-[#6B5437]">
+                      Vượt câu nâng cao: {packTrickyStats.right}/{packTrickyStats.total} câu · Đã tự
+                      động lưu vào Lịch sử
                     </p>
                   </div>
                 </div>
@@ -527,7 +527,7 @@ export function VocabQuizStudio({
                     <button
                       type="button"
                       onClick={() => startNewPack(packSize, filterType, difficulty, wrongQuestions)}
-                      className="btn-3d-white px-4 py-2.5 text-xs sm:text-sm"
+                      className="btn-3d-white px-4 py-2 text-xs sm:text-sm"
                     >
                       <RotateCcw className="h-4 w-4" /> Làm lại {wrongQuestions.length} câu sai
                     </button>
@@ -535,7 +535,7 @@ export function VocabQuizStudio({
                   <button
                     type="button"
                     onClick={() => startNewPack(packSize, filterType, difficulty)}
-                    className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
+                    className="btn-3d-torii px-5 py-2 text-xs sm:text-sm"
                   >
                     <Shuffle className="h-4 w-4" /> Rút gói {packSize} câu mới
                   </button>
@@ -550,16 +550,14 @@ export function VocabQuizStudio({
                   return (
                     <div
                       key={type}
-                      className="rounded-xl border border-zinc-200/80 bg-white p-3.5"
+                      className="rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] p-3.5"
                     >
-                      <span
-                        className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-bold ${meta.color}`}
-                      >
+                      <span className="inline-block rounded border border-[#E5DFD3] bg-[#FAF7F0] px-2 py-0.5 text-[11px] font-semibold text-stone-700">
                         {meta.shortLabel}
                       </span>
-                      <p className="mt-2 text-lg font-black text-zinc-900">
+                      <p className="mt-2 text-lg font-bold text-stone-900">
                         {right} / {total}{" "}
-                        <span className="text-xs font-semibold text-zinc-500">({pct}%)</span>
+                        <span className="text-xs font-medium text-stone-500">({pct}%)</span>
                       </p>
                     </div>
                   );
@@ -575,32 +573,30 @@ export function VocabQuizStudio({
                   return (
                     <div
                       key={`${q.id}-rev-${idx}`}
-                      className={`rounded-xl border p-3.5 text-xs ${
+                      className={`rounded-lg border p-3.5 text-xs ${
                         isRight
-                          ? "border-emerald-200 bg-emerald-50/50"
+                          ? "border-[#CFE3D7] bg-[#F4FAF6]"
                           : isWrong
-                            ? "border-rose-200 bg-rose-50/50"
-                            : "border-zinc-200 bg-white"
+                            ? "border-[#ECD0D1] bg-[#FDF5F5]"
+                            : "border-[#E5DFD3] bg-[#FFFEFB]"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono font-bold text-zinc-400">#{idx + 1}</span>
+                          <span className="font-mono font-semibold text-stone-400">
+                            {String(idx + 1).padStart(2, "0")}
+                          </span>
                           {isRight ? (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                            <CheckCircle2 className="h-4 w-4 text-[#2F6B4F]" />
                           ) : isWrong ? (
-                            <XCircle className="h-4 w-4 text-rose-500" />
+                            <XCircle className="h-4 w-4 text-[#B83B3E]" />
                           ) : null}
-                          <span
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
-                              VOCAB_QUESTION_TYPE_META[q.type].color
-                            }`}
-                          >
+                          <span className="rounded border border-[#E5DFD3] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">
                             {q.badge}
                           </span>
                           {q.isTricky && (
-                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-900">
-                              ⚡ Bẫy JLPT
+                            <span className="rounded border border-[#E6DAC4] bg-[#FBF6EC] px-1.5 py-0.5 text-[10px] font-semibold text-[#6B5437]">
+                              Bẫy JLPT
                             </span>
                           )}
                         </div>
@@ -608,21 +604,21 @@ export function VocabQuizStudio({
                           <button
                             type="button"
                             onClick={() => speakJapanese(q.audioText!, { rate: speechRate })}
-                            className="rounded-md border border-zinc-200 bg-white p-1 text-zinc-600 hover:border-zinc-900"
+                            className="rounded-md border border-[#E5DFD3] bg-white p-1 text-stone-500 hover:border-stone-500 hover:text-stone-900"
                             title="Nghe phát âm"
                           >
                             <Volume2 className="h-3.5 w-3.5" />
                           </button>
                         )}
                       </div>
-                      <p className="font-jp mt-1.5 font-bold text-zinc-900">
+                      <p className="font-jp mt-1.5 font-bold text-stone-900">
                         <KanjiTextWithHover
                           text={q.passageJp ? q.passageJp.replace(/\n/g, " ") : q.prompt}
                           lessonKanji={lesson.kanji}
                         />
                       </p>
                       {isWrong && rec && (
-                        <p className="font-jp mt-1 font-semibold text-rose-700 line-through">
+                        <p className="font-jp mt-1 font-medium text-[#9E2E31] line-through">
                           Bạn chọn:{" "}
                           <KanjiTextWithHover
                             text={q.options[rec.selectedIndex]}
@@ -630,14 +626,14 @@ export function VocabQuizStudio({
                           />
                         </p>
                       )}
-                      <p className="font-jp mt-1 font-bold text-emerald-800">
+                      <p className="font-jp mt-1 font-semibold text-[#23533C]">
                         Đáp án:{" "}
                         <KanjiTextWithHover
                           text={q.options[q.correctIndex]}
                           lessonKanji={lesson.kanji}
                         />
                       </p>
-                      <p className="mt-1 font-medium text-zinc-600">
+                      <p className="mt-1 text-stone-600">
                         <KanjiTextWithHover text={q.explanation} lessonKanji={lesson.kanji} />
                       </p>
                     </div>
@@ -651,19 +647,15 @@ export function VocabQuizStudio({
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-bold text-white">
+                    <span className="rounded-md bg-[#1C1917] px-2.5 py-1 text-xs font-semibold text-white">
                       Câu {currentIdx + 1} / {questions.length}
                     </span>
-                    <span
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
-                        VOCAB_QUESTION_TYPE_META[currentQ.type].color
-                      }`}
-                    >
+                    <span className="rounded-md border border-[#E5DFD3] bg-[#FAF7F0] px-2.5 py-1 text-xs font-semibold text-stone-700">
                       {currentQ.badge}
                     </span>
                     {currentQ.isTricky && (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-950">
-                        <ShieldAlert className="h-3.5 w-3.5 text-amber-600" /> Câu Bẫy JLPT
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#E6DAC4] bg-[#FBF6EC] px-2.5 py-1 text-xs font-semibold text-[#6B5437]">
+                        <ShieldAlert className="h-3.5 w-3.5 text-[#B07A28]" /> Câu Bẫy JLPT
                       </span>
                     )}
                   </div>
@@ -672,7 +664,7 @@ export function VocabQuizStudio({
                     <button
                       type="button"
                       onClick={() => speakJapanese(currentQ.audioText!, { rate: speechRate })}
-                      className="btn-3d-sky px-3 py-1.5 text-xs"
+                      className="btn-3d-white px-3 py-1.5 text-xs"
                     >
                       <Volume2 className="h-3.5 w-3.5" /> Nghe câu / từ
                     </button>
@@ -680,13 +672,13 @@ export function VocabQuizStudio({
                 </div>
 
                 {/* Question Prompt & Optional Japanese Passage Box */}
-                <div className="space-y-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-5">
-                  <p className="font-jp text-base font-bold text-zinc-900 sm:text-lg">
+                <div className="space-y-3 rounded-xl border border-[#E5DFD3] bg-[#FAF7F0] p-5">
+                  <p className="font-jp text-base font-bold text-stone-900 sm:text-lg">
                     {currentQ.prompt}
                   </p>
 
                   {currentQ.passageJp && (
-                    <div className="font-jp whitespace-pre-line rounded-xl border border-zinc-200 bg-white px-4 py-3.5 text-base font-bold leading-relaxed text-zinc-900 sm:text-lg">
+                    <div className="font-jp whitespace-pre-line rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-4 py-3.5 text-base font-bold leading-relaxed text-stone-900 sm:text-lg">
                       {renderPassageWithBlank(currentQ.passageJp)}
                     </div>
                   )}
@@ -696,14 +688,14 @@ export function VocabQuizStudio({
                       <button
                         type="button"
                         onClick={() => setShowHint((v) => !v)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 transition-colors hover:border-sky-400 hover:text-sky-700"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#DDD6C8] bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-600 transition-colors hover:border-stone-500 hover:text-stone-950"
                       >
                         <HelpCircle className="h-3.5 w-3.5" />
                         {showHint ? "Ẩn gợi ý" : "Xem gợi ý"}
                       </button>
                       {showHint && (
-                        <p className="mt-2 rounded-lg border border-sky-200/80 bg-sky-50/80 px-3 py-1.5 text-xs font-semibold text-sky-900">
-                          💡 {currentQ.passageHint}
+                        <p className="mt-2 rounded-lg border border-[#CBDCEB] bg-[#F2F7FB] px-3 py-1.5 text-xs font-medium text-[#1F4B73]">
+                          Gợi ý: {currentQ.passageHint}
                         </p>
                       )}
                     </div>
@@ -712,7 +704,7 @@ export function VocabQuizStudio({
 
                 {/* Option Grid (1-col for full sentences in Mondai 5, 2x2 otherwise) */}
                 <div
-                  className={`grid gap-3 ${
+                  className={`grid gap-2.5 ${
                     currentQ.type === "jlpt_usage" ? "grid-cols-1" : "sm:grid-cols-2"
                   }`}
                 >
@@ -723,14 +715,14 @@ export function VocabQuizStudio({
                     const isPickedOpt = rec?.selectedIndex === idx;
 
                     let optCls =
-                      "border-zinc-200/90 bg-white text-zinc-900 hover:-translate-y-0.5 hover:border-zinc-900 hover:shadow-md";
+                      "border-[#E5DFD3] bg-[#FFFEFB] text-stone-900 hover:border-stone-700 hover:bg-white cursor-pointer";
                     if (isAnswered) {
                       if (isCorrectOpt) {
-                        optCls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                        optCls = "border-[#2F6B4F] bg-[#F4FAF6] text-[#1D4632]";
                       } else if (isPickedOpt) {
-                        optCls = "border-rose-400 bg-rose-50 text-rose-800";
+                        optCls = "border-[#B83B3E] bg-[#FDF5F5] text-[#8E2629]";
                       } else {
-                        optCls = "border-zinc-200/70 bg-zinc-50/70 text-zinc-400 opacity-75";
+                        optCls = "border-[#EFEAE0] bg-[#FAF7F0]/60 text-stone-400 opacity-75";
                       }
                     }
 
@@ -740,15 +732,15 @@ export function VocabQuizStudio({
                         type="button"
                         disabled={isAnswered}
                         onClick={() => handlePickOption(idx)}
-                        className={`font-jp flex w-full items-start gap-3 rounded-xl border-2 px-4 py-3.5 text-left text-sm font-bold transition-all sm:text-base ${optCls}`}
+                        className={`font-jp flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left text-sm font-semibold transition-colors sm:text-base ${optCls}`}
                       >
                         <span
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-black ${
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold ${
                             isAnswered && isCorrectOpt
-                              ? "bg-emerald-600 text-white"
+                              ? "bg-[#2F6B4F] text-white"
                               : isAnswered && isPickedOpt
-                                ? "bg-rose-500 text-white"
-                                : "bg-zinc-100 text-zinc-700"
+                                ? "bg-[#B83B3E] text-white"
+                                : "bg-[#F3EEE4] text-stone-700"
                           }`}
                         >
                           {idx + 1}
@@ -774,7 +766,7 @@ export function VocabQuizStudio({
                       <button
                         type="button"
                         onClick={handleNext}
-                        className="btn-3d-meadow px-5 py-2.5 text-xs sm:text-sm"
+                        className="btn-3d-torii px-5 py-2 text-xs sm:text-sm"
                       >
                         {allAnswered ? (
                           <>

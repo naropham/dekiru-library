@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Volume2, RotateCw, ChevronLeft, ChevronRight, Keyboard } from "lucide-react";
 import { KanjiItem, SrsRating, VocabItem } from "@/types/dekiru";
 import { speakJapanese, playSfx } from "@/lib/speech";
@@ -120,17 +120,17 @@ export function Flashcard3D({
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-5">
       {/* Progress bar */}
-      <div className="flex w-full items-center justify-between text-xs font-extrabold text-slate-500">
-        <span>
+      <div className="flex w-full items-center justify-between text-xs font-semibold text-stone-500">
+        <span className="tabular-nums">
           Thẻ {safeIndex + 1} / {items.length}
         </span>
-        <div className="mx-3 h-3 flex-1 overflow-hidden rounded-full bg-slate-200">
+        <div className="mx-3 h-1.5 flex-1 overflow-hidden rounded-full bg-[#E8E2D6]">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#58CC02] to-[#1CB0F6] transition-all duration-300"
+            className="h-full rounded-full bg-[#1C1917] transition-all duration-300"
             style={{ width: `${((safeIndex + 1) / items.length) * 100}%` }}
           />
         </div>
-        <span>Flashcard 3D SRS</span>
+        <span>Flashcard SRS</span>
       </div>
 
       {/* 3D Flip Card */}
@@ -145,14 +145,11 @@ export function Flashcard3D({
         >
           {/* Front Face */}
           <div
-            className={`backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-white/85 bg-white/90 p-8 shadow-xl shadow-slate-900/10 backdrop-blur-xl ${
+            className={`backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-xl border border-[#DFD8CA] bg-[#FFFEFB] p-8 shadow-sm ${
               flipped ? "pointer-events-none" : ""
             }`}
           >
-            <span className="mb-3 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-bold text-sky-700">
-              {item.pos}
-            </span>
-            <p className="font-jp text-center text-5xl font-bold text-slate-900">
+            <p className="font-jp text-center text-5xl font-bold text-stone-900">
               <KanjiAnatomyHover
                 word={item.kanji}
                 reading={item.kana}
@@ -161,10 +158,10 @@ export function Flashcard3D({
               />
             </p>
             {showFurigana && item.kanji !== item.kana && (
-              <p className="font-jp mt-2 text-lg font-medium text-sky-600">{item.kana}</p>
+              <p className="font-jp mt-2.5 text-lg font-medium text-stone-500">{item.kana}</p>
             )}
             {item.romaji && (
-              <p className="mt-1 text-xs font-medium text-slate-400">{item.romaji}</p>
+              <p className="mt-1 text-xs font-medium text-stone-400">{item.romaji}</p>
             )}
 
             <div className="mt-6 flex items-center gap-3">
@@ -174,12 +171,12 @@ export function Flashcard3D({
                   e.stopPropagation();
                   handleSpeakCurrent();
                 }}
-                className="btn-3d-sky px-4 py-2 text-xs"
+                className="btn-3d-white px-4 py-2 text-xs"
               >
                 <Volume2 className="h-4 w-4" />
                 Nghe phát âm (S)
               </button>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-stone-400">
                 <RotateCw className="h-3.5 w-3.5" /> Nhấn hoặc bấm Space
               </span>
             </div>
@@ -187,14 +184,14 @@ export function Flashcard3D({
 
           {/* Back Face */}
           <div
-            className={`backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-emerald-200/80 bg-white/95 p-8 text-center shadow-xl shadow-slate-900/10 backdrop-blur-xl ${
+            className={`backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-xl border border-[#DFD8CA] bg-[#FFFEFB] p-8 text-center shadow-sm ${
               flipped ? "" : "pointer-events-none"
             }`}
           >
-            <span className="mb-1 text-xs font-bold uppercase tracking-wider text-emerald-600">
+            <span className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-400">
               Nghĩa tiếng Việt
             </span>
-            <p className="text-3xl font-extrabold text-slate-900">{item.meaning}</p>
+            <p className="text-3xl font-bold text-stone-900">{item.meaning}</p>
             <p className="mt-1">
               <KanjiAnatomyHover
                 word={item.kanji}
@@ -202,15 +199,15 @@ export function Flashcard3D({
                 meaning={item.meaning}
                 lessonKanji={lessonKanji}
                 toggleOnClick={false}
-                className="font-jp text-sm font-bold text-slate-500"
+                className="font-jp text-sm font-medium text-stone-500"
               />
             </p>
 
-            {item.exampleJp ? (
-              <div className="mt-4 w-full rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 text-left">
+            {item.exampleJp && (
+              <div className="mt-4 w-full rounded-xl border border-[#EFEAE0] bg-[#FAF7F0] p-4 text-left">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-jp text-base font-bold text-slate-800">
+                    <p className="font-jp text-base font-semibold text-stone-900">
                       <KanjiTextWithHover
                         text={item.exampleJp}
                         lessonKanji={lessonKanji}
@@ -218,11 +215,11 @@ export function Flashcard3D({
                       />
                     </p>
                     {showFurigana && item.exampleKana && (
-                      <p className="font-jp text-xs font-medium text-slate-500">
+                      <p className="font-jp text-xs text-stone-400">
                         {item.exampleKana}
                       </p>
                     )}
-                    <p className="mt-1 text-sm font-semibold text-emerald-700">
+                    <p className="mt-1 text-sm font-medium text-stone-600">
                       {item.exampleVi}
                     </p>
                   </div>
@@ -232,16 +229,12 @@ export function Flashcard3D({
                       e.stopPropagation();
                       speakJapanese(item.exampleJp, { rate: speechRate });
                     }}
-                    className="shrink-0 rounded-xl bg-emerald-100 p-2 text-emerald-700 hover:bg-emerald-200"
+                    className="shrink-0 rounded-lg border border-[#E5DFD3] bg-white p-2 text-stone-600 hover:border-stone-400 hover:text-stone-950"
                   >
                     <Volume2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>
-            ) : (
-              <p className="mt-3 rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-500">
-                {item.pos}
-              </p>
             )}
           </div>
         </div>
@@ -251,16 +244,32 @@ export function Flashcard3D({
       {flipped ? (
         <div className="w-full space-y-2.5">
           <div className="grid w-full grid-cols-4 gap-2">
-            <button onClick={() => handleNext("again")} className="btn-3d-torii px-2 py-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() => handleNext("again")}
+              className="rounded-lg border border-[#ECD0D1] bg-[#FDF5F5] px-2 py-2.5 text-xs font-semibold text-[#9E2E31] transition-colors hover:border-[#B83B3E] hover:bg-[#B83B3E] hover:text-white"
+            >
               [1] Quên
             </button>
-            <button onClick={() => handleNext("hard")} className="btn-3d-sun px-2 py-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() => handleNext("hard")}
+              className="rounded-lg border border-[#E6DAC4] bg-[#FBF6EC] px-2 py-2.5 text-xs font-semibold text-[#6B5437] transition-colors hover:border-[#6B5437] hover:bg-[#6B5437] hover:text-white"
+            >
               [2] Khó
             </button>
-            <button onClick={() => handleNext("good")} className="btn-3d-sky px-2 py-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() => handleNext("good")}
+              className="rounded-lg border border-[#CBDCEB] bg-[#F2F7FB] px-2 py-2.5 text-xs font-semibold text-[#1F4B73] transition-colors hover:border-[#1F4B73] hover:bg-[#1F4B73] hover:text-white"
+            >
               [3] Tốt (+5 XP)
             </button>
-            <button onClick={() => handleNext("easy")} className="btn-3d-meadow px-2 py-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() => handleNext("easy")}
+              className="rounded-lg border border-[#CFE3D7] bg-[#F4FAF6] px-2 py-2.5 text-xs font-semibold text-[#23533C] transition-colors hover:border-[#2F6B4F] hover:bg-[#2F6B4F] hover:text-white"
+            >
               [4] Rất dễ
             </button>
           </div>
@@ -288,7 +297,7 @@ export function Flashcard3D({
           <button
             type="button"
             onClick={handleFlip}
-            className="btn-3d-meadow px-6 py-2 text-sm"
+            className="btn-3d-torii px-6 py-2 text-sm"
           >
             Lật xem nghĩa (Space)
           </button>
@@ -303,23 +312,23 @@ export function Flashcard3D({
       )}
 
       {/* Keyboard Shortcuts Hint */}
-      <div className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-zinc-200/70 bg-white/70 px-3.5 py-1.5 text-[11px] font-medium text-zinc-600 backdrop-blur-sm">
-        <span className="inline-flex items-center gap-1 font-semibold text-zinc-800">
+      <div className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-[#E5DFD3] bg-[#FAF7F0] px-3.5 py-1.5 text-[11px] font-medium text-stone-500">
+        <span className="inline-flex items-center gap-1 font-semibold text-stone-700">
           <Keyboard className="h-3.5 w-3.5" /> Phím tắt:
         </span>
         <span>
-          <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px]">←</kbd>{" "}
-          <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px]">→</kbd> Chuyển thẻ
+          <kbd className="rounded border border-[#DDD6C8] bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-700">←</kbd>{" "}
+          <kbd className="rounded border border-[#DDD6C8] bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-700">→</kbd> Chuyển thẻ
         </span>
         <span>
-          <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px]">Space</kbd> /{" "}
-          <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px]">↑↓</kbd> Lật thẻ
+          <kbd className="rounded border border-[#DDD6C8] bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-700">Space</kbd> /{" "}
+          <kbd className="rounded border border-[#DDD6C8] bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-700">↑↓</kbd> Lật thẻ
         </span>
         <span>
-          <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px]">S</kbd> Nghe phát âm
+          <kbd className="rounded border border-[#DDD6C8] bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-700">S</kbd> Nghe phát âm
         </span>
         <span>
-          <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px]">1–4</kbd> Chấm SRS
+          <kbd className="rounded border border-[#DDD6C8] bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-700">1–4</kbd> Chấm SRS
         </span>
       </div>
     </div>

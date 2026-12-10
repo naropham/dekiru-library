@@ -46,8 +46,6 @@ const ALL_KANA = [...HIRAGANA_LIST, ...KATAKANA_LIST];
 
 const VOWEL_COLS = ["a", "i", "u", "e", "o"] as const;
 const SEION_ROWS = ["a", "k", "s", "t", "n", "h", "m", "y", "r", "w", "n-end"] as const;
-const SEION_ROWS_FIRST = ["a", "k", "s", "t", "n", "h"] as const;
-const SEION_ROWS_SECOND = ["m", "y", "r", "w", "n-end"] as const;
 const DAKUON_ROWS = ["g", "z", "d", "b", "p"] as const;
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
 
@@ -175,95 +173,115 @@ function mapRowToVowelSlots(chars: KanaChar[]): Array<KanaChar | null> {
   return slots;
 }
 
-interface GojuonTableProps {
+interface GojuonBoardProps {
   title: string;
   jpSubtitle: string;
-  rows: readonly string[];
+  groups: readonly string[];
   chars: KanaChar[];
   activeChar?: string;
   onSelectChar: (c: KanaChar) => void;
+  embedded?: boolean;
 }
 
-function GojuonTable({
+function GojuonBoard({
   title,
   jpSubtitle,
-  rows,
+  groups,
   chars,
   activeChar,
   onSelectChar,
-}: GojuonTableProps) {
-  const byRow = useMemo(() => {
-    const map = new Map<string, KanaChar[]>();
+  embedded = false,
+}: GojuonBoardProps) {
+  const columns = useMemo(() => {
+    const byGroup = new Map<string, KanaChar[]>();
     for (const item of chars) {
-      const group = map.get(item.row) ?? [];
-      group.push(item);
-      map.set(item.row, group);
+      const bucket = byGroup.get(item.row) ?? [];
+      bucket.push(item);
+      byGroup.set(item.row, bucket);
     }
-    return map;
-  }, [chars]);
+    return groups
+      .map((gKey) => {
+        const groupChars = byGroup.get(gKey) ?? [];
+        if (groupChars.length === 0) return null;
+        const slots = mapRowToVowelSlots(groupChars);
+        const leadChar = groupChars[0]?.char ?? "";
+        return {
+          key: gKey,
+          labelJp: gKey === "n-end" ? leadChar : `${leadChar}行`,
+          labelShort: leadChar,
+          slots,
+        };
+      })
+      .filter((col): col is NonNullable<typeof col> => col !== null);
+  }, [groups, chars]);
 
-  const visibleCount = useMemo(
-    () => rows.reduce((sum, r) => sum + (byRow.get(r)?.length ?? 0), 0),
-    [rows, byRow]
-  );
+  const isWideMatrix = columns.length > 6;
 
-  return (
-    <section className="overflow-hidden rounded-xl border border-[#E5DFD3] bg-[#FFFEFB]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEAE0] bg-[#FAF7F0] px-4 py-2.5">
+  const content = (
+    <div className={embedded ? "space-y-3" : ""}>
+      {/* Board Header */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 ${
+          embedded
+            ? "pb-1"
+            : "border-b border-[#EFEAE0] bg-[#FAF7F0] px-5 py-3"
+        }`}
+      >
         <div className="flex items-center gap-2">
-          <h2 className="text-xs font-bold tracking-tight text-stone-900 sm:text-[13px]">
-            {title}
-          </h2>
-          <span className="font-jp rounded border border-[#E5DFD3] bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-stone-600">
+          <h2 className="text-sm font-bold tracking-tight text-stone-900">{title}</h2>
+          <span className="font-jp rounded border border-[#E5DFD3] bg-white px-2 py-0.5 text-[11px] font-semibold text-stone-600">
             {jpSubtitle}
           </span>
         </div>
-        <span className="font-mono text-[11px] font-semibold text-stone-500">
-          {visibleCount} ký tự
-        </span>
+        <div className="flex items-center gap-2.5 text-[11px] text-stone-500">
+          <span className="hidden sm:inline text-stone-400">
+            Bấm chữ để nghe phát âm &amp; tập viết
+          </span>
+          <span className="rounded border border-[#E5DFD3] bg-white px-2 py-0.5 font-mono font-semibold text-stone-600">
+            {chars.length} chữ
+          </span>
+        </div>
       </div>
 
-      {/* Vowel Column Header */}
-      <div className="grid grid-cols-[52px_repeat(5,minmax(0,1fr))] divide-x divide-[#F0EBE1] border-b border-[#EFEAE0] bg-[#FAF7F0]/60 text-center text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-        <div className="py-1.5">Hàng</div>
-        {VOWEL_COLS.map((v) => (
-          <div key={v} className="py-1.5 font-mono">
-            {v}
-          </div>
-        ))}
-      </div>
+      {/* Desktop Unified Horizontal Gojuon Matrix (5 Vowel Rows × N Consonant Columns) */}
+      <div className={embedded ? "hidden md:block" : "hidden bg-[#FAF7F0]/45 p-4 sm:p-5 md:block"}>
+        {/* Top Consonant Column Headers */}
+        <div
+          className="mb-2 grid items-center gap-2"
+          style={{
+            gridTemplateColumns: `28px repeat(${columns.length}, minmax(0, 1fr))`,
+          }}
+        >
+          <div aria-hidden="true" />
+          {columns.map((col) => (
+            <div key={col.key} title={col.labelJp} className="text-center">
+              <span className="font-jp text-xs font-semibold text-stone-400">
+                {col.labelShort}
+              </span>
+            </div>
+          ))}
+        </div>
 
-      {/* Ruled Gojuon Rows */}
-      <div className="divide-y divide-[#F0EBE1]">
-        {rows.map((rowKey) => {
-          const rowChars = byRow.get(rowKey) ?? [];
-          if (rowChars.length === 0) return null;
-          const slots = mapRowToVowelSlots(rowChars);
-          const leadChar = rowChars[0]?.char ?? "";
-          const rowJp = rowKey === "n-end" ? leadChar : `${leadChar}行`;
-          const rowCode = rowKey === "n-end" ? "n" : rowKey;
-
-          return (
+        {/* 5 Vowel Rows (A, I, U, E, O) */}
+        <div className="space-y-2">
+          {VOWEL_COLS.map((vowel, vowelIdx) => (
             <div
-              key={rowKey}
-              className="grid grid-cols-[52px_repeat(5,minmax(0,1fr))] divide-x divide-[#F0EBE1]"
+              key={vowel}
+              className="grid items-stretch gap-2"
+              style={{
+                gridTemplateColumns: `28px repeat(${columns.length}, minmax(0, 1fr))`,
+              }}
             >
-              <div className="flex flex-col items-center justify-center bg-[#FAF7F0]/50 px-1 py-2 text-center">
-                <span className="font-jp text-xs font-bold text-stone-700">{rowJp}</span>
-                <span className="font-mono text-[9.5px] uppercase text-stone-400">{rowCode}</span>
+              <div className="flex items-center justify-center">
+                <span className="font-mono text-[11px] font-semibold uppercase text-stone-400">
+                  {vowel}
+                </span>
               </div>
 
-              {slots.map((c, colIdx) => {
+              {columns.map((col) => {
+                const c = col.slots[vowelIdx];
                 if (!c) {
-                  return (
-                    <div
-                      key={`${rowKey}-empty-${colIdx}`}
-                      aria-hidden="true"
-                      className="flex select-none items-center justify-center bg-[#FAF7F0]/30 text-xs text-stone-300"
-                    >
-                      ·
-                    </div>
-                  );
+                  return <div key={`${col.key}-${vowel}-empty`} aria-hidden="true" />;
                 }
                 const isSelected = activeChar === c.char;
                 return (
@@ -272,14 +290,20 @@ function GojuonTable({
                     type="button"
                     onClick={() => onSelectChar(c)}
                     title={`${c.char} (${c.romaji}) — ${c.strokes} nét · Bấm để xem chi tiết & tập viết`}
-                    className={`group relative flex flex-col items-center justify-center py-3 transition-colors ${
+                    className={`group relative flex flex-col items-center justify-center rounded-xl border transition-all duration-150 ${
+                      isWideMatrix ? "px-1.5 py-3" : "px-2 py-3.5"
+                    } ${
                       isSelected
-                        ? "bg-[#FAF7F0] ring-1 ring-inset ring-[#1C1917]"
-                        : "bg-[#FFFEFB] hover:bg-[#FAF7F0]"
+                        ? "border-[#B83B3E] bg-[#FDF5F5] shadow-sm"
+                        : "border-[#E5DFD3] bg-[#FFFEFB] hover:-translate-y-0.5 hover:border-[#B83B3E] hover:bg-white hover:shadow-sm"
                     }`}
                   >
                     <span
-                      className={`font-jp text-2xl font-bold leading-tight transition-colors sm:text-[26px] ${
+                      className={`font-jp font-bold leading-none transition-colors ${
+                        isWideMatrix
+                          ? "text-[24px] lg:text-[28px]"
+                          : "text-[26px] lg:text-[30px]"
+                      } ${
                         isSelected
                           ? "text-[#B83B3E]"
                           : "text-stone-900 group-hover:text-[#B83B3E]"
@@ -287,18 +311,69 @@ function GojuonTable({
                     >
                       {c.char}
                     </span>
-                    <span className="mt-0.5 font-mono text-[11px] font-medium text-stone-500">
+                    <span className="mt-1.5 font-mono text-[11px] font-medium text-stone-500">
                       {c.romaji}
                     </span>
                   </button>
                 );
               })}
             </div>
-          );
-        })}
+          ))}
+        </div>
       </div>
-    </section>
+
+      {/* Mobile Compact 5-Column Vertical Gojuon Tiles */}
+      <div className={embedded ? "space-y-2 md:hidden" : "space-y-2 bg-[#FAF7F0]/45 p-3 md:hidden"}>
+        <div className="grid grid-cols-[36px_repeat(5,minmax(0,1fr))] gap-1.5 text-center font-mono text-[10px] font-semibold uppercase text-stone-400">
+          <div aria-hidden="true" />
+          {VOWEL_COLS.map((v) => (
+            <div key={v}>{v}</div>
+          ))}
+        </div>
+        {columns.map((col) => (
+          <div
+            key={`m-${col.key}`}
+            className="grid grid-cols-[36px_repeat(5,minmax(0,1fr))] items-stretch gap-1.5"
+          >
+            <div className="flex items-center justify-center">
+              <span className="font-jp text-xs font-semibold text-stone-400">
+                {col.labelShort}
+              </span>
+            </div>
+            {col.slots.map((c, idx) => {
+              if (!c) return <div key={`m-${col.key}-empty-${idx}`} aria-hidden="true" />;
+              const isSelected = activeChar === c.char;
+              return (
+                <button
+                  key={`m-${c.char}-${c.romaji}`}
+                  type="button"
+                  onClick={() => onSelectChar(c)}
+                  className={`flex flex-col items-center justify-center rounded-lg border py-2 transition-colors ${
+                    isSelected
+                      ? "border-[#B83B3E] bg-[#FDF5F5]"
+                      : "border-[#E5DFD3] bg-[#FFFEFB] active:bg-[#FAF7F0]"
+                  }`}
+                >
+                  <span
+                    className={`font-jp text-xl font-bold leading-none ${
+                      isSelected ? "text-[#B83B3E]" : "text-stone-900"
+                    }`}
+                  >
+                    {c.char}
+                  </span>
+                  <span className="mt-1 font-mono text-[10px] text-stone-500">{c.romaji}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
   );
+
+  if (embedded) return content;
+
+  return <section className="card-3d overflow-hidden">{content}</section>;
 }
 
 export default function AlphabetPage() {
@@ -609,104 +684,90 @@ export default function AlphabetPage() {
 
         {/* Main Active Workspace */}
         <div className="min-w-0 space-y-5">
-          {/* Mode 1: Full-Width Kana Charts (Click any character to open Detail & Writing Modal) */}
+          {/* Mode 1: Unified Horizontal Gojuon Boards (Click any tile to open Detail & Writing Modal) */}
           {mode === "chart" && (
             <div className="space-y-4">
               {section === "both-scripts" ? (
-                <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
-                  <div className="space-y-4">
-                    <GojuonTable
-                      title="Hiragana Thanh âm (Seion)"
-                      jpSubtitle="平仮名・清音"
-                      rows={SEION_ROWS}
-                      chars={HIRAGANA_SEION}
-                      activeChar={modalChar?.char}
-                      onSelectChar={handleOpenChar}
-                    />
-                    <GojuonTable
-                      title="Hiragana Âm đục & Bán đục"
-                      jpSubtitle="濁音・半濁音"
-                      rows={DAKUON_ROWS}
-                      chars={HIRAGANA_DAKUON}
-                      activeChar={modalChar?.char}
-                      onSelectChar={handleOpenChar}
-                    />
-                  </div>
-                  <GojuonTable
-                    title="Katakana Thanh âm (Seion)"
+                <>
+                  <GojuonBoard
+                    title="Hiragana · Thanh âm (Seion)"
+                    jpSubtitle="平仮名・清音"
+                    groups={SEION_ROWS}
+                    chars={HIRAGANA_SEION}
+                    activeChar={modalChar?.char}
+                    onSelectChar={handleOpenChar}
+                  />
+                  <GojuonBoard
+                    title="Katakana · Thanh âm (Seion)"
                     jpSubtitle="片仮名・清音"
-                    rows={SEION_ROWS}
+                    groups={SEION_ROWS}
                     chars={KATAKANA_LIST}
                     activeChar={modalChar?.char}
                     onSelectChar={handleOpenChar}
                   />
-                </div>
-              ) : section === "hiragana-all" ? (
-                <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-                  <div className="lg:col-span-7">
-                    <GojuonTable
-                      title="Hiragana Thanh âm (Seion)"
-                      jpSubtitle="平仮名・清音"
-                      rows={SEION_ROWS}
-                      chars={HIRAGANA_SEION}
-                      activeChar={modalChar?.char}
-                      onSelectChar={handleOpenChar}
-                    />
-                  </div>
-                  <div className="lg:col-span-5">
-                    <GojuonTable
-                      title="Âm đục & Bán đục (Dakuon)"
+                  <div className="max-w-3xl">
+                    <GojuonBoard
+                      title="Hiragana · Âm đục & Bán đục (Dakuon)"
                       jpSubtitle="濁音・半濁音"
-                      rows={DAKUON_ROWS}
+                      groups={DAKUON_ROWS}
                       chars={HIRAGANA_DAKUON}
                       activeChar={modalChar?.char}
                       onSelectChar={handleOpenChar}
                     />
                   </div>
-                </div>
+                </>
+              ) : section === "hiragana-all" ? (
+                <section className="card-3d overflow-hidden">
+                  <div className="space-y-5 bg-[#FAF7F0]/45 p-4 sm:p-5">
+                    <GojuonBoard
+                      title="Hiragana · Thanh âm (Seion)"
+                      jpSubtitle="平仮名・清音"
+                      groups={SEION_ROWS}
+                      chars={HIRAGANA_SEION}
+                      activeChar={modalChar?.char}
+                      onSelectChar={handleOpenChar}
+                      embedded
+                    />
+                    <div className="border-t border-[#E5DFD3] pt-4">
+                      <div className="max-w-[560px]">
+                        <GojuonBoard
+                          title="Hiragana · Âm đục & Bán đục (Dakuon)"
+                          jpSubtitle="濁音・半濁音"
+                          groups={DAKUON_ROWS}
+                          chars={HIRAGANA_DAKUON}
+                          activeChar={modalChar?.char}
+                          onSelectChar={handleOpenChar}
+                          embedded
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </section>
               ) : section === "hiragana-dakuon" ? (
-                <GojuonTable
-                  title="Hiragana Âm đục & Bán đục (Dakuon)"
-                  jpSubtitle="濁音・半濁音"
-                  rows={DAKUON_ROWS}
-                  chars={HIRAGANA_DAKUON}
+                <div className="mx-auto max-w-3xl">
+                  <GojuonBoard
+                    title="Hiragana · Âm đục & Bán đục (Dakuon)"
+                    jpSubtitle="濁音・半濁音"
+                    groups={DAKUON_ROWS}
+                    chars={HIRAGANA_DAKUON}
+                    activeChar={modalChar?.char}
+                    onSelectChar={handleOpenChar}
+                  />
+                </div>
+              ) : (
+                <GojuonBoard
+                  title={
+                    section === "katakana-seion"
+                      ? "Katakana · Thanh âm (Seion)"
+                      : "Hiragana · Thanh âm (Seion)"
+                  }
+                  jpSubtitle={section === "katakana-seion" ? "片仮名・清音" : "平仮名・清音"}
+                  groups={SEION_ROWS}
+                  chars={list}
                   activeChar={modalChar?.char}
                   onSelectChar={handleOpenChar}
                 />
-              ) : (
-                /* Full 46-char Seion (Hiragana or Katakana) split into 2 balanced Gojuon halves so all 46 fit on screen at once */
-                <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-                  <GojuonTable
-                    title={
-                      section === "katakana-seion"
-                        ? "Katakana · Hàng ア → ハ"
-                        : "Hiragana · Hàng あ → は"
-                    }
-                    jpSubtitle="清音（前半）"
-                    rows={SEION_ROWS_FIRST}
-                    chars={list}
-                    activeChar={modalChar?.char}
-                    onSelectChar={handleOpenChar}
-                  />
-                  <GojuonTable
-                    title={
-                      section === "katakana-seion"
-                        ? "Katakana · Hàng マ → ン"
-                        : "Hiragana · Hàng ま → ん"
-                    }
-                    jpSubtitle="清音（後半）"
-                    rows={SEION_ROWS_SECOND}
-                    chars={list}
-                    activeChar={modalChar?.char}
-                    onSelectChar={handleOpenChar}
-                  />
-                </div>
               )}
-
-              <p className="text-center text-xs text-stone-400">
-                Bấm vào bất kỳ chữ cái nào trong bảng để nghe phát âm, xem mẹo ghi nhớ và mở ô ly
-                tập viết.
-              </p>
             </div>
           )}
 

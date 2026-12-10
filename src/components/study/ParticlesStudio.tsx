@@ -1,15 +1,13 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   BookMarked,
-  Check,
   ChevronDown,
   ChevronUp,
   Layers,
   Scale,
   Search,
-  Sparkles,
   Table2,
   Volume2,
   X,
@@ -39,18 +37,34 @@ const LEVEL_SUBTITLES: Record<JlptLevel, string> = {
   N2: "Văn viết & ghép nâng cao",
 };
 
+const SHORT_CATEGORY_LABELS: Record<ParticleCategoryId, string> = {
+  case: "Chỉ cách",
+  binding: "Nhấn mạnh",
+  adverbial: "Mức độ",
+  listing: "Liệt kê",
+  conjunctive: "Nối mệnh đề",
+  "sentence-end": "Cuối câu",
+};
+
 function getLevelBadgeClass(lv: JlptLevel): string {
-  if (lv === "N5") return "border-emerald-200 bg-emerald-100 text-emerald-800";
-  if (lv === "N4") return "border-sky-200 bg-sky-100 text-sky-800";
-  if (lv === "N3") return "border-violet-200 bg-violet-100 text-violet-800";
-  return "border-rose-200 bg-rose-100 text-rose-800";
+  if (lv === "N5") return "border-[#CFE3D7] bg-[#F4FAF6] text-[#23533C]";
+  if (lv === "N4") return "border-[#CBDCEB] bg-[#F2F7FB] text-[#1F4B73]";
+  if (lv === "N3") return "border-[#E6DAC4] bg-[#FBF6EC] text-[#6B5437]";
+  return "border-[#ECD0D1] bg-[#FDF5F5] text-[#9E2E31]";
 }
 
-function getLevelCheckClass(lv: JlptLevel): string {
-  if (lv === "N5") return "border-emerald-400 bg-emerald-400 text-zinc-950";
-  if (lv === "N4") return "border-sky-400 bg-sky-400 text-zinc-950";
-  if (lv === "N3") return "border-violet-400 bg-violet-400 text-zinc-950";
-  return "border-rose-400 bg-rose-400 text-zinc-950";
+function getLevelActivePillClass(lv: JlptLevel): string {
+  if (lv === "N5") return "border-[#2F6B4F] bg-[#F4FAF6] text-[#1D4632]";
+  if (lv === "N4") return "border-[#1F4B73] bg-[#F2F7FB] text-[#1F4B73]";
+  if (lv === "N3") return "border-[#6B5437] bg-[#FBF6EC] text-[#6B5437]";
+  return "border-[#B83B3E] bg-[#FDF5F5] text-[#9E2E31]";
+}
+
+function getLevelDotColor(lv: JlptLevel): string {
+  if (lv === "N5") return "#2F6B4F";
+  if (lv === "N4") return "#1F4B73";
+  if (lv === "N3") return "#6B5437";
+  return "#B83B3E";
 }
 
 function getCategoryLabel(catId: ParticleCategoryId): string {
@@ -59,10 +73,10 @@ function getCategoryLabel(catId: ParticleCategoryId): string {
 }
 
 const VS_SIDE_TONES = [
-  "border-emerald-200 bg-emerald-50/50",
-  "border-sky-200 bg-sky-50/50",
-  "border-violet-200 bg-violet-50/50",
-  "border-amber-200 bg-amber-50/50",
+  "border-[#CFE3D7] bg-[#F4FAF6]/65",
+  "border-[#CBDCEB] bg-[#F2F7FB]/65",
+  "border-[#E6DAC4] bg-[#FBF6EC]/65",
+  "border-[#ECD0D1] bg-[#FDF5F5]/65",
 ];
 
 export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
@@ -228,26 +242,74 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
   return (
     <div className="space-y-4">
       {/* ================================================================= */}
-      {/* TOP CONTROL CARD: MULTI-SELECT LEVELS + SUB-VIEWS                 */}
+      {/* COMPACT MINIMALIST TOOLBAR: LEVELS + SUB-VIEWS + FILTERS          */}
       {/* ================================================================= */}
-      <div className="card-3d space-y-4 rounded-2xl p-4 sm:p-5">
-        {/* Header + Sub-tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/80 pb-3.5">
-          <div className="flex items-center gap-2">
-            <span className="sera-aurora-text font-mono text-xs font-extrabold">01</span>
-            <h2 className="sera-aurora-text text-sm font-black sm:text-base">
-              Tổng hợp Trợ từ tiếng Nhật đa cấp độ
-            </h2>
+      <div className="overflow-hidden rounded-xl border border-[#E5DFD3] bg-[#FFFEFB]">
+        {/* Row 1: Inline Level Toggles + Sub-view Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#EFEAE0] bg-[#FAF7F0] px-4 py-2.5">
+          {/* Compact Inline JLPT Level Filter Strip */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleAllLevels}
+              title="Bật / tắt nhanh cả 4 cấp độ JLPT"
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                isAllLevelsSelected
+                  ? "border-[#1C1917] bg-[#1C1917] text-white"
+                  : "border-[#DDD6C8] bg-white text-stone-600 hover:border-stone-500 hover:text-stone-900"
+              }`}
+            >
+              <span>Tất cả</span>
+              <span
+                className={`font-mono text-[10.5px] ${
+                  isAllLevelsSelected ? "text-stone-300" : "text-stone-400"
+                }`}
+              >
+                {totalUsagesCount}
+              </span>
+            </button>
+
+            <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-[#E5DFD3]" />
+
+            {ALL_LEVELS.map((lv) => {
+              const checked = selectedLevels.includes(lv);
+              return (
+                <button
+                  key={lv}
+                  type="button"
+                  onClick={() => toggleLevel(lv)}
+                  title={`${lv} — ${LEVEL_SUBTITLES[lv]} (${usageCountByLevel[lv]} cách dùng)`}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    checked
+                      ? getLevelActivePillClass(lv)
+                      : "border-[#E5DFD3] bg-white text-stone-400 hover:border-stone-400 hover:text-stone-700"
+                  }`}
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full transition-opacity"
+                    style={{
+                      backgroundColor: getLevelDotColor(lv),
+                      opacity: checked ? 1 : 0.3,
+                    }}
+                  />
+                  <span>{lv}</span>
+                  <span className="font-mono text-[10.5px] opacity-70">
+                    {usageCountByLevel[lv]}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-zinc-200/90 bg-zinc-100/80 p-1 text-xs font-bold">
+          {/* Sub-view Switcher */}
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#F3EEE4] p-0.5 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setSubTab("encyclopedia")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors ${
                 subTab === "encyclopedia"
-                  ? "bg-zinc-900 text-white shadow-sm"
-                  : "text-zinc-600 hover:text-zinc-950"
+                  ? "bg-white text-stone-900 shadow-sm"
+                  : "text-stone-600 hover:text-stone-900"
               }`}
             >
               <BookMarked className="h-3.5 w-3.5" />
@@ -256,10 +318,10 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
             <button
               type="button"
               onClick={() => setSubTab("compare")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors ${
                 subTab === "compare"
-                  ? "bg-zinc-900 text-white shadow-sm"
-                  : "text-zinc-600 hover:text-zinc-950"
+                  ? "bg-white text-stone-900 shadow-sm"
+                  : "text-stone-600 hover:text-stone-900"
               }`}
             >
               <Scale className="h-3.5 w-3.5" />
@@ -268,10 +330,10 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
             <button
               type="button"
               onClick={() => setSubTab("matrix")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors ${
                 subTab === "matrix"
-                  ? "bg-zinc-900 text-white shadow-sm"
-                  : "text-zinc-600 hover:text-zinc-950"
+                  ? "bg-white text-stone-900 shadow-sm"
+                  : "text-stone-600 hover:text-stone-900"
               }`}
             >
               <Table2 className="h-3.5 w-3.5" />
@@ -280,195 +342,117 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
           </div>
         </div>
 
-        {/* Multi-Select JLPT Dark Toggle Cards */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {ALL_LEVELS.map((lv) => {
-            const checked = selectedLevels.includes(lv);
-            return (
-              <button
-                key={lv}
-                type="button"
-                onClick={() => toggleLevel(lv)}
-                className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all ${
-                  checked
-                    ? "border-zinc-900 bg-zinc-900 text-white shadow-sm"
-                    : "border-zinc-200/90 bg-white/90 text-zinc-700 hover:border-zinc-400"
-                }`}
-              >
-                <div className="flex w-full items-center justify-between gap-1">
-                  <span className="text-sm font-black">{lv}</span>
-                  <span
-                    className={`flex h-4 w-4 items-center justify-center rounded-full border ${
-                      checked ? getLevelCheckClass(lv) : "border-zinc-300 bg-white"
+        {/* Row 2: Single-Line Search + Compact Category Pills + Quick Toggle */}
+        <div className="space-y-2.5 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-52 sm:w-60">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm trợ từ (に, で, noni...)"
+                  className="w-full rounded-md border border-[#DDD6C8] bg-white py-1 pl-8 pr-7 text-xs font-medium text-stone-800 outline-none transition-colors placeholder:text-stone-400 focus:border-[#1C1917]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
+                    aria-label="Xóa tìm kiếm"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {subTab !== "compare" && (
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveCategory("all")}
+                    className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                      activeCategory === "all"
+                        ? "border-[#1C1917] bg-[#1C1917] text-white"
+                        : "border-[#E5DFD3] bg-white text-stone-600 hover:border-stone-400 hover:text-stone-900"
                     }`}
                   >
-                    {checked && <Check className="h-3 w-3 stroke-[3]" />}
-                  </span>
+                    Tất cả
+                  </button>
+                  {PARTICLE_CATEGORIES.map((cat) => {
+                    const active = activeCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setActiveCategory(cat.id)}
+                        title={`${cat.label} (${cat.jpLabel}) — ${cat.shortDesc}`}
+                        className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                          active
+                            ? "border-[#1C1917] bg-[#1C1917] text-white"
+                            : "border-[#E5DFD3] bg-white text-stone-600 hover:border-stone-400 hover:text-stone-900"
+                        }`}
+                      >
+                        {SHORT_CATEGORY_LABELS[cat.id]}
+                      </button>
+                    );
+                  })}
                 </div>
-                <p
-                  className={`mt-0.5 text-[10.5px] font-semibold ${
-                    checked ? "text-zinc-300" : "text-zinc-500"
-                  }`}
-                >
-                  {LEVEL_SUBTITLES[lv]}
-                </p>
-                <p
-                  className={`mt-0.5 font-mono text-[10px] font-bold ${
-                    checked ? "text-amber-300" : "text-zinc-400"
-                  }`}
-                >
-                  {usageCountByLevel[lv]} cách dùng
-                </p>
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={toggleAllLevels}
-            className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all ${
-              isAllLevelsSelected
-                ? "border-zinc-900 bg-zinc-900 text-white shadow-sm"
-                : "border-zinc-200/90 bg-white/90 text-zinc-700 hover:border-zinc-400"
-            }`}
-          >
-            <div className="flex w-full items-center justify-between gap-1">
-              <span className="text-sm font-black">Tất cả 4 cấp</span>
-              <span
-                className={`flex h-4 w-4 items-center justify-center rounded-full border ${
-                  isAllLevelsSelected
-                    ? "border-amber-400 bg-amber-400 text-zinc-950"
-                    : "border-zinc-300 bg-white"
-                }`}
-              >
-                {isAllLevelsSelected && <Check className="h-3 w-3 stroke-[3]" />}
-              </span>
+              )}
             </div>
-            <p
-              className={`mt-0.5 text-[10.5px] font-semibold ${
-                isAllLevelsSelected ? "text-zinc-300" : "text-zinc-500"
-              }`}
-            >
-              Xem xuyên suốt hệ thống
-            </p>
-            <p
-              className={`mt-0.5 font-mono text-[10px] font-bold ${
-                isAllLevelsSelected ? "text-amber-300" : "text-zinc-400"
-              }`}
-            >
-              {totalUsagesCount} cách dùng
-            </p>
-          </button>
-        </div>
 
-        {/* Search + Category Filters */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm trợ từ (に, で, しか, noni, địa điểm, nguyên nhân...)"
-              className="w-full rounded-xl border border-zinc-200 bg-white py-1.5 pl-8 pr-8 text-xs font-semibold text-zinc-800 outline-none focus:border-zinc-900"
-            />
-            {searchQuery && (
+            {subTab === "encyclopedia" && (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700"
-                aria-label="Xóa tìm kiếm"
+                onClick={() => setOnlyCrossLevel((v) => !v)}
+                title="Chỉ hiển thị các trợ từ xuất hiện ở nhiều cấp JLPT"
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  onlyCrossLevel
+                    ? "border-[#6B5437] bg-[#FBF6EC] text-[#6B5437]"
+                    : "border-[#DDD6C8] bg-white text-stone-600 hover:border-stone-500 hover:text-stone-900"
+                }`}
               >
-                <X className="h-3.5 w-3.5" />
+                <Layers className="h-3 w-3 text-[#A8824B]" />
+                Xuyên cấp
+              </button>
+            )}
+
+            {subTab === "compare" && (
+              <button
+                type="button"
+                onClick={() => setShowAllCompare((v) => !v)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  showAllCompare
+                    ? "border-[#1C1917] bg-[#1C1917] text-white"
+                    : "border-[#DDD6C8] bg-white text-stone-600 hover:border-stone-500 hover:text-stone-900"
+                }`}
+              >
+                <Scale className="h-3 w-3" />
+                {showAllCompare ? "Đang hiện đủ 13 cặp" : "Hiện đủ 13 cặp"}
               </button>
             )}
           </div>
 
+          {/* Row 3: Slim Quick Jump Strip for Core Particles */}
           {subTab === "encyclopedia" && (
-            <button
-              type="button"
-              onClick={() => setOnlyCrossLevel((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
-                onlyCrossLevel
-                  ? "border-amber-400 bg-amber-100 text-amber-950"
-                  : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5 text-amber-600" />
-              Chỉ xem trợ từ dùng chung nhiều cấp
-            </button>
-          )}
-
-          {subTab === "compare" && (
-            <button
-              type="button"
-              onClick={() => setShowAllCompare((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
-                showAllCompare
-                  ? "border-zinc-900 bg-zinc-900 text-white"
-                  : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-              {showAllCompare ? "Đang hiện đủ 13 cặp" : "Hiện đủ toàn bộ 13 cặp"}
-            </button>
+            <div className="flex items-center gap-1 overflow-x-auto border-t border-[#EFEAE0] pt-2">
+              <span className="mr-1 shrink-0 text-[11px] font-medium text-stone-400">
+                Nhảy nhanh:
+              </span>
+              {PARTICLE_ENTRIES.slice(0, 18).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => jumpToParticle(p.id)}
+                  className="font-jp shrink-0 rounded border border-[#E5DFD3] bg-[#FAF7F0] px-2 py-0.5 text-xs font-semibold text-stone-700 transition-colors hover:border-[#1C1917] hover:bg-[#1C1917] hover:text-white"
+                >
+                  {p.particle}
+                </button>
+              ))}
+            </div>
           )}
         </div>
-
-        {/* 6 Linguistic Category Chips (for Encyclopedia & Matrix) */}
-        {subTab !== "compare" && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setActiveCategory("all")}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-all ${
-                activeCategory === "all"
-                  ? "border-zinc-900 bg-zinc-900 text-white"
-                  : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
-              }`}
-            >
-              Tất cả 6 nhóm chức năng
-            </button>
-            {PARTICLE_CATEGORIES.map((cat) => {
-              const active = activeCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setActiveCategory(cat.id)}
-                  title={cat.shortDesc}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-all ${
-                    active
-                      ? "border-zinc-900 bg-zinc-900 text-white"
-                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
-                  }`}
-                >
-                  {cat.label}{" "}
-                  <span className={`font-jp ${active ? "text-zinc-300" : "text-zinc-400"}`}>
-                    ({cat.jpLabel})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Quick Jump Strip for Core Particles */}
-        {subTab === "encyclopedia" && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-3">
-            <span className="mr-1 text-[11px] font-bold text-zinc-400">Nhảy nhanh:</span>
-            {PARTICLE_ENTRIES.slice(0, 18).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => jumpToParticle(p.id)}
-                className="font-jp rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs font-black text-zinc-800 transition-colors hover:border-zinc-900 hover:bg-zinc-900 hover:text-white"
-              >
-                {p.particle}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* ================================================================= */}
@@ -477,8 +461,8 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
       {subTab === "encyclopedia" && (
         <div className="space-y-3.5">
           {filteredEntries.length === 0 ? (
-            <div className="card-3d rounded-2xl p-8 text-center">
-              <p className="text-sm font-bold text-zinc-700">
+            <div className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-8 text-center">
+              <p className="text-sm font-semibold text-stone-700">
                 Không tìm thấy trợ từ phù hợp với bộ lọc hiện tại.
               </p>
               <button
@@ -489,7 +473,7 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
                   setOnlyCrossLevel(false);
                   setSearchQuery("");
                 }}
-                className="btn-3d-sky mt-3 px-4 py-1.5 text-xs"
+                className="btn-3d-torii mt-3 px-4 py-1.5 text-xs"
               >
                 Đặt lại bộ lọc
               </button>
@@ -507,24 +491,26 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
                   <article
                     key={entry.id}
                     id={`particle-card-${entry.id}`}
-                    className="card-3d flex flex-col justify-between space-y-3.5 rounded-2xl p-4 sm:p-5"
+                    className="flex flex-col justify-between overflow-hidden rounded-xl border border-[#E5DFD3] bg-[#FFFEFB]"
                   >
-                    <div className="space-y-3">
-                      {/* Card Header */}
-                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-100 pb-3">
-                        <div className="space-y-1.5">
+                    <div>
+                      {/* Card Header Band */}
+                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#EFEAE0] bg-[#FAF7F0] px-4 py-3">
+                        <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-jp rounded-xl bg-zinc-900 px-3 py-1 text-base font-black text-white shadow-sm">
+                            <span className="font-jp rounded-lg bg-[#1C1917] px-2.5 py-0.5 text-sm font-bold text-white">
                               {entry.particle}
                             </span>
-                            <span className="font-mono text-xs font-bold text-zinc-400">
+                            <span className="font-mono text-xs font-semibold text-stone-400">
                               /{entry.reading}/
                             </span>
-                            <span className="rounded-lg bg-zinc-100 px-2 py-0.5 text-[10.5px] font-bold text-zinc-600">
-                              {getCategoryLabel(entry.category)}
-                            </span>
+                            {activeCategory === "all" && (
+                              <span className="rounded border border-[#E5DFD3] bg-white px-2 py-0.5 text-[10.5px] font-semibold text-stone-600">
+                                {getCategoryLabel(entry.category)}
+                              </span>
+                            )}
                           </div>
-                          <p className="text-xs font-semibold leading-relaxed text-zinc-600">
+                          <p className="text-xs leading-relaxed text-stone-600">
                             {entry.coreSummary}
                           </p>
                         </div>
@@ -532,7 +518,7 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
                         {/* Individual Level Pills + Cross-Level Indicator */}
                         <div className="flex flex-wrap items-center justify-end gap-1">
                           {entry.isCrossLevel && (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-black text-amber-800">
+                            <span className="inline-flex items-center gap-1 rounded border border-[#E6DAC4] bg-[#FBF6EC] px-1.5 py-0.5 text-[10px] font-semibold text-[#6B5437]">
                               <Layers className="h-2.5 w-2.5" />
                               Xuyên cấp
                             </span>
@@ -542,10 +528,10 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
                             return (
                               <span
                                 key={lv}
-                                className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${
+                                className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
                                   active
                                     ? getLevelBadgeClass(lv)
-                                    : "border-zinc-200 bg-zinc-50 text-zinc-400"
+                                    : "border-[#E5DFD3] bg-white text-stone-400"
                                 }`}
                               >
                                 {lv}
@@ -555,39 +541,37 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
                         </div>
                       </div>
 
-                      {/* Level-Tagged Usages */}
-                      <div className="space-y-2.5">
+                      {/* Ruled Level-Tagged Usages */}
+                      <div className="divide-y divide-[#EFEAE0]">
                         {visibleUsages.map((usage) => {
                           const isOtherLevel = !selectedLevels.includes(usage.level);
                           return (
                             <div
                               key={usage.id}
-                              className={`space-y-2 rounded-xl border p-3.5 ${
-                                isOtherLevel
-                                  ? "border-dashed border-amber-300 bg-amber-50/35"
-                                  : "border-zinc-200/80 bg-white/95"
+                              className={`space-y-2 px-4 py-3 ${
+                                isOtherLevel ? "bg-[#FBF6EC]/50" : "bg-[#FFFEFB]"
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="space-y-1">
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     <span
-                                      className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${getLevelBadgeClass(usage.level)}`}
+                                      className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${getLevelBadgeClass(usage.level)}`}
                                     >
                                       {usage.level}
                                     </span>
                                     {isOtherLevel && (
-                                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-900">
+                                      <span className="rounded border border-[#E6DAC4] bg-[#FBF6EC] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#6B5437]">
                                         Mở rộng thêm
                                       </span>
                                     )}
-                                    <h3 className="text-xs font-black text-zinc-900">
+                                    <h3 className="text-xs font-bold text-stone-900">
                                       {usage.title}
                                     </h3>
                                   </div>
 
                                   {usage.formula && (
-                                    <p className="font-jp inline-block rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-900 ring-1 ring-sky-200/70">
+                                    <p className="font-jp inline-block rounded border border-[#CBDCEB] bg-[#F2F7FB] px-2 py-0.5 text-[11px] font-semibold text-[#1F4B73]">
                                       {usage.formula}
                                     </p>
                                   )}
@@ -598,33 +582,33 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
                                   onClick={() =>
                                     speakJapanese(usage.exampleHira, { rate: speechRate })
                                   }
-                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition-colors hover:border-zinc-900 hover:text-zinc-950"
+                                  className="shrink-0 rounded-md p-1.5 text-stone-400 transition-colors hover:bg-[#EFEAE0] hover:text-stone-900"
                                   title="Nghe câu ví dụ"
                                 >
                                   <Volume2 className="h-3.5 w-3.5" />
                                 </button>
                               </div>
 
-                              <p className="text-[11.5px] leading-relaxed text-zinc-600">
+                              <p className="text-[11.5px] leading-relaxed text-stone-600">
                                 {usage.explanation}
                               </p>
 
                               {usage.tip && (
-                                <p className="rounded-lg bg-amber-50/90 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900">
-                                  💡 {usage.tip}
+                                <p className="rounded-md border border-[#E6DAC4] bg-[#FBF6EC] px-2.5 py-1.5 text-[11px] font-medium text-[#6B5437]">
+                                  <strong className="font-semibold">Lưu ý:</strong> {usage.tip}
                                 </p>
                               )}
 
-                              <div className="rounded-lg border border-zinc-100 bg-zinc-50/85 p-2.5">
-                                <p className="font-jp text-sm font-black text-zinc-950">
+                              <div className="rounded-lg border border-[#EFEAE0] bg-[#FAF7F0] px-3 py-2">
+                                <p className="font-jp text-[13px] font-bold text-stone-900">
                                   {usage.exampleJp}
                                 </p>
                                 {showKana && (
-                                  <p className="font-jp mt-0.5 text-[11.5px] font-semibold text-sky-700">
+                                  <p className="font-jp mt-0.5 text-[11px] font-medium text-stone-500">
                                     {usage.exampleHira}
                                   </p>
                                 )}
-                                <p className="mt-0.5 text-[11.5px] font-medium text-zinc-600">
+                                <p className="mt-0.5 text-[11.5px] text-stone-600">
                                   {usage.exampleVi}
                                 </p>
                               </div>
@@ -639,7 +623,7 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
                       <button
                         type="button"
                         onClick={() => toggleExpandHidden(entry.id)}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/80 px-3 py-2 text-[11.5px] font-bold text-zinc-700 transition-colors hover:border-zinc-900 hover:bg-zinc-100"
+                        className="flex w-full items-center justify-center gap-1.5 border-t border-[#EFEAE0] bg-[#FAF7F0] px-3 py-2 text-[11.5px] font-semibold text-stone-700 transition-colors hover:bg-[#F3EEE4] hover:text-stone-950"
                       >
                         {isExpanded ? (
                           <>
@@ -668,86 +652,119 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
       {subTab === "compare" && (
         <section className="space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className="text-xs font-bold text-zinc-600">
+            <p className="text-xs font-medium text-stone-600">
               Đang hiển thị{" "}
-              <strong className="text-zinc-950">{filteredVsCards.length} / {PARTICLE_VS_CARDS.length}</strong>{" "}
+              <strong className="font-bold text-stone-900">
+                {filteredVsCards.length} / {PARTICLE_VS_CARDS.length}
+              </strong>{" "}
               bộ trợ từ dễ nhầm kinh điển (tổng hợp đối chiếu học thuật & bẫy đề JLPT)
             </p>
           </div>
 
-          <div className="grid gap-4">
-            {filteredVsCards.map((card) => (
-              <div key={card.id} className="card-3d space-y-3 rounded-2xl p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-jp text-base font-black text-zinc-950">{card.pair}</h3>
-                  <div className="flex items-center gap-1">
-                    {card.levels.map((lv) => (
-                      <span
-                        key={lv}
-                        className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${getLevelBadgeClass(lv)}`}
-                      >
-                        {lv}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <p className="text-xs font-medium text-zinc-600">{card.summary}</p>
-
-                <div className="rounded-xl border border-amber-200/90 bg-amber-50/85 px-3 py-2 text-xs font-bold text-amber-950">
-                  ⚡ Mẹo nhớ nhanh: {card.quickRule}
-                </div>
-
+          {filteredVsCards.length === 0 ? (
+            <div className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-8 text-center">
+              <p className="text-sm font-semibold text-stone-700">
+                Không tìm thấy cặp trợ từ phù hợp với bộ lọc hiện tại.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedLevels([...ALL_LEVELS]);
+                  setShowAllCompare(true);
+                  setSearchQuery("");
+                }}
+                className="btn-3d-torii mt-3 px-4 py-1.5 text-xs"
+              >
+                Đặt lại bộ lọc
+              </button>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {filteredVsCards.map((card, cardIdx) => (
                 <div
-                  className={`grid gap-2.5 ${
-                    card.sides.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"
-                  }`}
+                  key={card.id}
+                  className="overflow-hidden rounded-xl border border-[#E5DFD3] bg-[#FFFEFB]"
                 >
-                  {card.sides.map((side, idx) => (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEAE0] bg-[#FAF7F0] px-4 py-3 sm:px-5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-mono text-xs font-bold text-[#B83B3E]">
+                        {String(cardIdx + 1).padStart(2, "0")}
+                      </span>
+                      <h3 className="font-jp text-sm font-bold text-stone-900 sm:text-base">
+                        {card.pair}
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {card.levels.map((lv) => (
+                        <span
+                          key={lv}
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${getLevelBadgeClass(lv)}`}
+                        >
+                          {lv}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 p-4 sm:p-5">
+                    <p className="text-xs text-stone-600">{card.summary}</p>
+
+                    <div className="rounded-lg border border-[#E6DAC4] bg-[#FBF6EC] px-3 py-2 text-xs font-medium text-[#6B5437]">
+                      <strong className="font-bold">Mẹo nhớ nhanh:</strong> {card.quickRule}
+                    </div>
+
                     <div
-                      key={side.label}
-                      className={`flex flex-col justify-between space-y-2 rounded-xl border p-3.5 ${
-                        VS_SIDE_TONES[idx % VS_SIDE_TONES.length]
+                      className={`grid gap-2.5 ${
+                        card.sides.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"
                       }`}
                     >
-                      <div className="space-y-1.5">
-                        <div className="flex items-start justify-between gap-1.5">
-                          <span className="font-jp text-xs font-black text-zinc-950">
-                            {side.label}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              speakJapanese(side.exampleHira, { rate: speechRate })
-                            }
-                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-zinc-200/80 bg-white text-zinc-600 hover:border-zinc-900"
-                            title="Nghe ví dụ"
-                          >
-                            <Volume2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                        <p className="text-[11.5px] leading-relaxed text-zinc-700">{side.rule}</p>
-                      </div>
+                      {card.sides.map((side, idx) => (
+                        <div
+                          key={side.label}
+                          className={`flex flex-col justify-between space-y-2 rounded-lg border p-3.5 ${
+                            VS_SIDE_TONES[idx % VS_SIDE_TONES.length]
+                          }`}
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-1.5">
+                              <span className="font-jp text-xs font-bold text-stone-900">
+                                {side.label}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  speakJapanese(side.exampleHira, { rate: speechRate })
+                                }
+                                className="shrink-0 rounded-md p-1 text-stone-500 transition-colors hover:bg-white/80 hover:text-stone-900"
+                                title="Nghe ví dụ"
+                              >
+                                <Volume2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                            <p className="text-[11.5px] leading-relaxed text-stone-700">
+                              {side.rule}
+                            </p>
+                          </div>
 
-                      <div className="rounded-lg bg-white/85 p-2.5">
-                        <p className="font-jp text-xs font-black text-zinc-950">
-                          {side.exampleJp}
-                        </p>
-                        {showKana && (
-                          <p className="font-jp mt-0.5 text-[11px] font-medium text-sky-700">
-                            {side.exampleHira}
-                          </p>
-                        )}
-                        <p className="mt-0.5 text-[11px] font-medium text-zinc-600">
-                          {side.exampleVi}
-                        </p>
-                      </div>
+                          <div className="rounded-md border border-[#EFEAE0] bg-[#FFFEFB] p-2.5">
+                            <p className="font-jp text-xs font-bold text-stone-900">
+                              {side.exampleJp}
+                            </p>
+                            {showKana && (
+                              <p className="font-jp mt-0.5 text-[11px] text-stone-500">
+                                {side.exampleHira}
+                              </p>
+                            )}
+                            <p className="mt-0.5 text-[11px] text-stone-600">{side.exampleVi}</p>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
@@ -757,76 +774,79 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
       {subTab === "matrix" && (
         <div className="space-y-4">
           {matrixByLevel.map(({ level, rows }) => (
-            <section key={level} className="card-3d space-y-3 rounded-2xl p-4 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <section
+              key={level}
+              className="overflow-hidden rounded-xl border border-[#E5DFD3] bg-[#FFFEFB]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEAE0] bg-[#FAF7F0] px-4 py-3 sm:px-5">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`rounded-lg border px-2.5 py-0.5 text-xs font-black ${getLevelBadgeClass(level)}`}
+                    className={`rounded border px-2 py-0.5 text-xs font-bold ${getLevelBadgeClass(level)}`}
                   >
                     {level}
                   </span>
-                  <h3 className="text-sm font-black text-zinc-950">
+                  <h3 className="text-sm font-bold text-stone-900">
                     Bảng tra nhanh Trợ từ cấp {level} ({rows.length} cách dùng)
                   </h3>
                 </div>
-                <span className="text-[11px] font-semibold text-zinc-500">
+                <span className="text-[11px] font-medium text-stone-500">
                   {LEVEL_SUBTITLES[level]}
                 </span>
               </div>
 
               {rows.length === 0 ? (
-                <p className="py-4 text-center text-xs font-semibold text-zinc-400">
+                <p className="py-6 text-center text-xs font-medium text-stone-400">
                   Không có mục nào thuộc cấp {level} khớp với bộ lọc hiện tại.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-zinc-200/80 bg-white">
+                <div className="overflow-x-auto">
                   <table className="w-full min-w-[720px] border-collapse text-left text-xs">
                     <thead>
-                      <tr className="border-b border-zinc-200 bg-zinc-50/90 text-[11px] font-black uppercase text-zinc-500">
-                        <th className="px-3 py-2.5">Trợ từ</th>
-                        <th className="px-3 py-2.5">Chức năng & Công thức</th>
-                        <th className="px-3 py-2.5">Ví dụ trọng tâm</th>
+                      <tr className="border-b border-[#EFEAE0] bg-[#FAF7F0]/60 text-[10.5px] font-semibold uppercase tracking-wider text-stone-500">
+                        <th className="px-4 py-2.5">Trợ từ</th>
+                        <th className="px-4 py-2.5">Chức năng & Công thức</th>
+                        <th className="px-4 py-2.5">Ví dụ trọng tâm</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100">
+                    <tbody className="divide-y divide-[#EFEAE0]">
                       {rows.map(({ particle, reading, isCrossLevel, usage }) => (
-                        <tr key={usage.id} className="hover:bg-zinc-50/70">
-                          <td className="w-[150px] px-3 py-2.5 align-top">
-                            <span className="font-jp inline-block rounded-lg bg-zinc-900 px-2.5 py-0.5 text-xs font-black text-white">
+                        <tr key={usage.id} className="transition-colors hover:bg-[#FAF7F0]">
+                          <td className="w-[150px] px-4 py-2.5 align-top">
+                            <span className="font-jp inline-block rounded-md bg-[#1C1917] px-2 py-0.5 text-xs font-bold text-white">
                               {particle}
                             </span>
-                            <p className="mt-1 font-mono text-[10.5px] font-semibold text-zinc-400">
+                            <p className="mt-1 font-mono text-[10.5px] text-stone-400">
                               /{reading}/
                             </p>
                             {isCrossLevel && (
-                              <span className="mt-1 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-800">
+                              <span className="mt-1 inline-block rounded border border-[#E6DAC4] bg-[#FBF6EC] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#6B5437]">
                                 Xuyên cấp
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 align-top">
-                            <p className="font-bold text-zinc-900">{usage.title}</p>
+                          <td className="px-4 py-2.5 align-top">
+                            <p className="font-semibold text-stone-900">{usage.title}</p>
                             {usage.formula && (
-                              <p className="font-jp mt-1 inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-bold text-sky-900">
+                              <p className="font-jp mt-1 inline-block rounded border border-[#CBDCEB] bg-[#F2F7FB] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#1F4B73]">
                                 {usage.formula}
                               </p>
                             )}
-                            <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">
+                            <p className="mt-1 text-[11px] leading-relaxed text-stone-600">
                               {usage.explanation}
                             </p>
                           </td>
-                          <td className="w-[320px] px-3 py-2.5 align-top">
+                          <td className="w-[330px] px-4 py-2.5 align-top">
                             <div className="flex items-start justify-between gap-2">
                               <div>
-                                <p className="font-jp font-bold text-zinc-900">
+                                <p className="font-jp font-semibold text-stone-900">
                                   {usage.exampleJp}
                                 </p>
                                 {showKana && (
-                                  <p className="font-jp text-[10.5px] text-sky-700">
+                                  <p className="font-jp mt-0.5 text-[10.5px] text-stone-400">
                                     {usage.exampleHira}
                                   </p>
                                 )}
-                                <p className="mt-0.5 text-[11px] text-zinc-600">
+                                <p className="mt-0.5 text-[11px] text-stone-600">
                                   {usage.exampleVi}
                                 </p>
                               </div>
@@ -835,7 +855,7 @@ export function ParticlesStudio({ showKana }: ParticlesStudioProps) {
                                 onClick={() =>
                                   speakJapanese(usage.exampleHira, { rate: speechRate })
                                 }
-                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-900"
+                                className="shrink-0 rounded-md p-1.5 text-stone-400 transition-colors hover:bg-[#EFEAE0] hover:text-stone-900"
                                 title="Nghe ví dụ"
                               >
                                 <Volume2 className="h-3.5 w-3.5" />
